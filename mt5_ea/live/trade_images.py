@@ -206,7 +206,7 @@ def main():
     if path:
         os.environ['EA_MT5_PATH'] = path
     n = run(MT5Broker(), gas, a.limit, a.dry)
-    print(f'{n} トレードの画像を作りました')
+    print(f'画像を作ったトレード：{n} 件（チャートは上の「チャート …」の行の分）')
 
 
 if __name__ == '__main__':
