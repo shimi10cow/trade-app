@@ -532,9 +532,12 @@ function chartRow_(id) {
 }
 /** EA PC: the live chart data of one trade (JSON, trade_chart.html) -> a private Drive file (overwritten when made again after the exit). */
 function impSetChart_(b) {
+  if (b.none) {            // 2026-11-29: the PC has no bars for it -> '-' (not asked again; once more after the exit if it was open)
+    const o = {ChartData: '-'}; if (b.closed) o.ChartClosed = tradesNow_(); chartRow_(b.entryId).set(o); return {success: true, none: true};
+  }
   const row = chartRow_(b.entryId), bytes = Utilities.base64Decode(String(b.data64 || '')), token = ScriptApp.getOAuthToken();
   if (!bytes.length) throw new Error('empty chart');
-  let id = String(row.get('ChartData') || '').trim(), ok = false;
+  let id = String(row.get('ChartData') || '').trim(), ok = false; if (id === '-') id = '';
   if (id) {
     const r = UrlFetchApp.fetch('https://www.googleapis.com/upload/drive/v3/files/' + id + '?uploadType=media',
       {method: 'patch', contentType: 'application/json', payload: bytes, headers: {Authorization: 'Bearer ' + token}, muteHttpExceptions: true});
@@ -556,9 +559,9 @@ function impSetChart_(b) {
 }
 /** app (read only): the chart data of one trade and the lines drawn on it. */
 function impGetChart_(b) {
-  const row = chartRow_(b.entryId), id = String(row.get('ChartData') || '').trim();
+  const row = chartRow_(b.entryId), id0 = String(row.get('ChartData') || '').trim(), id = id0 === '-' ? '' : id0;
   let lines = []; try { lines = JSON.parse(String(row.get(row.linesKey) || '[]')) || []; } catch (e) {}
-  if (!id) return {success: true, chart: null, lines: lines};
+  if (!id) return {success: true, chart: null, none: id0 === '-', lines: lines};
   const r = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + id + '?alt=media', {headers: {Authorization: 'Bearer ' + ScriptApp.getOAuthToken()}, muteHttpExceptions: true});
   if (r.getResponseCode() >= 300) throw new Error('drive ' + r.getResponseCode());
   return {success: true, chart: JSON.parse(r.getContentText('UTF-8')), lines: lines};

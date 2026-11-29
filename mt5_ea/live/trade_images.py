@@ -176,6 +176,9 @@ def run(b, gas, limit=5, dry=False, log=print):
                     else:
                         gas.call('eaTradeChart', {'entryId': t['id'], 'closed': bool(c.get('xt')), 'data64': base64.b64encode(raw).decode()}, timeout=180)
                     log(f"  チャート {t['pair']} {t['entryDate']}（{len(raw) // 1024} KB）")
+                elif not dry:            # 2026-11-29: no bars in MT5 for it (old / other symbol): mark it so it is not tried every hour
+                    gas.call('eaTradeChart', {'entryId': t['id'], 'none': True, 'closed': bool(t.get('exitDate'))}, timeout=60)
+                    log(f"  チャート {t['pair']} {t['entryDate']}：MT5 に足がないので作らない")
             except Exception as ex:
                 logging.warning('trade chart %s: %s', t.get('id'), ex)
         try:

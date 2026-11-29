@@ -50,6 +50,7 @@ async function load() {
   msg('読み込み中…');
   try {
     const r = await call({action: 'eaChartGet'}); if (!r || r.success === false) throw new Error((r && r.error) || '読み込めませんでした');
+    if (!r.chart && r.none) return empty('このトレードの期間の足が MT5 にないので、チャートは作れませんでした。');
     if (!r.chart) return empty('このトレードのチャートはまだ作られていません。<br>PC の「裁量の通知」の窓が 1 時間ごとに作ります（MT5 にその期間の足がある時だけ）。');
     C = r.chart; const saved = Array.isArray(r.lines) ? r.lines : [], have = new Set(saved.filter(l => l.eid).map(l => l.eid));
     (C.ea || []).forEach(e => { const eid = [e.kind, e.tf || 'H4', e.side, e.t, e.p, e.t2 || '', e.p2 || ''].join('|'); if (have.has(eid)) return;
