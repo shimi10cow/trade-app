@@ -471,7 +471,9 @@ function impNeedImages_(b) {
     const d = function (v) { return v instanceof Date ? Utilities.formatDate(v, 'Asia/Tokyo', 'yyyy/MM/dd') : String(v || '').slice(0, 10); };
     const tm = function (v) { return v instanceof Date ? Utilities.formatDate(v, 'Asia/Tokyo', 'HH:mm') : String(v || '').slice(0, 5); };
     const recent = (Date.now() - impEntryMs_({EntryDate: d(t.EntryDate), EntryTime: tm(t.EntryTime)})) < 400 * 864e5;
-    const needChart = recent && (!String(t.ChartData || '').trim() || (!!t.ExitDate && !t.ChartClosed));
+    // made at most 3 times: first seen / after the exit / 7 days after the exit (to see where price went, 2026-11-29)
+    const exMs = t.ExitDate ? impEntryMs_({EntryDate: d(t.ExitDate), EntryTime: tm(t.ExitTime)}) : NaN;
+    const needChart = recent && chartNeed_(t.ChartData, !!t.ExitDate, t.ChartExit, t.ChartClosed, exMs);
     if (!needEntry && !needExit && !needChart) return;
     out.push({id: String(t.EntryID), pair: pair, direction: t.Direction, entryDate: d(t.EntryDate), entryTime: tm(t.EntryTime), exitDate: d(t.ExitDate), exitTime: tm(t.ExitTime),
       entryPrice: t.EntryPrice, sl: t.InitialSLPrice, tp: t.TakeProfitPrice, exitPrice: t.ExitPrice, needEntry: needEntry, needExit: needExit, needChart: needChart});
@@ -481,7 +483,7 @@ function impNeedImages_(b) {
     ealRows_('trades').filter(function (r) { return String(r.EA || '').indexOf('RES:') !== 0 && r.EntryTime; }).reverse().forEach(function (r) {
       if (out.length >= lim) return;
       const closed = String(r.Status) === 'CLOSED' && !!r.ExitTime, et = String(r.EntryTime), xt = String(r.ExitTime || '');
-      if (String(r.ChartData || '').trim() && (!closed || r.ChartClosed)) return;
+      if (!chartNeed_(r.ChartData, closed, r.ChartExit, r.ChartClosed, closed ? impDT_(xt.slice(0, 16)).ms : NaN)) return;
       if (Date.now() - new Date(et.slice(0, 16).replace(' ', 'T') + ':00+09:00').getTime() > 400 * 864e5) return;
       out.push({id: 'ea:' + r.TradeID, pair: String(r.Symbol), direction: r.Direction, entryDate: et.slice(0, 10), entryTime: et.slice(11, 16),
         exitDate: closed ? xt.slice(0, 10) : '', exitTime: closed ? xt.slice(11, 16) : '', entryPrice: r.EntryPrice, sl: r.SLPrice, tp: r.TPPrice,
@@ -516,6 +518,13 @@ function impSetImages_(b) {
   trWrite_(T, t); CacheService.getScriptCache().remove(CACHE_KEY);
   return {success: true, saved: Object.keys(urls).length};
 }
+/** 2026-11-29: does this trade's chart need to be made (again)? exMs: the exit in impDT_ ms (Japan wall time as UTC). */
+function chartNeed_(data, exited, chExit, chClosed, exMs) {
+  if (!String(data || '').trim()) return true;
+  if (!exited || chClosed) return false;
+  if (!chExit) return true;                                                    // first time after the exit
+  return isFinite(exMs) && (Date.now() + 9 * 3600e3 - exMs) >= 7 * 864e5;      // the last one, 7 days after the exit
+}
 /** 2026-11-27: the row a chart belongs to. 'ea:<TradeID>' = an EA trade (EA_Trades; its lines are the report's Lines column), else a
  *  trade of the app (Entries / Trades; lines in ChartLines). -> {get(k), set(obj), linesKey} */
 function chartRow_(id) {
@@ -533,7 +542,7 @@ function chartRow_(id) {
 /** EA PC: the live chart data of one trade (JSON, trade_chart.html) -> a private Drive file (overwritten when made again after the exit). */
 function impSetChart_(b) {
   if (b.none) {            // 2026-11-29: the PC has no bars for it -> '-' (not asked again; once more after the exit if it was open)
-    const o = {ChartData: '-'}; if (b.closed) o.ChartClosed = tradesNow_(); chartRow_(b.entryId).set(o); return {success: true, none: true};
+    const o = {ChartData: '-'}; if (b.exited) o.ChartExit = tradesNow_(); if (b.closed) o.ChartClosed = tradesNow_(); chartRow_(b.entryId).set(o); return {success: true, none: true};
   }
   const row = chartRow_(b.entryId), bytes = Utilities.base64Decode(String(b.data64 || '')), token = ScriptApp.getOAuthToken();
   if (!bytes.length) throw new Error('empty chart');
@@ -553,7 +562,7 @@ function impSetChart_(b) {
     const j = JSON.parse(r.getContentText() || '{}'); if (!j.id) throw new Error('Drive: ' + r.getContentText().slice(0, 200));
     id = j.id;
   }
-  const up = {ChartData: id}; if (b.closed) up.ChartClosed = tradesNow_();
+  const up = {ChartData: id}; if (b.exited) up.ChartExit = tradesNow_(); if (b.closed) up.ChartClosed = tradesNow_();
   row.set(up);
   return {success: true, fileId: id};
 }

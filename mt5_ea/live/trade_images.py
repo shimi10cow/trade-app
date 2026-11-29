@@ -105,7 +105,8 @@ def images_for(b, t):
     return out
 
 
-CHART_SPAN = {'D1': (400, 30, 600), 'H4': (90, 10, 1200), 'H1': (20, 4, 1500), 'M15': (4, 1, 3000)}   # days before entry, after exit, max bars
+CHART_SPAN = {'D1': (400, 60, 600), 'H4': (90, 20, 1200), 'H1': (20, 7, 1500), 'M15': (4, 3, 3000)}   # days before entry, after exit, max bars
+AFTER_DAYS = 7      # 2026-11-29 (user: "I want to see where it went after the exit for a while"): the chart is made once more this long after the exit
 
 
 def chart_data(b, t):
@@ -159,6 +160,14 @@ def chart_data(b, t):
     return out
 
 
+def xt_done(t):
+    """True when the exit is AFTER_DAYS or more ago: the chart made now is the last one of this trade"""
+    if not t.get('exitDate'):
+        return False
+    xt = jst_to_server(t['exitDate'], t.get('exitTime'))
+    return bool(not pd.isna(xt) and pd.Timestamp.now(tz='UTC').tz_localize(None) - xt >= pd.Timedelta(days=AFTER_DAYS))
+
+
 def run(b, gas, limit=5, dry=False, log=print):
     import json
     r = gas.call('eaNeedImages', {'limit': limit}, timeout=60)
@@ -174,10 +183,11 @@ def run(b, gas, limit=5, dry=False, log=print):
                         d = Path(os.getenv('EA_DATA_DIR') or Path.home() / 'TradeEA_data') / 'trade_images'; d.mkdir(parents=True, exist_ok=True)
                         (d / f"{t['id']}_chart.json").write_bytes(raw)
                     else:
-                        gas.call('eaTradeChart', {'entryId': t['id'], 'closed': bool(c.get('xt')), 'data64': base64.b64encode(raw).decode()}, timeout=180)
+                        fin = xt_done(t)
+                        gas.call('eaTradeChart', {'entryId': t['id'], 'exited': bool(c.get('xt')), 'closed': fin, 'data64': base64.b64encode(raw).decode()}, timeout=180)
                     log(f"  チャート {t['pair']} {t['entryDate']}（{len(raw) // 1024} KB）")
                 elif not dry:            # 2026-11-29: no bars in MT5 for it (old / other symbol): mark it so it is not tried every hour
-                    gas.call('eaTradeChart', {'entryId': t['id'], 'none': True, 'closed': bool(t.get('exitDate'))}, timeout=60)
+                    gas.call('eaTradeChart', {'entryId': t['id'], 'none': True, 'exited': bool(t.get('exitDate')), 'closed': xt_done(t)}, timeout=60)
                     log(f"  チャート {t['pair']} {t['entryDate']}：MT5 に足がないので作らない")
             except Exception as ex:
                 logging.warning('trade chart %s: %s', t.get('id'), ex)
