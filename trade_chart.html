@@ -30,7 +30,7 @@ input.n{width:100%;background:#0f172a;color:var(--fg);border:1px solid var(--lin
 🧲 マグネット：点が近くの高値・安値・始値・終値に吸い付く。線を押すと 🔒 固定・⧉ 複製・🗑 削除。端の □ で向き・長さを変える。
 何もない所をドラッグでスクロール、2 本指・ホイールで拡大縮小、右の値段の目盛りを上下にドラッグで縦に拡大（ダブルクリック・タップで戻る）。スマホで何もない所を押すと十字線。
 点線＝EA の線（動かす・消すと記録されます）。引いた線は自動で保存。PC は Ctrl+Z / Ctrl+Y、Alt+T トレンドライン、Alt+H 水平線、Alt+F フィボ、Alt+C チャネル、Delete。</div></details>
-<script src="chart_core.js?v=20261130a"></script>
+<script src="chart_core.js?v=20261130b"></script>
 <script>
 const $ = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const {TFN, tstr, nowJ, eaName, NAME} = ChartCore;
@@ -58,7 +58,7 @@ async function load() {
       else saved.push({type: 'ea', src: 'ea', eid, kind: e.kind, side: e.side, t1: e.t, p1: e.p, tf: e.tf || 'H4'}); });
     S.lines = saved; S.saved = sig(); msg('');
     CH = ChartCore.create($('#cv'), {
-      key: () => S.tf, tf: () => S.tf, lines: () => S.lines, hist: () => S, vis: l => l.src !== 'ea' || (SHOWTF[S.tf] || []).includes(l.tf || 'H4'),
+      key: () => S.tf, tf: () => S.tf, lines: () => S.asOf ? asOfLines() : S.lines, hist: () => S, readOnly: () => !!S.asOf, vis: l => l.src !== 'ea' || (SHOWTF[S.tf] || []).includes(l.tf || 'H4'),
       bars: () => { const B = C[S.tf]; if (!B || !B[0] || !B[0].length) return null; return S.bars[S.tf] || (S.bars[S.tf] = {T: B[0], O: B[1], H: B[2], L: B[3], C: B[4], dig: C.dig ?? 5}); },
       focus: () => ({a: C.et, b: C.xt}), levels: () => [[C.sl, '#f87171', '損切り'], [C.tp, '#4ade80', '利確'], [C.ep, '#e2e8f0', '入り'], [C.xp, '#fbbf24', '決済']].filter(z => z[0]),
       overlay: (x, G) => {
@@ -79,7 +79,13 @@ function header() {
   $('#res').innerHTML = R == null ? '' : `<b class="${R > 0 ? 'up' : 'dn'}">${R > 0 ? '+' : ''}${R.toFixed(2)}R</b>`;
   $('#info').innerHTML = `<span>入り ${tstr(C.et)} @ ${fx(C.ep)}</span><span>損切り ${fx(C.sl)}</span>${C.tp ? `<span>利確 ${fx(C.tp)}</span>` : ''}${C.xt ? `<span>決済 ${tstr(C.xt)} @ ${fx(C.xp)}</span>` : '<span>保有中</span>'}`;
 }
-function tfBtns() { $('#tfbtn').innerHTML = ['D1', 'H4', 'H1', 'M15'].map(k => `<button class="t ${S.tf === k ? 'on' : ''}" onclick="S.tf='${k}';CH.select(-1);tfBtns();CH.draw()">${TFN[k]}</button>`).join(''); }
+function tfBtns() { $('#tfbtn').innerHTML = ['D1', 'H4', 'H1', 'M15'].map(k => `<button class="t ${S.tf === k ? 'on' : ''}" onclick="S.tf='${k}';CH.select(-1);tfBtns();CH.draw()">${TFN[k]}</button>`).join('') +
+  `<label class="t" style="display:inline-flex;align-items:center;gap:4px;${S.asOf ? 'background:#3b2a0a;border-color:#fbbf24;color:#fbbf24' : ''}">📅 <input type="date" value="${S.asOf || ''}" onchange="asOfSet(this.value)" style="background:transparent;border:0;color:inherit;font:inherit;width:${S.asOf ? '118px' : '22px'}"></label>` +
+  (S.asOf ? `<button class="t" onclick="asOfSet('')" style="border-color:#fbbf24;color:#fbbf24">${S.asOf.slice(5)} 時点の線（見るだけ）✕</button>` : ''); }
+// 📅 この日の線で見る (2026-11-30): the lines at the end of a chosen day, from the line log (view only)
+function asOfLines() { if (S.log === undefined) { loadLog(); return []; } const k = S.asOf; S.aso = S.aso || {}; return S.aso[k] || (S.aso[k] = ChartCore.asOf(S.log || [], S.lines, S.asOf + ' 23:59')); }
+function loadLog() { if (S.log !== undefined) return; S.log = null; call({action: 'eaChartLog'}).then(j => { S.log = (j && j.log) || []; S.aso = {}; CH.draw(); }).catch(() => { delete S.log; msg('線の履歴を読めませんでした', 'var(--dn)'); }); }
+window.asOfSet = v => { S.asOf = v || ''; S.aso = {}; delete S.log; CH.select(-1); CH.setMode('pan'); tfBtns(); objPanel(); CH.draw(); };
 function count() { const mine = S.lines.filter(l => !l.del && l.src !== 'ea').length, ea = S.lines.filter(l => l.src === 'ea');
   $('#cnt').textContent = `自分の線 ${mine} · EA ${ea.filter(l => !l.del).length}（動かした ${ea.filter(l => l.moved && !l.del).length}・消した ${ea.filter(l => l.del).length}）`; }
 function objPanel() {

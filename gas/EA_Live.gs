@@ -71,7 +71,7 @@ function ealAuth_(body, who) {
 }
 
 const EAL_EA_ACTIONS_ = {eaReportUpload: 1, eaNeedImages: 1, eaEntryImages: 1, eaPairEnv: 1, eaAlert: 1, eaReportData: 1, eaTradeImage: 1, eaHeartbeat: 1, eaTradeOpen: 1, eaTradeClose: 1, eaSignal: 1, eaLog: 1, eaResList: 1, eaResFilled: 1, eaImportBatch: 1, eaStop: 1, eaImportSettings: 1, eaTradeChart: 1, eaPairChartUpload: 1, eaChartReqTake: 1};
-const EAL_APP_ACTIONS_ = {eaImportTrend: 1, eaImportRepair: 1, eaTradeComment: 1, eaTradeExclude: 1, eaSignalMark: 1, eaGetDashboard: 1, eaSaveConfig: 1, eaGetTrades: 1, eaResSave: 1, eaImportRequest: 1, eaImportStatus: 1, eaImportAdopt: 1, eaImportLink: 1, eaImportSplit: 1, eaImportMerge: 1, eaImportDiscard: 1, eaImportCancel: 1, eaImportSaveSettings: 1, eaImportRestore: 1, eaImportPurge: 1, eaImportUnadopt: 1, eaChartGet: 1, eaChartLines: 1};
+const EAL_APP_ACTIONS_ = {eaImportTrend: 1, eaImportRepair: 1, eaTradeComment: 1, eaTradeExclude: 1, eaSignalMark: 1, eaGetDashboard: 1, eaSaveConfig: 1, eaGetTrades: 1, eaResSave: 1, eaImportRequest: 1, eaImportStatus: 1, eaImportAdopt: 1, eaImportLink: 1, eaImportSplit: 1, eaImportMerge: 1, eaImportDiscard: 1, eaImportCancel: 1, eaImportSaveSettings: 1, eaImportRestore: 1, eaImportPurge: 1, eaImportUnadopt: 1, eaChartGet: 1, eaChartLines: 1, eaChartLog: 1};
 
 /** Router: called from doGet / doPost for every action starting with "ea". */
 function routeEALive_(action, body) {
@@ -81,6 +81,11 @@ function routeEALive_(action, body) {
       if (!rk || String(body.key || '') !== rk) throw new Error('report key does not match: make the report again');
       const lock = LockService.getScriptLock(); lock.waitLock(20000);
       try { return ealReportMark_(body); } finally { lock.releaseLock(); }
+    }
+    if (action === 'eaLineLog') {                       // the report's 「📅 この日の線で見る」 (2026-11-30)
+      const rk = PropertiesService.getScriptProperties().getProperty('REPORT_KEY');
+      if (!rk || String(body.key || '') !== rk) throw new Error('report key does not match: make the report again');
+      return {success: true, log: ealLineLogRead_(String(body.scope || ''))};
     }
     if (action === 'eaChartRequest') {                  // the report's 「🔄 更新」 buttons (2026-11-30): same key as the marks
       const rk = PropertiesService.getScriptProperties().getProperty('REPORT_KEY');
@@ -99,11 +104,11 @@ function routeEALive_(action, body) {
                 eaImportMerge: b2 => impMerge_(b2), eaImportDiscard: b2 => impDiscard_(b2),
                 eaImportSaveSettings: b2 => impSaveSettings_(b2),
                 eaImportRestore: b2 => impRestore_(b2), eaImportPurge: b2 => impPurge_(b2), eaImportUnadopt: b2 => impUnadopt_(b2),
-                eaTradeChart: b2 => impSetChart_(b2), eaPairChartUpload: ealPairChartUpload_, eaChartReqTake: ealChartReqTake_, eaChartGet: b2 => impGetChart_(b2), eaChartLines: b2 => impSetChartLines_(b2),
+                eaTradeChart: b2 => impSetChart_(b2), eaPairChartUpload: ealPairChartUpload_, eaChartReqTake: ealChartReqTake_, eaChartGet: b2 => impGetChart_(b2), eaChartLines: b2 => impSetChartLines_(b2), eaChartLog: b2 => ({success: true, log: ealLineLogRead_(chartScope_(b2.entryId))}),
                 eaImportCancel: () => { PropertiesService.getScriptProperties().deleteProperty('IMPORT_REQUEST'); return {success: true}; }}[action];
     if (/^eaImport/.test(action) && typeof impBatch_ !== 'function') throw new Error('add Trades.gs to the Apps Script project');
     const lock = LockService.getScriptLock();
-    const write = !(action === 'eaNeedImages' || action === 'eaImportTrend' || action === 'eaReportData' || action === 'eaGetDashboard' || action === 'eaGetTrades' || action === 'eaResList' || action === 'eaImportStatus' || action === 'eaImportSettings' || action === 'eaChartGet');
+    const write = !(action === 'eaNeedImages' || action === 'eaImportTrend' || action === 'eaReportData' || action === 'eaGetDashboard' || action === 'eaGetTrades' || action === 'eaResList' || action === 'eaImportStatus' || action === 'eaImportSettings' || action === 'eaChartGet' || action === 'eaChartLog');
     if (write) lock.waitLock(20000);
     try { return fn(body); } finally { if (write) lock.releaseLock(); }
   } catch (e) {
@@ -390,13 +395,13 @@ function ealReportMark_(b) {
   if (f.exitTags !== undefined) up.ExitTags = ealTags_(f.exitTags);
   if (b.kind === 'bt') {
     const id = String(b.id || '').slice(0, 120); if (!id) throw new Error('no id');
-    if (f.lines !== undefined) up.Lines = ealLinesFit_(id, b.symbol, f.lines);
     const r = ealRows_('repmarks').find(x => String(x.ID) === id);
+    if (f.lines !== undefined) { ealLineLog_(id, r ? r.Lines : '', f.lines); up.Lines = ealLinesFit_(id, b.symbol, f.lines); }
     ealWriteRow_('repmarks', r ? r._row : null, Object.assign({ID: id, Account: b.account || '', EA: b.ea || '', Symbol: b.symbol || '', Direction: b.direction || '', Time: b.time || ''}, r || {}, up, {UpdatedAt: ealNow_()}));
     return {success: true};
   }
-  if (f.lines !== undefined) up.Lines = ealLinesFit_('TRADE|' + b.tradeId, '', f.lines);
   const r = ealRows_('trades').find(x => String(x.TradeID) === String(b.tradeId));
+  if (f.lines !== undefined) { ealLineLog_('TRADE|' + b.tradeId, r ? r.Lines : '', f.lines); up.Lines = ealLinesFit_('TRADE|' + b.tradeId, '', f.lines); }
   if (!r) throw new Error('trade not found');
   if (up.Verdict !== undefined || up.Tags !== undefined || up.Comment !== undefined) up.CommentAt = ealNow_();
   ealWriteRow_('trades', r._row, Object.assign({}, r, up));
@@ -408,6 +413,38 @@ function ealReportMark_(b) {
  *  the cell; when the cell would still be over 45,000 characters the oldest deleted lines move first. Live lines are never moved:
  *  if they alone are too many, the save is refused with a message (before, the text was cut and the whole cell could break). */
 const EAL_LINES_LOG_ = 'EA_ReportLinesLog', EAL_LINES_MAX_ = 45000, EAL_LINES_KEEP_DEL_DAYS_ = 7;
+// ---------------------------------------------------------------- the line log (2026-11-30, user: "keep how I saw it then")
+// Every save compares the objects with the saved ones by their id and appends one row per change to EA_LineLog:
+// Time, Scope ('PAIR|EURUSD' / 'TRADE|<TradeID>' / 'ENTRY|<EntryID>' / a missed entry's id), ObjId, Action (add / move / note / del), Obj (JSON).
+// Never rewritten; the report / trade chart read it back for 「📅 この日の線で見る」.
+const EAL_LINELOG_ = ['Time', 'Scope', 'ObjId', 'Action', 'Obj'];
+function ealLineLog_(scope, oldLines, newLines) {
+  try {
+    let old = oldLines; if (typeof old === 'string') { try { old = JSON.parse(old || '[]'); } catch (e) { old = []; } }
+    const om = {}; (Array.isArray(old) ? old : []).forEach(l => { if (l && l.id) om[l.id] = l; });
+    const strip = l => { const o = Object.assign({}, l); delete o.at2; return JSON.stringify(o); }, now = ealNow_(), rows = [], seen = {};
+    (Array.isArray(newLines) ? newLines : []).forEach(l => {
+      if (!l || !l.id) return; seen[l.id] = 1; const o = om[l.id];
+      if (!o) { if (!(l.src === 'ea' && !l.moved && !l.del)) rows.push([now, scope, l.id, l.del ? 'del' : 'add', JSON.stringify(l)]); return; }
+      if (strip(o) === strip(l)) return;
+      const act = l.del && !o.del ? 'del' : (JSON.stringify(Object.assign({}, o, {note: '', at2: ''})) === JSON.stringify(Object.assign({}, l, {note: '', at2: ''})) ? 'note' : 'move');
+      rows.push([now, scope, l.id, act, JSON.stringify(l)]);
+    });
+    Object.keys(om).forEach(id => { if (!seen[id] && !om[id].del) rows.push([now, scope, id, 'del', JSON.stringify(om[id])]); });
+    if (!rows.length) return;
+    const ss = SpreadsheetApp.openById(SPREADSHEET_ID); let sh = ss.getSheetByName('EA_LineLog');
+    if (!sh) { sh = ss.insertSheet('EA_LineLog'); sh.getRange(1, 1, 1, EAL_LINELOG_.length).setValues([EAL_LINELOG_]); sh.setFrozenRows(1); }
+    sh.getRange(sh.getLastRow() + 1, 1, rows.length, EAL_LINELOG_.length).setValues(rows.map(r => r.map(v => String(v).slice(0, 45000))));
+  } catch (e) { console.warn('line log: ' + e); }      // the log never stops a save
+}
+/** the log of one scope: [{at, id, act, o}] oldest first */
+function ealLineLogRead_(scope) {
+  const sh = SpreadsheetApp.openById(SPREADSHEET_ID).getSheetByName('EA_LineLog'); if (!sh || sh.getLastRow() < 2) return [];
+  const v = sh.getRange(2, 1, sh.getLastRow() - 1, EAL_LINELOG_.length).getValues(), out = [];
+  v.forEach(r => { if (String(r[1]) !== scope) return; let o = null; try { o = JSON.parse(r[4]); } catch (e) {}
+    out.push({at: r[0] instanceof Date ? Utilities.formatDate(r[0], 'Asia/Tokyo', 'yyyy-MM-dd HH:mm') : String(r[0]), id: String(r[2]), act: String(r[3]), o: o}); });
+  return out;
+}
 function ealLinesFit_(id, sym, lines) {
   let ls = (Array.isArray(lines) ? lines : []).filter(l => l && typeof l === 'object');
   const ms = s => { const d = new Date(String(s || '').replace(' ', 'T') + ':00+09:00'); return isNaN(d) ? 0 : d.getTime(); };

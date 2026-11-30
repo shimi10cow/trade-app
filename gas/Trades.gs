@@ -576,9 +576,11 @@ function impGetChart_(b) {
   return {success: true, chart: JSON.parse(r.getContentText('UTF-8')), lines: lines};
 }
 /** app: the lines drawn on the trade's chart (trendlines, horizontal lines, boxes, marks; EA lines moved / deleted) -> JSON. */
+function chartScope_(id) { id = String(id || ''); return id.indexOf('ea:') === 0 ? 'TRADE|' + id.slice(3) : 'ENTRY|' + id; }   // the line log's scope
 function impSetChartLines_(b) {
   const row = chartRow_(b.entryId), s = JSON.stringify(Array.isArray(b.lines) ? b.lines : []);
   if (s.length > 45000) throw new Error('線が多すぎます（' + s.length + ' 文字）');
+  if (typeof ealLineLog_ === 'function') ealLineLog_(chartScope_(b.entryId), String(row.get(row.linesKey) || ''), b.lines);
   const o = {}; o[row.linesKey] = s; row.set(o);
   return {success: true};
 }

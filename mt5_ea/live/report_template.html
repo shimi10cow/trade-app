@@ -402,7 +402,7 @@ function listSec() {
 function tfBtns(home) {
   $('#tfbtn').innerHTML = ['D1', 'H4', 'H1', 'M15'].map(k => `<button class="t ${S.tf === k ? 'on' : ''}" onclick="S.tf='${k}';S.pick=-1;CH&&CH.select(-1);draw()">${TFN[k]}</button>`).join(' ') +
     ` <button class="t" onclick="zoom(0.7)">＋</button><button class="t" onclick="zoom(1.4)">－</button><button class="t" onclick="CH&&CH.home()">${home}</button>` +
-    ` <span style="flex:1"></span><button class="t" onclick="step(-1)">◀ 前</button><button class="t" onclick="step(1)">次 ▶</button>`;
+    asOfBtn() + ` <span style="flex:1"></span><button class="t" onclick="step(-1)">◀ 前</button><button class="t" onclick="step(1)">次 ▶</button>`;
 }
 // ◀ ▶: the previous / next row of the list on the left (S.order, set by the list), without scrolling to it
 window.step = function (k) { const o = S.order || []; if (!o.length) return; const i = o.indexOf(S.sel); const j = i < 0 ? 0 : Math.max(0, Math.min(o.length - 1, i + k)); if (o[j] !== S.sel) pick(o[j]); };
@@ -511,7 +511,8 @@ function chartInit() {
   CH = ChartCore.create($('#cv'), {
     key: () => (S.sel || '') + '|' + S.tf, tf: () => S.tf,
     bars: () => { const t = cur(); return t ? barsOf(t) : null; },
-    lines: () => { const t = cur(); return t ? draft(t).lines : []; }, hist: () => { const t = cur(); return t ? draft(t) : {}; },
+    lines: () => { const t = cur(); if (!t) return []; if (S.asOf) return asOfLines(t); return draft(t).lines; }, hist: () => { const t = cur(); return t ? draft(t) : {}; },
+    readOnly: () => !!S.asOf,
     vis, focus: () => { const t = cur(); return !t || t.kind === 'P' ? null : {a: t.et, b: t.xt}; },
     levels: () => { const t = cur(); return !t || t.kind === 'P' ? [] : [[t.sl, '#f87171', '損切り'], [t.tp, '#4ade80', '利確'], [t.ep, '#e2e8f0', '入り'], [t.xp, '#fbbf24', '決済']].filter(z => z[0] && !isNaN(z[0])); },
     overlay: (x, G) => overlay(x, G),
@@ -527,6 +528,16 @@ function chart() {
   if (!t) { $('#tinfo').innerHTML = ''; CH.draw(); return; }
   info(t); CH.draw();
 }
+// 📅 この日の線で見る (2026-11-30): the lines as they were at the end of a chosen day, from the line log (view only)
+const scopeOf = t => t.kind === 'L' ? 'TRADE|' + t.id : t.id;
+function asOfLines(t) { const sc = scopeOf(t), L = (D._logs || {})[sc];
+  if (L === undefined) { loadLog(t); return []; } const k = sc + '@' + S.asOf; D._aso = D._aso || {};
+  return D._aso[k] || (D._aso[k] = ChartCore.asOf(L, draft(t).lines, S.asOf + ' 23:59')); }
+function loadLog(t) { const sc = scopeOf(t); D._logs = D._logs || {}; if (D._logs[sc] !== undefined || !D.gas || !D.rkey) return; D._logs[sc] = null;
+  fetch(D.gas, {method: 'POST', body: JSON.stringify({action: 'eaLineLog', key: D.rkey, scope: sc})}).then(r => r.json())
+    .then(j => { D._logs[sc] = (j && j.log) || []; D._aso = {}; chart(); }).catch(() => { delete D._logs[sc]; mkMsg('線の履歴を読めませんでした', '#f87171'); }); }
+window.asOfSet = v => { S.asOf = v || ''; D._aso = {}; if (CH) { CH.select(-1); CH.setMode('pan'); } const t = cur(); if (S.asOf && t) { const sc = scopeOf(t); if (D._logs) delete D._logs[sc]; } draw(); };
+function asOfBtn() { return ` <label class="t" style="display:inline-flex;align-items:center;gap:4px;${S.asOf ? 'background:#3b2a0a;border-color:#fbbf24;color:#fbbf24' : ''}">📅 <input type="date" value="${S.asOf || ''}" onchange="asOfSet(this.value)" style="background:transparent;border:0;color:inherit;font:inherit;width:${S.asOf ? '118px' : '22px'}"></label>${S.asOf ? `<button class="t" onclick="asOfSet('')" style="border-color:#fbbf24;color:#fbbf24">${S.asOf.slice(5)} 時点の線（見るだけ）✕</button>` : ''}`; }
 function overlay(x, G) {
   const t = cur(); if (!t) return;
   if (t.kind === 'P') {             // the EA's trades of this pair (both accounts), small marks; ☑ in the buttons

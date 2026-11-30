@@ -55,7 +55,10 @@
     const hint = document.createElement('div'); hint.className = 'cc-hint'; main.appendChild(hint);
     const C = {mode: 'pan', pick: -1, pend: null, magnet: true, views: {}, ys: {}, cross: null, meas: null, G: null, raf: 0, height: null};
     const H = () => { const h = host.hist ? host.hist() : C; h.hist = h.hist || []; h.redo = h.redo || []; return h; };
-    const L = () => host.lines() || [];
+    const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    // every object gets a stable id (EA lines: their eid), so its history can be followed (2026-11-30, the line log)
+    const L = () => { const ls = host.lines() || []; for (const l of ls) if (!l.id) l.id = l.eid || newId(); return ls; };
+    const RO = () => !!(host.readOnly && host.readOnly());
     const vis = l => !l.del && (!host.vis || host.vis(l));
     // ------------------------------------------------------------------ undo / redo
     function snap(tag) { const h = H(); if (tag && h.histTag === tag) return; h.histTag = tag || ''; h.hist.push(JSON.stringify(L())); if (h.hist.length > 80) h.hist.shift(); h.redo = []; }
@@ -71,7 +74,7 @@
         `<button data-a="in" title="拡大">＋</button><button data-a="out" title="縮小">－</button><button data-a="home" title="最初の位置へ">⌂</button>`;
     }
     bar.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.m) { setMode(C.mode === b.dataset.m ? 'pan' : b.dataset.m); return; }
+      if (b.dataset.m) { if (RO() && b.dataset.m !== 'pan' && b.dataset.m !== 'm') { say('過去の線を見ている間は引けません'); setTimeout(() => say(''), 1500); return; } setMode(C.mode === b.dataset.m ? 'pan' : b.dataset.m); return; }
       const a = b.dataset.a; if (a === 'mag') { C.magnet = !C.magnet; toolbar(); } else if (a === 'undo') undo(); else if (a === 'redo') redo();
       else if (a === 'in') zoom(0.7); else if (a === 'out') zoom(1.4); else if (a === 'home') home(); });
     function setMode(m) { C.mode = m; C.pend = null; C.meas = null; if (m !== 'pan') select(-1); toolbar(); say(m === 'pan' ? '' : (NAME[m] || (m === 'm' ? '測る' : '')) + '：' + (m === 'pc' ? '線の 2 点 → 幅の 1 点を押す' : NEED[m] === 2 ? '2 点を押す' : '置く所を押す')); draw(); }
@@ -89,7 +92,7 @@
     pop.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const ls = L(), l = ls[C.pick]; if (!l) return; snap();
       if (b.dataset.p === 'del') { if (host.softDelete && host.softDelete(l)) l.del = nowJ(); else ls.splice(C.pick, 1); select(-1); }
       else if (b.dataset.p === 'lock') { l.lock = l.lock ? 0 : 1; l.at2 = nowJ(); select(C.pick); }
-      else if (b.dataset.p === 'dup') { const c = JSON.parse(JSON.stringify(l)); delete c.eid; delete c.src; delete c.del; c.at = nowJ(); delete c.at2; const dp = (C.G.hi - C.G.lo) * 0.04;
+      else if (b.dataset.p === 'dup') { const c = JSON.parse(JSON.stringify(l)); delete c.eid; delete c.src; delete c.del; c.at = nowJ(); delete c.at2; c.id = newId(); const dp = (C.G.hi - C.G.lo) * 0.04;
         ['p1', 'p2'].forEach(k => { if (c[k] != null) c[k] += dp; }); ls.push(c); select(ls.length - 1); }
       host.changed && host.changed(); toolbar(); draw(); });
     // ------------------------------------------------------------------ view
@@ -212,7 +215,7 @@
       if (pinch || !C.G) return; const q = pos(e); moved = false; drag = null; axis = null; cv.setPointerCapture(e.pointerId);
       const B = host.bars(), v = B ? viewFor(B) : null; p = {x: e.clientX, y: e.clientY, i0: v && v.i0, q, touch: e.pointerType !== 'mouse', o0: C.ys[host.key() + 'o'] || 0};
       if (q.x > C.G.W - C.G.padR) { axis = {y: e.clientY, ys: C.ys[host.key()] || 1}; return; }
-      if (C.mode !== 'pan') return;
+      if (C.mode !== 'pan' || RO()) return;
       const hh = hitHandle(q); if (hh && !L()[C.pick].lock) { drag = {k: C.pick, h: hh, q, o: JSON.parse(JSON.stringify(L()[C.pick]))}; return; }
       const k = hitObj(q); if (k >= 0) drag = {k, q, o: JSON.parse(JSON.stringify(L()[k]))};
     });
@@ -239,7 +242,7 @@
       if (axis) { if (!moved) { delete C.ys[host.key()]; delete C.ys[host.key() + 'o']; draw(); } axis = null; return; }
       if (C.mode === 'pan') {
         if (dr && dr.snapped) { host.changed && host.changed(); toolbar(); select(dr.k, q); draw(); return; }
-        if (dr && !moved) { select(dr.k, q); draw(); return; }
+        if (dr && !moved && !RO()) { select(dr.k, q); draw(); return; }
         if (!moved) { if (C.pick >= 0) select(-1); else if (was.touch) C.cross = C.cross ? null : q; draw(); }
         return;
       }
@@ -252,7 +255,7 @@
       if (!C.pend) { C.pend = {type: C.mode, t1: tm, p1: pr, tf: host.tf(), at: nowJ(), _n: 1, _live: 1}; if (need > 1) { C.pend.t2 = tm; C.pend.p2 = pr; say(need === 3 ? 'もう 1 点（線の 2 点目）' : 'もう 1 点'); draw(); return; } }
       else if (C.pend._n === 1) { C.pend.t2 = tm; C.pend.p2 = pr; C.pend._n = 2; if (need === 3) { C.pend.d = 0; say('幅の位置を押す'); draw(); return; } }
       else if (C.pend._n === 2 && C.pend.type === 'pc') { const k = (tm - C.pend.t1) / Math.max(1, C.pend.t2 - C.pend.t1); C.pend.d = pr - (C.pend.p1 + (C.pend.p2 - C.pend.p1) * k); }
-      const l = C.pend; delete l._n; delete l._live; C.pend = null; snap(); L().push(l); host.changed && host.changed();
+      const l = C.pend; delete l._n; delete l._live; l.id = newId(); C.pend = null; snap(); L().push(l); host.changed && host.changed();
       C.mode = 'pan'; say(''); toolbar(); select(L().length - 1, q); draw();
     });
     cv.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && !p) { C.cross = null; draw(); } });
@@ -276,5 +279,15 @@
     return {draw, undo, redo, zoom, home, setMode, select: k => { select(k); draw(); }, get pick() { return C.pick; }, get mode() { return C.mode; },
       resetView: () => { C.views = {}; draw(); }, setHeight: h => { C.height = h; draw(); }, toolbar, G: () => C.G, eaName, NAME};
   }
-  window.ChartCore = {create, TFC, TFN, eaName, NAME, nowJ, tstr};
+  // the objects as they were at `at` ('yyyy-MM-dd HH:mm', Japan time) from the line log [{at, id, act, o}] and the current objects.
+  // Objects with no log rows (made before the log existed / EA lines nobody touched): their current state when made by then.
+  function asOf(log, cur, at) {
+    const m = new Map(), logged = new Set();
+    (log || []).forEach(e => { logged.add(e.id); if (String(e.at) <= at) { if (e.act === 'del') m.delete(e.id); else if (e.o) m.set(e.id, e.o); } });
+    (cur || []).forEach(l => { const id = l.id || l.eid; if (!id || logged.has(id)) return;
+      if (l.src === 'ea' && !l.moved) { if (!l.del || String(l.del) > at) m.set(id, Object.assign({}, l, {del: ''})); return; }
+      if (l.at && String(l.at) > at) return; if (l.del && String(l.del) <= at) return; m.set(id, Object.assign({}, l, {del: ''})); });
+    return [...m.values()].filter(l => l && !l.del).map(l => JSON.parse(JSON.stringify(l)));
+  }
+  window.ChartCore = {create, TFC, TFN, eaName, NAME, nowJ, tstr, asOf};
 })();
