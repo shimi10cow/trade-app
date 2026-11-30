@@ -334,6 +334,27 @@ def pair_charts(broker, pairs):
     return out
 
 
+def upload_pairs(broker, syms, pcharts=None, log_=print):
+    """2026-11-30: one chart file per pair on Drive (GAS eaPairChartUpload; the phone report loads only the pair it shows).
+    pcharts: already made (EA_REPORT.bat); else made here for `syms`. -> pairs sent"""
+    import base64
+    from mt5_ea.live import gas
+    n = 0
+    for s in syms:
+        try:
+            o = (pcharts or {}).get(s)
+            if o is None:
+                o = pair_charts(broker, [s]).get(s)
+            if not o:
+                continue
+            raw = json.dumps(clean(o), ensure_ascii=False, separators=(',', ':'), default=str).encode('utf-8')
+            gas.call('eaPairChartUpload', {'sym': s, 'data64': base64.b64encode(raw).decode()}, timeout=120)
+            n += 1
+        except Exception as ex:
+            log.warning('pair upload %s: %s', s, ex); log_(f'  {s}：送れませんでした（{str(ex)[:60]}）')
+    return n
+
+
 def mark_auto(broker, repmarks, log_=print, cfg=None):
     """2026-11-22 (user): the trader's 「買いたい所 / 売りたい所」 on the all-pairs charts, sorted afterwards (alerts.classify_point):
     手法 1 / 2 / 6 / 7, the H4 line it sits on and how far, and the score items. Nothing to tick by hand."""
@@ -530,9 +551,11 @@ def phone_upload(f, out):
         from mt5_ea.live import gas
         P = dict(LAST_PAYLOAD or {}); pc = P.pop('pcharts', None) or {}; P['pcharts'] = {}
         enc = lambda o: base64.b64encode(json.dumps(clean(o), ensure_ascii=False, separators=(',', ':'), default=str).encode('utf-8')).decode()
-        a = enc(P); b = enc(pc)
+        a = enc(P)
         r = gas.call('eaReportUpload', {'part': 'main', 'data64': a}, timeout=300)
-        gas.call('eaReportUpload', {'part': 'pairs', 'data64': b}, timeout=300)
+        if pc:                     # 2026-11-30: one file per pair (the page loads only the pair it shows; the buttons refresh one / all)
+            print(f'  全通貨のチャートをペアごとに送ります（{len(pc)} ペア）', flush=True)
+            upload_pairs(None, list(pc), pcharts=pc)
         g = os.getenv('EA_GAS_URL', '')
         url = f"{app_url()}report.html#k={r.get('viewKey')}&g={quote(g, safe='')}"
         (out / 'phone_url.txt').write_text(url + '\n', encoding='utf-8')

@@ -82,12 +82,13 @@ D.trades.forEach(t => t.kind = 'L');
 // all-pairs charts (2026-11-22): one object per pair; its lines = the trader's saved lines + the EA's H4 lines (gateway / fortress / band)
 // that the trader has not touched. EA lines the trader moved or deleted are saved too (src 'ea', moved / del), deleted lines are kept with
 // the time they were deleted, so later analysis can see what was changed.
-(D.pairs || []).forEach(p => { p.kind = 'P'; p.id = 'PAIR|' + p.sym; const rm = D.repmarks[p.id] || {}; p.cm = rm.cm || ''; p.flag = rm.tags || '';
-  const saved = (p.lines || []).slice(), have = new Set(saved.filter(l => l.eid).map(l => l.eid));
+// 2026-11-30: also called again when a pair's chart file arrives (phone page: one file per pair, loaded when the pair is opened)
+function mergeEA(p) { const saved = (p.lines || []).filter(l => !(l.src === 'ea' && !l.moved && !l.del && !l.note)), have = new Set(saved.filter(l => l.eid).map(l => l.eid));
   ((D.pcharts[p.sym] || {}).ea || []).forEach(e => { const eid = [e.kind, e.tf || 'H4', e.side, e.t, e.p, e.t2 || '', e.p2 || ''].join('|'); if (have.has(eid)) return;
     if (e.type === 't') saved.push({type: 't', src: 'ea', eid, kind: e.kind, side: e.side, tf: e.tf, t1: e.t, p1: e.p, t2: e.t2, p2: e.p2});
     else saved.push({type: 'ea', src: 'ea', eid, kind: e.kind, side: e.side, t1: e.t, p1: e.p, tf: e.tf || 'H4'}); });
-  p.lines = saved; });
+  p.lines = saved; }
+(D.pairs || []).forEach(p => { p.kind = 'P'; p.id = 'PAIR|' + p.sym; const rm = D.repmarks[p.id] || {}; p.cm = rm.cm || ''; p.flag = rm.tags || ''; mergeEA(p); });
 const live = ls => (ls || []).filter(l => !l.del);
 const nowJ = () => { const d = new Date(Date.now() + 9 * 3600e3); return d.toISOString().slice(0, 16).replace('T', ' '); };
 function trades(all) { return D.trades.filter(t => t.acc === S.acc && (all || $('#showex').checked || !t.ex)); }
@@ -406,17 +407,74 @@ function tfBtns(home) {
 window.step = function (k) { const o = S.order || []; if (!o.length) return; const i = o.indexOf(S.sel); const j = i < 0 ? 0 : Math.max(0, Math.min(o.length - 1, i + k)); if (o[j] !== S.sel) pick(o[j]); };
 function pxSec() {      // all pairs of the app: weekend chart analysis with the EA's lines
   const ps = D.pairs || [];
-  if (D.pairsUrl && !D._pairs) {      // the phone page (report.html): the all-pairs charts are loaded only now (they are the big part)
+  if (!S.sel && ps.length) S.sel = 'P' + ps[0].sym;
+  if (D.pairBase) { pxIndex(); if (S.sel) loadPair(S.sel.slice(1)); }       // the phone page: one file per pair (2026-11-30)
+  else if (D.pairsUrl && !D._pairs) {      // older reports: the all-pairs file, loaded only now (it is the big part)
     D._pairs = 1; D.pcharts = D.pcharts || {};
-    fetch(D.pairsUrl).then(r => r.json()).then(j => { if (j && j.success === false) throw new Error(j.error); D.pcharts = j || {}; D._pairs = 2; if (S.tab === 's-px') draw(); })
+    fetch(D.pairsUrl).then(r => r.json()).then(j => { if (j && j.success === false) throw new Error(j.error); D.pcharts = j || {}; D._pairs = 2; (D.pairs || []).forEach(mergeEA); if (S.tab === 's-px') draw(); })
       .catch(e => { D._pairs = 0; mkMsg && mkMsg('全通貨のチャートを読み込めませんでした: ' + e.message, '#f87171'); });
   }
-  if (!S.sel && ps.length) S.sel = 'P' + ps[0].sym;
   pxList();
   tfBtns('最新へ');
+  if (D.pairBase || D.gas) $('#tfbtn').insertAdjacentHTML('beforeend', ` <button class="t" onclick="S.sel&&pxReq(S.sel.slice(1))">🔄 この通貨</button><button class="t" onclick="pxReq('ALL')">🔄 全ペア</button> <span id="pxst" class="note">${pxStTxt()}</span>`);
   $('#tfbtn').insertAdjacentHTML('beforeend', ` <label class="mut" style="font-size:12px"><input type="checkbox" ${S.eaOn !== false ? 'checked' : ''} onchange="S.eaOn=this.checked;chart()"> EA のトレードを表示</label>`);
   drawBtns(); chart(); markPanel();
 }
+// ---- the phone page's per-pair chart files (2026-11-30). Kept on the phone (IndexedDB) by their time; fetched again only when newer.
+const IDB = (() => { let db; const open = () => db || (db = new Promise((ok, ng) => { try { const r = indexedDB.open('eaRepPairs', 1); r.onupgradeneeded = () => r.result.createObjectStore('p');
+    r.onsuccess = () => ok(r.result); r.onerror = () => ng(r.error); } catch (e) { ng(e); } }));
+  const tx = (m, f) => open().then(d => new Promise((ok, ng) => { const t = d.transaction('p', m), q = f(t.objectStore('p')); q.onsuccess = () => ok(q.result); q.onerror = () => ng(q.error); }));
+  return {get: k => tx('readonly', s => s.get(k)).catch(() => null), put: (k, v) => tx('readwrite', s => s.put(v, k)).catch(() => null)}; })();
+function pxIndex(force) {
+  if (!D.pairBase || (D._pidx && !force)) return D._pidx;
+  D._pidx = fetch(D.pairIdxUrl + '&t=' + Date.now()).then(r => r.json()).then(j => { if (!j || j.success === false) throw new Error((j && j.error) || 'index');
+    D.pidx = j.files || {}; D.pwait = j.waiting || []; D.pcAt = j.pcAt || ''; const st = $('#pxst'); if (st && !D._pxBusy) st.textContent = pxStTxt(); return j; })
+    .catch(e => { D._pidx = null; throw e; });
+  return D._pidx;
+}
+async function loadPair(sym, force) {
+  D.pcharts = D.pcharts || {}; D._pl = D._pl || {};
+  if (D._pl[sym] && !force) return; D._pl[sym] = 1;
+  try {
+    await pxIndex(force).catch(() => null); const at = (D.pidx || {})[sym];
+    if (D.pidx && !Object.keys(D.pidx).length && D.pairsUrl) { D.pairBase = null; D._pl[sym] = 0; draw(); return; }   // no per-pair files yet: the old all-pairs file
+    if (!at) { if (!D.pcharts[sym]) D.pcharts[sym] = null; D._pl[sym] = 2; if (S.tab === 's-px' && S.sel === 'P' + sym) chart(); return; }
+    const c = await IDB.get(sym);
+    if (c && c.at === at && !force) D.pcharts[sym] = c.data;
+    else { const j = await fetch(D.pairBase + '&sym=' + encodeURIComponent(sym) + '&t=' + Date.now()).then(r => r.json()); if (j && j.success === false) throw new Error(j.error);
+      D.pcharts[sym] = j; IDB.put(sym, {at, data: j}); }
+    D.pcharts[sym]._at = at;
+    const p = (D.pairs || []).find(x => x.sym === sym); if (p) { mergeEA(p); if (S.draft && S.draft.key === 'P' + sym && !S.draft.dirty) S.draft = null; }
+    D._pl[sym] = 2; if (S.tab === 's-px' && S.sel === 'P' + sym) { S.view = null; chart(); markPanel(); }
+  } catch (e) { D._pl[sym] = 0; mkMsg && mkMsg(sym + ' のチャートを読み込めませんでした: ' + e.message, '#f87171'); }
+}
+function pxStTxt() {
+  const t = S.sel && S.sel[0] === 'P' ? ((D.pidx || {})[S.sel.slice(1)] || '') : '';
+  const w = (D.pwait || []).length ? `・PC の更新待ち ${D.pwait.length}` : '';
+  return (t ? 'データ ' + String(t).slice(5, 16) : '') + w;
+}
+// 🔄: ask the PC (the alerts window looks once a minute) to rebuild one pair / all pairs; then look for the new file
+window.pxReq = async function (sym) {
+  const say = (t, c, end) => { D._pxBusy = true; if (end) setTimeout(() => D._pxBusy = false, 20000); const st = $('#pxst'); if (st) { st.textContent = t; st.style.color = c || ''; } };
+  if (!D.gas || !D.rkey) { say('保存先が分からないので頼めません（レポートを作り直してください）', '#f87171', 1); return; }
+  say('PC に頼んでいます…');
+  try { const r = await fetch(D.gas, {method: 'POST', body: JSON.stringify({action: 'eaChartRequest', key: D.rkey, sym})}).then(x => x.json());
+    if (!r || r.success === false) throw new Error((r && r.error) || '頼めませんでした');
+    const pc = r.pcAt ? (Date.now() - new Date(String(r.pcAt).replace(' ', 'T') + ':00+09:00').getTime()) / 60000 : 999;
+    say(pc > 5 ? 'PC（裁量の通知の窓）が止まっているようです。動き出したら更新されます' : (sym === 'ALL' ? '全ペアを更新中（2〜3 分）…' : sym + ' を更新中（1〜2 分）…'), pc > 5 ? '#fbbf24' : '#94a3b8');
+    const before = Object.assign({}, D.pidx || {}), want = sym === 'ALL' ? Object.keys(before) : [sym], t0 = Date.now();
+    const tick = async () => {
+      if (Date.now() - t0 > 8 * 60000) { say('まだ更新されていません（PC が止まっていないか確かめてください）', '#fbbf24', 1); return; }
+      await pxIndex(true).catch(() => null); const now = D.pidx || {};
+      const done = want.filter(s => now[s] && now[s] !== before[s]);
+      if (done.length && (sym !== 'ALL' || done.length >= want.length * 0.9 || !(D.pwait || []).length)) {
+        const cur = S.sel && S.sel[0] === 'P' ? S.sel.slice(1) : ''; done.forEach(s => { if (D._pl) D._pl[s] = 0; }); if (cur && done.includes(cur)) loadPair(cur, true);
+        say('更新しました（' + (sym === 'ALL' ? done.length + ' ペア' : sym) + '）', '#4ade80', 1); return; }
+      setTimeout(tick, 15000);
+    };
+    setTimeout(tick, 15000);
+  } catch (e) { say('頼めませんでした：' + e.message, '#f87171', 1); }
+};
 function pxList() {
   const ps = D.pairs || [];
   S.order = ps.map(p => 'P' + p.sym);
@@ -504,7 +562,7 @@ function chart() {
   if (!t) { $('#tinfo').innerHTML = ''; return; }
   info(t);
   const SRC = t.kind === 'P' ? D.pcharts : D.charts, B = (SRC[t.sym] || {})[S.tf], dig = (SRC[t.sym] || {}).dig ?? 5;
-  if (!B || !B[0].length) { x.fillStyle = '#94a3b8'; x.fillText(t.kind === 'P' && D._pairs === 1 ? '全通貨のチャートを読み込み中…' : 'この銘柄・足のチャートデータがありません', 12, 24); return; }
+  if (!B || !B[0].length) { x.fillStyle = '#94a3b8'; x.fillText(t.kind === 'P' && (D._pairs === 1 || (D._pl || {})[t.sym] === 1) ? 'チャートを読み込み中…' : t.kind === 'P' && D.pairBase && (D._pl || {})[t.sym] === 2 && !SRC[t.sym] ? 'まだこのペアのチャートがありません（🔄 この通貨 で作れます）' : 'この銘柄・足のチャートデータがありません', 12, 24); return; }
   const [T, O, Hh, L, C] = B, n = T.length, key = S.sel + S.tf;
   if (t.kind === 'P' && (!S.view || S.view.key !== key)) { const want = {M15: 160, H1: 160, H4: 150, D1: 200}[S.tf]; S.view = {key, n: want, i0: Math.max(0, n - want + 12)}; }
   if (!S.view || S.view.key !== key) { const a = bs(T, t.et), b = t.xt ? bs(T, t.xt) : a, span = Math.max(b - a, 1), want = {M15: 160, H1: 140, H4: 120, D1: 140}[S.tf], nn = Math.max(want, span + 40);

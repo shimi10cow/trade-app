@@ -884,7 +884,35 @@ def main():
             auto_import(st, stf)
         except Exception as ex:
             logging.warning('auto import: %s', ex)
+        try:
+            chart_requests(b, st)
+        except Exception as ex:
+            logging.warning('chart requests: %s', ex)
         time.sleep(20)
+
+
+CHART_REQ_EVERY = 60     # seconds
+
+
+def chart_requests(b, st):
+    """2026-11-30 (user): the report's 「🔄 この通貨を更新 / 全ペア更新」 buttons. Once a minute ask GAS for waiting requests
+    (a very small call) and rebuild those pairs' chart files (bars + the EA's lines, report.pair_charts) -> Drive, one file per pair.
+    Read only, no orders."""
+    now = time.time()
+    if now - st.get('_chart_req_at', 0) < CHART_REQ_EVERY:
+        return
+    st['_chart_req_at'] = now
+    from mt5_ea.live import gas, report
+    r = gas.call('eaChartReqTake', {}, timeout=30) or {}
+    syms = [str(x).upper() for x in (r.get('pairs') or []) if x]
+    if not syms:
+        return
+    if 'ALL' in syms:
+        from mt5_ea.live import pair_env
+        syms = pair_env.app_pairs(gas)
+    print(f'チャートの更新（レポートのボタン）：{len(syms)} ペア', flush=True)
+    n = report.upload_pairs(b, syms)
+    logging.info('chart requests: %d / %d pairs sent', n, len(syms))
 
 
 

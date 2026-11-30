@@ -70,7 +70,7 @@ function ealAuth_(body, who) {
   if (String(body.key || '') !== want) throw new Error('bad key');
 }
 
-const EAL_EA_ACTIONS_ = {eaReportUpload: 1, eaNeedImages: 1, eaEntryImages: 1, eaPairEnv: 1, eaAlert: 1, eaReportData: 1, eaTradeImage: 1, eaHeartbeat: 1, eaTradeOpen: 1, eaTradeClose: 1, eaSignal: 1, eaLog: 1, eaResList: 1, eaResFilled: 1, eaImportBatch: 1, eaStop: 1, eaImportSettings: 1, eaTradeChart: 1};
+const EAL_EA_ACTIONS_ = {eaReportUpload: 1, eaNeedImages: 1, eaEntryImages: 1, eaPairEnv: 1, eaAlert: 1, eaReportData: 1, eaTradeImage: 1, eaHeartbeat: 1, eaTradeOpen: 1, eaTradeClose: 1, eaSignal: 1, eaLog: 1, eaResList: 1, eaResFilled: 1, eaImportBatch: 1, eaStop: 1, eaImportSettings: 1, eaTradeChart: 1, eaPairChartUpload: 1, eaChartReqTake: 1};
 const EAL_APP_ACTIONS_ = {eaImportTrend: 1, eaImportRepair: 1, eaTradeComment: 1, eaTradeExclude: 1, eaSignalMark: 1, eaGetDashboard: 1, eaSaveConfig: 1, eaGetTrades: 1, eaResSave: 1, eaImportRequest: 1, eaImportStatus: 1, eaImportAdopt: 1, eaImportLink: 1, eaImportSplit: 1, eaImportMerge: 1, eaImportDiscard: 1, eaImportCancel: 1, eaImportSaveSettings: 1, eaImportRestore: 1, eaImportPurge: 1, eaImportUnadopt: 1, eaChartGet: 1, eaChartLines: 1};
 
 /** Router: called from doGet / doPost for every action starting with "ea". */
@@ -81,6 +81,11 @@ function routeEALive_(action, body) {
       if (!rk || String(body.key || '') !== rk) throw new Error('report key does not match: make the report again');
       const lock = LockService.getScriptLock(); lock.waitLock(20000);
       try { return ealReportMark_(body); } finally { lock.releaseLock(); }
+    }
+    if (action === 'eaChartRequest') {                  // the report's 「🔄 更新」 buttons (2026-11-30): same key as the marks
+      const rk = PropertiesService.getScriptProperties().getProperty('REPORT_KEY');
+      if (!rk || String(body.key || '') !== rk) throw new Error('report key does not match: make the report again');
+      return ealChartRequest_(body);
     }
     if (EAL_EA_ACTIONS_[action]) ealAuth_(body, 'ea');
     else if (EAL_APP_ACTIONS_[action]) ealAuth_(body, 'app');
@@ -94,7 +99,7 @@ function routeEALive_(action, body) {
                 eaImportMerge: b2 => impMerge_(b2), eaImportDiscard: b2 => impDiscard_(b2),
                 eaImportSaveSettings: b2 => impSaveSettings_(b2),
                 eaImportRestore: b2 => impRestore_(b2), eaImportPurge: b2 => impPurge_(b2), eaImportUnadopt: b2 => impUnadopt_(b2),
-                eaTradeChart: b2 => impSetChart_(b2), eaChartGet: b2 => impGetChart_(b2), eaChartLines: b2 => impSetChartLines_(b2),
+                eaTradeChart: b2 => impSetChart_(b2), eaPairChartUpload: ealPairChartUpload_, eaChartReqTake: ealChartReqTake_, eaChartGet: b2 => impGetChart_(b2), eaChartLines: b2 => impSetChartLines_(b2),
                 eaImportCancel: () => { PropertiesService.getScriptProperties().deleteProperty('IMPORT_REQUEST'); return {success: true}; }}[action];
     if (/^eaImport/.test(action) && typeof impBatch_ !== 'function') throw new Error('add Trades.gs to the Apps Script project');
     const lock = LockService.getScriptLock();
@@ -304,6 +309,55 @@ function ealReportUpload_(b) {
   if (!k) { k = Utilities.getUuid().replace(/-/g, ''); p.setProperty('REPORT_VIEW_KEY', k); }
   p.setProperty('REPORT_UPLOADED_AT', ealNow_());
   return {success: true, viewKey: k, bytes: blob.getBytes().length};
+}
+// ---------------------------------------------------------------- the report's charts, one file per pair (2026-11-30)
+// Script property PAIR_FILES = {SYM: {id, at}}; CHART_REQ = ['EURUSD', 'ALL', ...] waiting for the PC; CHART_REQ_PC_AT = the PC's last look.
+function ealPairFiles_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('PAIR_FILES') || '{}'); } catch (e) { return {}; } }
+function ealPairChartUpload_(b) {
+  const p = PropertiesService.getScriptProperties(), sym = String(b.sym || '').toUpperCase().replace(/[^A-Z0-9.#_-]/g, ''), token = ScriptApp.getOAuthToken();
+  if (!sym) throw new Error('no symbol');
+  const bytes = Utilities.base64Decode(String(b.data64 || '')); if (!bytes.length) throw new Error('empty');
+  const files = ealPairFiles_(); let id = files[sym] && files[sym].id, ok = false;
+  if (id) ok = UrlFetchApp.fetch('https://www.googleapis.com/upload/drive/v3/files/' + id + '?uploadType=media',
+    {method: 'patch', contentType: 'application/json', payload: bytes, headers: {Authorization: 'Bearer ' + token}, muteHttpExceptions: true}).getResponseCode() < 300;
+  if (!ok) {
+    const bd = 'pc_' + Utilities.getUuid().replace(/-/g, '');
+    const head = '--' + bd + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify({name: 'EA_pair_' + sym + '.json', mimeType: 'application/json'})
+      + '\r\n--' + bd + '\r\nContent-Type: application/json\r\n\r\n';
+    const body = Utilities.newBlob(head).getBytes().concat(bytes).concat(Utilities.newBlob('\r\n--' + bd + '--').getBytes());
+    const r = UrlFetchApp.fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart',
+      {method: 'post', contentType: 'multipart/related; boundary=' + bd, payload: body, headers: {Authorization: 'Bearer ' + token}, muteHttpExceptions: true});
+    const j = JSON.parse(r.getContentText() || '{}'); if (!j.id) throw new Error('Drive: ' + r.getContentText().slice(0, 200));
+    id = j.id;
+  }
+  const f = ealPairFiles_(); f[sym] = {id: id, at: ealNow_()}; p.setProperty('PAIR_FILES', JSON.stringify(f));   // the router holds the lock
+  return {success: true};
+}
+function ealChartRequest_(b) {
+  const p = PropertiesService.getScriptProperties(), lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    let q = []; try { q = JSON.parse(p.getProperty('CHART_REQ') || '[]'); } catch (e) {}
+    const s = String(b.sym || '').toUpperCase(); if (s && q.indexOf(s) < 0) q.push(s);
+    p.setProperty('CHART_REQ', JSON.stringify(q.slice(-60)));
+    return {success: true, waiting: q, pcAt: p.getProperty('CHART_REQ_PC_AT') || ''};
+  } finally { lock.releaseLock(); }
+}
+function ealChartReqTake_() {
+  const p = PropertiesService.getScriptProperties(); let q = []; try { q = JSON.parse(p.getProperty('CHART_REQ') || '[]'); } catch (e) {}   // the router holds the lock
+  if (q.length) p.setProperty('CHART_REQ', '[]'); p.setProperty('CHART_REQ_PC_AT', ealNow_()); return {success: true, pairs: q};
+}
+/** doGet ?action=pairIndex&k=...: {files: {SYM: at}, waiting, pcAt}; ?action=pairChart&k=...&sym=...: that pair's chart file. */
+function ealPairData_(q) {
+  const p = PropertiesService.getScriptProperties(), k = p.getProperty('REPORT_VIEW_KEY');
+  const out = o => ContentService.createTextOutput(typeof o === 'string' ? o : JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+  if (!k || String(q.k || '') !== k) return out({success: false, error: 'key'});
+  const files = ealPairFiles_();
+  if (q.action === 'pairIndex') { const f = {}; Object.keys(files).forEach(s => f[s] = files[s].at);
+    let w = []; try { w = JSON.parse(p.getProperty('CHART_REQ') || '[]'); } catch (e) {}
+    return out({success: true, files: f, waiting: w, pcAt: p.getProperty('CHART_REQ_PC_AT') || ''}); }
+  const e = files[String(q.sym || '').toUpperCase()]; if (!e) return out({success: false, error: 'no file'});
+  const r = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + e.id + '?alt=media', {headers: {Authorization: 'Bearer ' + ScriptApp.getOAuthToken()}, muteHttpExceptions: true});
+  return r.getResponseCode() < 300 ? out(r.getContentText('UTF-8')) : out({success: false, error: 'drive ' + r.getResponseCode()});
 }
 /** doGet ?action=reportData&k=...&part=main|pairs: the report's data for the app's report.html (JSON; wrong key: an error object). */
 function ealReportData2_(q) {
