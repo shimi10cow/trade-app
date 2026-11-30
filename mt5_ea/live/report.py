@@ -504,6 +504,8 @@ def build(data, refs, T, B, bars, days, pcharts=None, marks=None):
                    gas=os.getenv('EA_GAS_URL', ''), rkey=str(data.get('reportKey') or ''), mcKeys=refs.get('mc_keys', []), mcMonths=refs.get('mc_months', []),
                    pairs=pairs, pcharts=pcharts or {}, manual=manual_trades(data.get('manual')), markAuto=marks or [])
     html = (Path(__file__).with_name('report_template.html')).read_text(encoding='utf-8')
+    core = Path(__file__).resolve().parents[2] / 'chart_core.js'          # 2026-11-30: the shared chart (also the app's trade chart)
+    html = html.replace('/*__CHART_CORE__*/', core.read_text(encoding='utf-8').replace('</script', '<\\/script') if core.exists() else '')
     global LAST_PAYLOAD
     LAST_PAYLOAD = payload                      # for the phone upload (the app's report.html reads the data from GAS)
     return html.replace('/*__DATA__*/null', json.dumps(clean(payload), ensure_ascii=False, separators=(',', ':'), default=str))
