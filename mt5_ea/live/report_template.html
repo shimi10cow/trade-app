@@ -449,6 +449,15 @@ async function loadPair(sym, force) {
     D._pl[sym] = 2; if (S.tab === 's-px' && S.sel === 'P' + sym) { CH && CH.home(); chart(); markPanel(); }
   } catch (e) { D._pl[sym] = 0; mkMsg && mkMsg(sym + ' のチャートを読み込めませんでした: ' + e.message, '#f87171'); }
 }
+// the trades' candles on the phone page (2026-12-02): one file per symbol ('T_' + symbol), loaded when a trade of it is opened
+async function loadTChart(sym) {
+  D._tl = D._tl || {}; if (D._tl[sym]) return; D._tl[sym] = 1; const key = 'T_' + sym;
+  try { await pxIndex().catch(() => null); const at = (D.pidx || {})[key]; if (!at) { D._tl[sym] = 2; chart(); return; }
+    const c = await IDB.get(key); let j;
+    if (c && c.at === at) j = c.data; else { j = await fetch(D.pairBase + '&sym=' + encodeURIComponent(key) + '&t=' + Date.now()).then(r => r.json()); if (j && j.success === false) throw new Error(j.error); IDB.put(key, {at, data: j}); }
+    D.charts[sym] = j; D._tl[sym] = 2; if (cur() && cur().sym === sym) chart();
+  } catch (e) { D._tl[sym] = 0; mkMsg && mkMsg(sym + ' のチャートを読み込めませんでした: ' + e.message, '#f87171'); }
+}
 function pxStTxt() {
   const t = S.sel && S.sel[0] === 'P' ? ((D.pidx || {})[S.sel.slice(1)] || '') : '';
   const w = (D.pwait || []).length ? `・PC の更新待ち ${D.pwait.length}` : '';
@@ -503,7 +512,9 @@ const SHOWTF = {D1: ['D1'], H4: ['H4'], H1: ['H1', 'H4', 'D1'], M15: ['M15', 'H1
 const vis = l => l.src !== 'ea' || (SHOWTF[S.tf] || []).includes(l.tf || 'H4');
 const draft = t => (S.draft && S.draft.key === S.sel) ? S.draft : (S.draft = {key: S.sel, v: t.v || '', flag: t.flag || '', tags: (t.tags || '').split(',').filter(Boolean), cm: t.cm || '', xv: t.xv || '', xtags: (t.xtags || '').split(',').filter(Boolean), lines: JSON.parse(JSON.stringify(t.lines || [])), dirty: false}, S.draft.saved = sig(S.draft), S.draft);
 const zoom = k => CH && CH.zoom(k);
-const barsOf = t => { const SRC = t.kind === 'P' ? D.pcharts : D.charts, c = (SRC || {})[t.sym], B = c && c[S.tf]; if (!B || !B[0] || !B[0].length) return null;
+const barsOf = t => { const SRC = t.kind === 'P' ? D.pcharts : D.charts, c = (SRC || {})[t.sym];
+  if (!c && t.kind !== 'P' && D.chartsLazy && D.pairBase) loadTChart(t.sym);
+  const B = c && c[S.tf]; if (!B || !B[0] || !B[0].length) return null;
   return B._o || (B._o = {T: B[0], O: B[1], H: B[2], L: B[3], C: B[4], dig: c.dig ?? 5}); };
 let CH = null;
 function chartInit() {
@@ -519,7 +530,7 @@ function chartInit() {
     softDelete: l => { const t = cur(); return l.src === 'ea' || (t && t.kind === 'P'); },
     changed: () => { const t = cur(); if (t) { draft(t).dirty = true; mkMsg(); } },
     picked: k => { S.pick = k; markPanel(); },
-    empty: () => { const t = cur(); return t && t.kind === 'P' && (D._pairs === 1 || (D._pl || {})[t.sym] === 1) ? 'チャートを読み込み中…' : t && t.kind === 'P' && D.pairBase && (D._pl || {})[t.sym] === 2 && !(D.pcharts || {})[t.sym] ? 'まだこのペアのチャートがありません（🔄 この通貨 で作れます）' : 'この銘柄・足のチャートデータがありません'; }});
+    empty: () => { const t = cur(); if (t && t.kind !== 'P' && D.chartsLazy && (D._tl || {})[t.sym] !== 2) return 'チャートを読み込み中…'; return t && t.kind === 'P' && (D._pairs === 1 || (D._pl || {})[t.sym] === 1) ? 'チャートを読み込み中…' : t && t.kind === 'P' && D.pairBase && (D._pl || {})[t.sym] === 2 && !(D.pcharts || {})[t.sym] ? 'まだこのペアのチャートがありません（🔄 この通貨 で作れます）' : 'この銘柄・足のチャートデータがありません'; }});
   return CH;
 }
 function chart() {

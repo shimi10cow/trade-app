@@ -18,15 +18,31 @@
         if (g) localStorage.setItem('eaRepG', g); else g = localStorage.getItem('eaRepG'); } catch (e) {}
   if (!k || !g) { msg('URL が足りません。PC でレポートを作った時に出る URL を開いてください。'); return; }
   const base = g + '?action=reportData&k=' + encodeURIComponent(k);
-  try {
-    const [tpl, core, data] = await Promise.all([
-      fetch('mt5_ea/live/report_template.html?t=' + Date.now()).then(r => { if (!r.ok) throw new Error('page ' + r.status); return r.text(); }),
-      fetch('chart_core.js?t=' + Date.now()).then(r => { if (!r.ok) throw new Error('chart ' + r.status); return r.text(); }),
-      fetch(base + '&part=main').then(r => r.text())]);
-    if (/^\s*\{"success":false/.test(data)) { msg(/key/.test(data) ? 'URL の鍵が違います。PC で出た最新の URL を開いてください。' : 'まだレポートが送られていません。PC で EA_REPORT.bat を押してください。'); return; }
+  // 2026-12-02 (user: "it stays on 読み込み中"): the last report is kept on this phone (IndexedDB) and shown at once; the newest is fetched
+  // in the background and a bar offers it. The first time it waits, with the seconds shown.
+  const db = new Promise(ok => { try { const r = indexedDB.open('eaRepMain', 1); r.onupgradeneeded = () => r.result.createObjectStore('r'); r.onsuccess = () => ok(r.result); r.onerror = () => ok(null); } catch (e) { ok(null); } });
+  const idb = (m, f) => db.then(d => d && new Promise(ok => { try { const q = f(d.transaction('r', m).objectStore('r')); q.onsuccess = () => ok(q.result); q.onerror = () => ok(null); } catch (e) { ok(null); } }));
+  const get = () => idb('readonly', s => s.get('last')), put = v => idb('readwrite', s => s.put(v, 'last'));
+  const txt = (u, what) => fetch(u).then(r => { if (!r.ok) throw new Error(what + ' ' + r.status); return r.text(); });
+  const fetchAll = () => Promise.all([txt('mt5_ea/live/report_template.html?t=' + Date.now(), 'page'), txt('chart_core.js?t=' + Date.now(), 'chart'), txt(base + '&part=main', 'data')])
+    .then(([tpl, core, data]) => { if (/^\s*\{"success":false/.test(data)) throw new Error(/key/.test(data) ? 'KEY' : 'NONE'); return {tpl, core, data}; });
+  const render = c => {
     const pb = g + '?action=pairChart&k=' + encodeURIComponent(k), pi = g + '?action=pairIndex&k=' + encodeURIComponent(k);   // 2026-11-30: one file per pair
-    const json = data.replace(/^\s*\{/, '{"pairsUrl":' + JSON.stringify(base + '&part=pairs') + ',"pairBase":' + JSON.stringify(pb) + ',"pairIdxUrl":' + JSON.stringify(pi) + ',').replace(/<\/script/gi, '<\\/script');
-    document.open(); document.write(tpl.replace('/*__CHART_CORE__*/', () => core.replace(/<\/script/gi, '<\\/script')).replace('/*__DATA__*/null', () => json)); document.close();
-  } catch (e) { msg('読み込めませんでした（' + e.message + '）。電波を確かめて開き直してください。'); }
+    const json = c.data.replace(/^\s*\{/, '{"pairsUrl":' + JSON.stringify(base + '&part=pairs') + ',"pairBase":' + JSON.stringify(pb) + ',"pairIdxUrl":' + JSON.stringify(pi) + ',').replace(/<\/script/gi, '<\\/script');
+    document.open(); document.write(c.tpl.replace('/*__CHART_CORE__*/', () => c.core.replace(/<\/script/gi, '<\\/script')).replace('/*__DATA__*/null', () => json)); document.close();
+  };
+  const fail = e => e.message === 'KEY' ? 'URL の鍵が違います。PC で出た最新の URL を開いてください。' : e.message === 'NONE' ? 'まだレポートが送られていません。PC で EA_REPORT.bat を押してください。' : '読み込めませんでした（' + e.message + '）。電波を確かめて開き直してください。';
+  const cached = await get();
+  if (cached && cached.data) {
+    render(cached);       // document.open() cancels fetches already running, so the check starts after it
+    setTimeout(() => fetchAll().then(n => { if (n.data === cached.data && n.tpl === cached.tpl && n.core === cached.core) return; put(n);
+      const bar = document.createElement('div'); bar.textContent = n.data === cached.data ? '↻ 画面が新しくなりました（押して開き直す）' : '↻ 新しいレポートがあります（押して開く）';
+      bar.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 8px);z-index:9999;background:#0e7490;color:#fff;border-radius:999px;padding:8px 16px;font:600 13px sans-serif;box-shadow:0 4px 14px #0008;cursor:pointer';
+      bar.onclick = () => location.reload(); document.body.appendChild(bar); }).catch(e => console.warn('report check: ' + e)), 50);
+    return;
+  }
+  const t0 = Date.now(), tick = setInterval(() => msg('EA レポートを読み込み中…（' + Math.round((Date.now() - t0) / 1000) + ' 秒。初めての時だけ少しかかります）'), 1000);
+  try { const n = await fetchAll(); clearInterval(tick); await put(n); render(n); }
+  catch (e) { clearInterval(tick); msg(fail(e)); }
 })();
 </script></body></html>

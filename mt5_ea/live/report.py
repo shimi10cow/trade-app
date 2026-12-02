@@ -558,9 +558,13 @@ def phone_upload(f, out):
         from urllib.parse import quote
         from mt5_ea.live import gas
         P = dict(LAST_PAYLOAD or {}); pc = P.pop('pcharts', None) or {}; P['pcharts'] = {}
+        tc = P.pop('charts', None) or {}; P['charts'] = {}; P['chartsLazy'] = 1     # 2026-12-02: the trades' candles (4.6 of 4.7 MB) as one file per symbol too
         enc = lambda o: base64.b64encode(json.dumps(clean(o), ensure_ascii=False, separators=(',', ':'), default=str).encode('utf-8')).decode()
         a = enc(P)
         r = gas.call('eaReportUpload', {'part': 'main', 'data64': a}, timeout=300)
+        if tc:
+            print(f'  トレードのチャートを銘柄ごとに送ります（{len(tc)} 銘柄）', flush=True)
+            upload_pairs(None, ['T_' + k for k in tc], pcharts={'T_' + k: v for k, v in tc.items()})
         if pc:                     # 2026-11-30: one file per pair (the page loads only the pair it shows; the buttons refresh one / all)
             print(f'  全通貨のチャートをペアごとに送ります（{len(pc)} ペア）', flush=True)
             upload_pairs(None, list(pc), pcharts=pc)
