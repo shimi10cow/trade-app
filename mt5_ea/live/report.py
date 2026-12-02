@@ -348,7 +348,13 @@ def upload_pairs(broker, syms, pcharts=None, log_=print):
             if not o:
                 continue
             raw = json.dumps(clean(o), ensure_ascii=False, separators=(',', ':'), default=str).encode('utf-8')
-            gas.call('eaPairChartUpload', {'sym': s, 'data64': base64.b64encode(raw).decode()}, timeout=120)
+            for k in range(2):                       # 2026-12-02: one more try with a longer wait (EURUSD timed out once at 120 s)
+                try:
+                    gas.call('eaPairChartUpload', {'sym': s, 'data64': base64.b64encode(raw).decode()}, timeout=120 if k == 0 else 300)
+                    break
+                except Exception:
+                    if k:
+                        raise
             n += 1
         except Exception as ex:
             log.warning('pair upload %s: %s', s, ex); log_(f'  {s}：送れませんでした（{str(ex)[:60]}）')
@@ -561,7 +567,7 @@ def phone_upload(f, out):
         g = os.getenv('EA_GAS_URL', '')
         url = f"{app_url()}report.html#k={r.get('viewKey')}&g={quote(g, safe='')}"
         (out / 'phone_url.txt').write_text(url + '\n', encoding='utf-8')
-        print(f'スマホ用にも送りました（{len(a) * 3 / 4 / 1e6:.1f} MB ＋ 全通貨チャート {len(b) * 3 / 4 / 1e6:.1f} MB）。'
+        print(f'スマホ用にも送りました（{len(a) * 3 / 4 / 1e6:.1f} MB ＋ 全通貨チャート {len(pc)} ペア）。'
               f'スマホではこの URL を開く（ホーム画面に追加しておくと、アプリのように開ける。毎回同じ URL）:\n  {url}', flush=True)
     except Exception as ex:
         print(f'スマホ用には送れませんでした（{str(ex)[:150]}）。GAS 反映がまだなら、反映してからもう一度。', flush=True)

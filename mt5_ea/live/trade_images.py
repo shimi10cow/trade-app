@@ -190,6 +190,12 @@ def run(b, gas, limit=5, dry=False, log=print):
                     gas.call('eaTradeChart', {'entryId': t['id'], 'none': True, 'exited': bool(t.get('exitDate')), 'closed': xt_done(t)}, timeout=60)
                     log(f"  チャート {t['pair']} {t['entryDate']}：MT5 に足がないので作らない")
             except Exception as ex:
+                if 'symbol not found' in str(ex) and not dry:     # 2026-12-02: a pair name MT5 does not know (e.g. a typo CHEJPY): mark it, no retry every hour
+                    try:
+                        gas.call('eaTradeChart', {'entryId': t['id'], 'none': True, 'exited': bool(t.get('exitDate')), 'closed': True}, timeout=60)
+                        log(f"  チャート {t['pair']} {t['entryDate']}：MT5 にない通貨ペア名なので作らない（ペア名を直せば作り直せる）")
+                    except Exception:
+                        pass
                 logging.warning('trade chart %s: %s', t.get('id'), ex)
         try:
             imgs = images_for(b, t) if (t.get('needEntry') or t.get('needExit')) else []
