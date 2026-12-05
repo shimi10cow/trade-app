@@ -167,6 +167,8 @@ function sumSec() {
   g.forEach(t => { const e = D.exp[t.ea] || [0, 2]; ex += e[0]; v2 += e[1] * e[1]; const sd = Math.sqrt(v2); cum.push([0, (cum.length ? cum[cum.length - 1][1] : 0) + t.R]); expl.push([0, ex]);
     band.push([0, ex - 2 * sd, ex + 2 * sd]); band1.push([0, ex - sd, ex + sd]); labels.push(tstr(t.xt).slice(0, 10)); });
   const z = g.length ? (s.sum - ex) / Math.sqrt(v2 || 1) : null, j = judge(g.length ? 1 : 0, z, 0, 1), dl = D.daily.filter(d => d.acc === S.acc);
+  // 2026-12-05 (user): the balance without the trades left out of the results (the lot mistakes of 11/9): their profit taken off from their exit day on
+  const exT = D.trades.filter(t => t.acc === S.acc && t.ex && t.xt && t.pf != null), exAdj = {n: exT.length, at: day => exT.filter(t => tstr(t.xt).slice(0, 10) <= day).reduce((a, t) => a + Number(t.pf), 0)};
   $('#s-sum').innerHTML = `<div class="card"><div class="grid">
     ${kv('期間', first + ' 〜 ' + last)}${kv('決済したトレード', s.n + ' 回')}${kv('保有中', op + ' 本')}${kv('勝ち・負け', s.w + ' 勝 ' + (s.n - s.w) + ' 敗')}
     ${kv('勝率', s.n ? (s.w / s.n * 100).toFixed(1) + '%' : '—')}${kv('平均', sg(s.avg) + 'R', cls(s.avg))}${kv('合計', sg(s.sum) + 'R', cls(s.sum))}${kv('PF', f2(s.pf))}
@@ -174,10 +176,12 @@ function sumSec() {
     ${kv('全体の判定', j ? `<span class="${j.c}">${j.m}</span> <span class="dim" style="font-size:11px">${z.toFixed(1)}</span>` : '—')}${kv('一番良い / 悪い', sg(s.best) + ' / ' + sg(s.worst))}</div>
     <div class="note" style="margin-top:6px">判定：(実際の合計 R − 長期バックテストの目安) ÷ ブレ。−1 以上 ○ 範囲内、−2〜−1 △ 下振れ、−2 より下 × 要確認（アプリと同じ）。目安は 1 回ごとに、その EA のバックテストの平均（30 回未満なら系統の平均）を足したもの。</div></div>
   <div class="card"><b>累計 R</b> <span class="note">実線＝実際、点線＝長期バックテストの目安、濃い帯＝ブレ 1 つ分、薄い帯＝2 つ分（決済順）</span><canvas id="cumcv"></canvas></div>
-  <div class="card"><b>口座の残高・有効証拠金</b> <span class="note">（EA_Daily、1 日 1 回）</span><canvas id="balcv"></canvas>
-    <div class="note">最新：残高 ${dl.length ? yen(dl[dl.length - 1].bal).replace('+', '') : '—'} · DD ${dl.length ? (Number(dl[dl.length - 1].dd) * 100).toFixed(1) + '%' : '—'} · 期間中の最大 DD ${dl.length ? (Math.max(...dl.map(d => Number(d.dd) || 0)) * 100).toFixed(1) + '%' : '—'}</div></div>`;
+  <div class="card"><b>口座の残高・有効証拠金</b> <span class="note">（EA_Daily、1 日 1 回。<span class="sw" style="background:#94a3b8"></span>残高 <span class="sw" style="background:#4ade80"></span>有効証拠金 ${exAdj.n ? '<span class="sw" style="background:#fbbf24"></span>成績から外したトレード（ロット間違いなど）の損益を差し引いた残高' : ''}）</span><canvas id="balcv"></canvas>
+    <div class="note">最新：残高 ${dl.length ? yen(dl[dl.length - 1].bal).replace('+', '') : '—'}${exAdj.n && dl.length ? ` · 外したトレードを除くと ${yen(Number(dl[dl.length - 1].bal) - exAdj.at(dl[dl.length - 1].d)).replace('+', '')}（${exAdj.n} 件、${yen(exAdj.at('9999'))}）` : ''} · DD ${dl.length ? (Number(dl[dl.length - 1].dd) * 100).toFixed(1) + '%' : '—'} · 期間中の最大 DD ${dl.length ? (Math.max(...dl.map(d => Number(d.dd) || 0)) * 100).toFixed(1) + '%' : '—'}</div></div>`;
   lineChart('cumcv', [{pts: band, band, bandColor: 'rgba(148,163,184,.10)'}, {pts: band1, band: band1, bandColor: 'rgba(148,163,184,.16)'}, {pts: expl, color: '#94a3b8', dash: [5, 4]}, {pts: cum, color: '#22d3ee', w: 2}], {labels});
-  lineChart('balcv', [{pts: dl.map(d => [0, Number(d.bal)]), color: '#94a3b8'}, {pts: dl.map(d => [0, Number(d.eq)]), color: '#4ade80'}], {labels: dl.map(d => d.d), zero: false, h: 200});
+  // the days before the account was funded (e.g. the demo's first 100,000) would squash the chart: start where the balance is near today's
+  const lastB = dl.length ? Number(dl[dl.length - 1].bal) : 0, k0 = Math.max(0, dl.findIndex(d => Number(d.bal) >= lastB * 0.5)), dc = dl.slice(k0);
+  lineChart('balcv', [{pts: dc.map(d => [0, Number(d.bal)]), color: '#94a3b8'}, {pts: dc.map(d => [0, Number(d.eq)]), color: '#4ade80'}].concat(exAdj.n ? [{pts: dc.map(d => [0, Number(d.bal) - exAdj.at(d.d)]), color: '#fbbf24', w: 2}] : []), {labels: dc.map(d => d.d), zero: false, h: 200});
 }
 // ------------------------------------------------------------ 期間のバックテスト（入り損ね込み）
 function perSec() {
