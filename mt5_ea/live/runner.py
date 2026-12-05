@@ -419,7 +419,12 @@ class Runner:
                    lots=lots, risk_jpy=round(money), mult=mult, weight=cfg['weight'], note=note, reason=p.get('tag', ''))
         if cfg['mode'] == 'signal' or not self.config.get('running', False) or lots <= 0:
             why = 'シグナルのみ' if cfg['mode'] == 'signal' else ('全体停止中' if not self.config.get('running') else note)
-            self.notify('signal', f'EA シグナル {key} {side_j} {px:.5g} 損切り {sl:.5g}（{why}）')
+            # 2026-12-05 (user read a gold signal as an entry): say plainly that no order was sent and why
+            import re as _re
+            m_ = _re.match(r'skip: min lot risk ([\d.]+%) > ([\d.]+%)', str(why))
+            why_j = (f'見送り：最小ロットでも損失が口座の {m_.group(1)}（上限 {m_.group(2)}）' if m_ else
+                     'この口座はシグナルのみの設定' if why == 'シグナルのみ' else '全体停止中' if why == '全体停止中' else why)
+            self.notify('signal', f'📢 EA シグナル（注文なし）[{self.kind}] {key} {side_j} {px:.5g} 損切り {sl:.5g}\n理由：{why_j}')
             gas.enqueue('eaSignal', dict(rec, status=why))
             return [f'{key} signal only ({why})']
         try:
