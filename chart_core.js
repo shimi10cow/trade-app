@@ -21,8 +21,10 @@
  * Tools that are not kept: the measure (📏).
  */
 (function () {
-  const TFC = {D1: '#60a5fa', H4: '#fb923c', H1: '#a78bfa', M15: '#facc15'}, TFN = {D1: '日足', H4: 'H4', H1: 'H1', M15: 'M15'};
+  const TFC = {D1: '#ef4444', H4: '#22c55e', H1: '#38bdf8', M15: '#f472b6'}, TFN = {D1: '日足', H4: 'H4', H1: 'H1', M15: 'M15'};
   const EAK = {gateway: ['出入口', ''], fortress: ['砦', ''], band: ['抵抗体', '#e5e7eb'], prot: ['押し安値・戻り高値', ''], tl: ['トレンドライン', ''], cl15: ['調整ライン', '']};
+  // 2026-12-05 (user): the lines take the colour of their timeframe (D1 red, H4 green, H1 light blue, M15 pink); the MAs moved to other colours
+  const MAS = [[20, '#fbbf24'], [75, '#a78bfa'], [200, '#94a3b8']];
   const FIB = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1, 1.272, 1.618];
   const TOOLS = [['pan', '✋', '動かす'], ['t', '／', 'トレンドライン'], ['h', '―', '水平線'], ['b', '▭', 'ボックス'], ['pc', '⫽', '平行チャネル'], ['fib', 'F', 'フィボナッチ'],
                  ['txt', 'T', 'テキスト'], ['eb', '▲', '買いたい所'], ['es', '▼', '売りたい所'], ['x', '⇢', '決済ライン'], ['m', '📏', '測る（保存しない）']];
@@ -39,7 +41,7 @@
 .cc-bar button.on{background:#0e7490;border-color:#22d3ee}.cc-bar button:disabled{opacity:.35}.cc-bar .sep{height:4px}
 .cc-main{position:relative;flex:1;min-width:0}.cc-main canvas{display:block;width:100%;touch-action:none;border-radius:10px;background:#0b1220}
 .cc-ohlc{position:absolute;left:6px;top:4px;font:11px ui-monospace,Menlo,monospace;color:#cbd5e1;background:#0b1220cc;border-radius:6px;padding:1px 6px;pointer-events:none;white-space:nowrap;max-width:calc(100% - 76px);overflow:hidden;text-overflow:ellipsis}
-.cc-pop{position:absolute;display:none;gap:4px;background:#0f172aee;border:1px solid #334155;border-radius:10px;padding:4px;z-index:3}
+.cc-pop{position:absolute;display:none;flex-wrap:wrap;max-width:300px;gap:4px;background:#0f172aee;border:1px solid #334155;border-radius:10px;padding:4px;z-index:3}
 .cc-pop button{border:0;border-radius:7px;background:#1e293b;color:#e2e8f0;font-size:13px;padding:6px 9px;cursor:pointer}.cc-pop button.del{color:#f87171}
 .cc-hint{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);background:#0e7490ee;color:#fff;font-size:12px;border-radius:8px;padding:4px 10px;pointer-events:none;display:none}
 @media (max-width:700px){.cc-wrap{flex-direction:column-reverse}.cc-bar{flex-direction:row;overflow-x:auto;scrollbar-width:none}.cc-bar::-webkit-scrollbar{display:none}
@@ -84,12 +86,14 @@
       C.pick = k; C.pickAt = at || C.pickAt; host.picked && host.picked(k);
       const l = k >= 0 ? L()[k] : null;
       if (!l) { pop.style.display = 'none'; return; }
-      pop.innerHTML = `<button data-p="lock">${l.lock ? '🔓 解除' : '🔒 固定'}</button>${l.src === 'ea' ? '' : '<button data-p="dup">⧉ 複製</button>'}<button data-p="del" class="del">🗑 削除</button>`;
+      const tfs = l.src === 'ea' ? '' : ['D1', 'H4', 'H1', 'M15'].map(k => `<button data-tf="${k}" title="${TFN[k]}の線にする（色）" style="color:${TFC[k]};${l.tf === k ? 'background:' + TFC[k] + '33;outline:1px solid ' + TFC[k] : ''}">● ${k === 'D1' ? '日' : k === 'M15' ? '15' : k.slice(1) + 'H'}</button>`).join('');
+      pop.innerHTML = `${tfs}<button data-p="lock">${l.lock ? '🔓' : '🔒'}</button>${l.src === 'ea' ? '' : '<button data-p="dup" title="複製">⧉</button>'}<button data-p="del" class="del" title="削除">🗑</button>`;
       pop.style.display = 'flex'; placePop();
     }
     function placePop() { if (pop.style.display === 'none' || !C.pickAt || !C.G) return; const w = pop.offsetWidth || 180;
       pop.style.left = Math.max(4, Math.min(C.G.W - C.G.padR - w - 4, C.pickAt.x - w / 2)) + 'px'; pop.style.top = Math.max(4, C.pickAt.y - 54) + 'px'; }
     pop.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const ls = L(), l = ls[C.pick]; if (!l) return; snap();
+      if (b.dataset.tf) { l.tf = b.dataset.tf; l.at2 = nowJ(); select(C.pick); host.changed && host.changed(); toolbar(); draw(); return; }
       if (b.dataset.p === 'del') { if (host.softDelete && host.softDelete(l)) l.del = nowJ(); else ls.splice(C.pick, 1); select(-1); }
       else if (b.dataset.p === 'lock') { l.lock = l.lock ? 0 : 1; l.at2 = nowJ(); select(C.pick); }
       else if (b.dataset.p === 'dup') { const c = JSON.parse(JSON.stringify(l)); delete c.eid; delete c.src; delete c.del; c.at = nowJ(); delete c.at2; c.id = newId(); const dp = (C.G.hi - C.G.lo) * 0.04;
@@ -134,7 +138,7 @@
         x.strokeStyle = up ? '#e5e7eb' : '#64748b'; x.beginPath(); x.moveTo(X(i), Y(Hi[i])); x.lineTo(X(i), Y(Lo[i])); x.stroke();
         if (up) { x.fillStyle = '#0b1220'; x.fillRect(X(i) - w / 2, y1, w, Math.max(1, y2 - y1)); x.strokeRect(X(i) - w / 2, y1, w, Math.max(1, y2 - y1)); } else { x.fillStyle = '#64748b'; x.fillRect(X(i) - w / 2, y1, w, Math.max(1, y2 - y1)); } }
       if (!B.ma) B.ma = {20: sma(Cl, 20), 75: sma(Cl, 75), 200: sma(Cl, 200)};
-      [[20, '#ef4444'], [75, '#22c55e'], [200, '#f472b6']].forEach(([p, col]) => { const m = B.ma[p]; x.strokeStyle = col; x.lineWidth = 1.2; x.beginPath(); let s0 = false;
+      MAS.forEach(([p, col]) => { const m = B.ma[p]; x.strokeStyle = col; x.lineWidth = 1.2; x.beginPath(); let s0 = false;
         for (let i = a0; i < a1; i++) if (m[i] != null) { s0 ? x.lineTo(X(i), Y(m[i])) : x.moveTo(X(i), Y(m[i])); s0 = true; } x.stroke(); x.lineWidth = 1; });
       x.save(); x.beginPath(); x.rect(0, 0, W - padR, Hh - padB); x.clip();
       L().forEach((l, k) => { if (vis(l)) obj(x, l, k === C.pick); });
@@ -147,7 +151,8 @@
         x.fillStyle = '#334155'; x.fillRect(W - padR + 1, cy - 8, padR - 2, 16); x.fillStyle = '#fff'; x.fillText(toP(cy).toFixed(dig), W - padR + 4, cy + 4);
         const tt = tstr(toT(cx)).slice(5, tf === 'D1' ? 10 : 16); x.fillStyle = '#334155'; x.fillRect(cx - 40, Hh - padB + 2, 80, 16); x.fillStyle = '#fff'; x.fillText(tt, cx - 34, Hh - padB + 14); }
       const ci = C.cross ? Math.round(toI(C.cross.x)) : n - 1, j = Math.max(0, Math.min(n - 1, ci)), f = v => Number(v).toFixed(dig);
-      ohlc.textContent = `${tstr(T[j]).slice(5, 16)}  始 ${f(O[j])}  高 ${f(Hi[j])}  安 ${f(Lo[j])}  終 ${f(Cl[j])}`;
+      const sw = (c, t) => `<span style="color:${c}">━</span>${t}`;
+      ohlc.innerHTML = `${tstr(T[j]).slice(5, 16)}  始 ${f(O[j])}  高 ${f(Hi[j])}  安 ${f(Lo[j])}  終 ${f(Cl[j])}<div style="font-size:10px;opacity:.85">MA ${MAS.map(([p, c]) => sw(c, p)).join(' ')} ｜ 線 ${['D1', 'H4', 'H1', 'M15'].map(k => sw(TFC[k], TFN[k])).join(' ')}</div>`;
       placePop();
     }
     function col(l) { return l.type === 'ea' ? ((EAK[l.kind] || ['', ''])[1] || TFC[l.tf || 'H4'] || '#e2e8f0') : l.type === 'eb' ? '#f43f5e' : l.type === 'es' ? '#3b82f6' : l.type === 'x' ? '#fbbf24' : (TFC[l.tf] || '#e2e8f0'); }

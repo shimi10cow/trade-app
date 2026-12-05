@@ -18,9 +18,12 @@ th{color:var(--mut);font-weight:600;position:sticky;top:0;background:var(--card)
 .note{font-size:11px;color:var(--dim);line-height:1.6}tr.click{cursor:pointer}tr.click:hover{background:#16233b}tr.sel{background:#1b2c4a}tr.exr{opacity:.45}
 /* 2026-11-22 (user): app-like. PC: the list on the left, the chart on the right and it stays in view; phone: the chart stays at the top,
    the list scrolls under it, ◀ ▶ step through the list, the marks fold away; the main tabs are a bar at the bottom. */
-#tv{display:grid;grid-template-columns:340px minmax(0,1fr);gap:10px;align-items:start}#tv>*{min-width:0}
+/* 2026-12-05 (user): PC = three columns, list | chart (stays) | the trade's details and marks (own scroll), so nothing hides under the chart */
+#tv{display:grid;grid-template-columns:320px minmax(0,1fr) 340px;gap:10px;align-items:start}#tv>*{min-width:0}
 #tlistcard{order:1;position:sticky;top:var(--hdr,96px)}#tlistcard .scroll{max-height:calc(100vh - var(--hdr,96px) - 60px)}#tchart{order:2}#chartcard{position:sticky;top:var(--hdr,96px);z-index:3}
-@media(max-width:1000px){#tv{grid-template-columns:minmax(0,1fr)}#tchart{order:1}#tlistcard{order:2;position:static}#tlistcard .scroll{max-height:none}
+#tdetail{order:3;position:sticky;top:var(--hdr,96px);max-height:calc(100vh - var(--hdr,96px) - 12px);overflow:auto;margin:0}
+@media(max-width:1280px){#tv{grid-template-columns:270px minmax(0,1fr) 300px}}
+@media(max-width:1000px){#tv{grid-template-columns:minmax(0,1fr)}#tchart{order:1}#tdetail{order:2;position:static;max-height:none;overflow:visible}#tlistcard{order:3;position:static}#tlistcard .scroll{max-height:none}
   #chartcard{top:0;margin-top:0;border-radius:0 0 12px 12px}
   #tfbtn,#drawbtn{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:4px 0}#tfbtn::-webkit-scrollbar,#drawbtn::-webkit-scrollbar{display:none}
   #tfbtn .t,#drawbtn .t,#tfbtn label{flex:none;padding:4px 8px;white-space:nowrap}}
@@ -53,12 +56,12 @@ select,input,textarea{background:#0f172a;color:var(--fg);border:1px solid var(--
   <section class="sec" id="s-hy"></section>
   <section class="sec" id="s-mn"></section>
   <section class="sec" id="s-tr"><div id="tv"><div id="tchart"><div class="card" id="chartcard" style="padding:8px">
-      <div class="chips" id="tfbtn"></div><canvas id="cv"></canvas></div>
-      <div class="card" style="padding:8px"><div id="tinfo"></div><details id="tmarkbox" open><summary class="mut" style="cursor:pointer;font-size:12px">判定・メモ</summary><div id="tmark"></div></details>
-      <details><summary class="dim" style="cursor:pointer;font-size:11px;margin-top:6px">チャートの見方</summary><div class="note">ローソク：白抜き＝陽線、灰色＝陰線。MA：<span class="sw" style="background:#ef4444"></span>20 <span class="sw" style="background:#22c55e"></span>75 <span class="sw" style="background:#f472b6"></span>200。
+      <div class="chips" id="tfbtn"></div><canvas id="cv"></canvas></div></div>
+      <div class="card" id="tdetail" style="padding:8px"><div id="tinfo"></div><details id="tmarkbox" open><summary class="mut" style="cursor:pointer;font-size:12px">判定・メモ</summary><div id="tmark"></div></details>
+      <details><summary class="dim" style="cursor:pointer;font-size:11px;margin-top:6px">チャートの見方</summary><div class="note">ローソク：白抜き＝陽線、灰色＝陰線。MA：<span class="sw" style="background:#fbbf24"></span>20 <span class="sw" style="background:#a78bfa"></span>75 <span class="sw" style="background:#94a3b8"></span>200。
         ▲▼＝入り、✕＝決済、灰色の○＝バックテストの入り。横線：白＝入り、赤の点線＝最初の損切り、緑＝利確、黄＝決済。
-        引いた線・ボックスの色＝引いた足：<span class="sw" style="background:#60a5fa"></span>日足 <span class="sw" style="background:#fb923c"></span>H4 <span class="sw" style="background:#a78bfa"></span>H1 <span class="sw" style="background:#facc15"></span>M15（どの足でも見える）。
-        ✋ 動かす：何もない所をドラッグでスクロール、線をドラッグで移動、線を押すと ✕（削除）。ホイール・2 本指で拡大縮小。道具は 1 回使うと ✋ に戻る。トレンドラインは右に伸びる。</div></details></div></div>
+        引いた線・ボックスの色＝足：<span class="sw" style="background:#ef4444"></span>日足 <span class="sw" style="background:#22c55e"></span>H4 <span class="sw" style="background:#38bdf8"></span>H1 <span class="sw" style="background:#f472b6"></span>M15（どの足でも見える。線を押して「足」を選ぶと色が変わる）。
+        ✋ 動かす：何もない所をドラッグでスクロール、線をドラッグで移動、線を押すと ✕（削除）。ホイール・2 本指で拡大縮小。道具は 1 回使うと ✋ に戻る。トレンドラインは右に伸びる。</div></details></div>
     <div class="card" id="tlistcard" style="padding:8px"><div class="chips" id="tflt"></div><div class="scroll"><table id="tlist"></table></div></div></div></section>
 </main>
 <script>/*__CHART_CORE__*/</script>
@@ -76,7 +79,7 @@ const VERD = [['ok', 'OK', '#4ade80'], ['ng', '入らない方がいい', '#f871
 const TAGS = ['伸びすぎ', '抵抗体にぶつかる', '逆向きの線を抜けていた', '上位足が逆', 'レンジの中', '指標の前後', '損切りが遠い', 'その他'];   // 2026-11-22: 抵抗体・逆向きの線 added
 const XVERD = [['good', '良い決済', '#4ade80'], ['early', '早すぎた', '#fbbf24'], ['late', '遅すぎた', '#fb923c'], ['tight', '損切りが浅い', '#f87171'], ['wide', '損切りが深い', '#c084fc']];
 const XTAGS = ['M15 の押し安値割れ', 'H1 の押し安値割れ', 'H4 の押し安値割れ', '抵抗帯の手前', '前の高値・安値', 'H1 MA 割れ', 'ダウの転換', 'ライン割れ', 'その他'];
-const TFC = {D1: '#60a5fa', H4: '#fb923c', H1: '#a78bfa', M15: '#facc15'}, TFN = {D1: '日足', H4: 'H4', H1: 'H1', M15: 'M15'};
+const TFC = {D1: '#ef4444', H4: '#22c55e', H1: '#38bdf8', M15: '#f472b6'}, TFN = {D1: '日足', H4: 'H4', H1: 'H1', M15: 'M15'};
 // ------------------------------------------------------------ data per account
 D.btl.forEach(b => { b.kind = 'B'; b.st = b.open ? 'OPEN' : 'CLOSED'; b.id = b.ea + '|' + tstr(b.et) + '|' + b.side; Object.assign(b, {v: '', tags: '', cm: '', xv: '', xtags: '', lines: []}, D.repmarks[b.id] || {}); });
 D.trades.forEach(t => t.kind = 'L');
@@ -338,33 +341,42 @@ function mcMonths(src) {
   g.forEach(t => { const k = tstr(t.xt).slice(0, 7); (by[k] = by[k] || []).push(t); });
   return Object.keys(by).sort().map(k => by[k].sort((a, b) => a.xt - b.xt).map(t => t.R));
 }
-function mcRun() {
-  const o = S.mc, months = mcMonths(o.src); if (!months.length) return null;
-  const nM = Math.round(o.years * 12), res = [], dds = []; let ruin = 0;
+function mcRun(src) {
+  const o = S.mc, months = mcMonths(src || o.src); if (!months.length) return null;
+  const nM = Math.round(o.years * 12), res = [], dds = [], paths = []; let ruin = 0;
   for (let s = 0; s < o.sims; s++) {
-    let eq = o.cap, pk = o.cap, mdd = 0, dead = false;
-    for (let k = 0; k < nM && !dead; k++) { const m = months[Math.floor(Math.random() * months.length)];
+    let eq = o.cap, pk = o.cap, mdd = 0, dead = false; const path = [o.cap];
+    for (let k = 0; k < nM; k++) { if (!dead) { const m = months[Math.floor(Math.random() * months.length)];
       for (const R of m) { const r = eq * o.risk / 100 * ((pk - eq) / pk >= 0.1 ? 0.5 : 1); eq += r * R; pk = Math.max(pk, eq); mdd = Math.max(mdd, (pk - eq) / pk);
-        if (eq <= o.cap * (1 - o.ruin / 100)) { dead = true; break; } } }
-    if (dead) ruin++; res.push(eq / o.cap - 1); dds.push(mdd);
+        if (eq <= o.cap * (1 - o.ruin / 100)) { dead = true; break; } } } path.push(eq); }
+    if (dead) ruin++; res.push(eq / o.cap - 1); dds.push(mdd); paths.push(path);
   }
   res.sort((a, b) => a - b); dds.sort((a, b) => a - b); const q = (a, p) => a[Math.min(a.length - 1, Math.floor(p * a.length))];
+  const fan = [];                                    // 2026-12-05 (user): the money month by month: worst 5% / middle / best 5%
+  for (let k = 0; k <= nM; k++) { const v = paths.map(p => p[k]).sort((a, b) => a - b); fan.push([q(v, .05), q(v, .25), q(v, .5), q(v, .75), q(v, .95)]); }
   const tr = months.reduce((a, m) => a + m.length, 0) / months.length;
-  return {n: months.length, tpm: tr, ruin: ruin / o.sims, r5: q(res, .05), r50: q(res, .5), r95: q(res, .95), d50: q(dds, .5), d95: q(dds, .95), d99: q(dds, .99), loss: res.filter(v => v < 0).length / res.length, res};
+  return {n: months.length, tpm: tr, ruin: ruin / o.sims, r5: q(res, .05), r50: q(res, .5), r95: q(res, .95), d50: q(dds, .5), d95: q(dds, .95), d99: q(dds, .99), loss: res.filter(v => v < 0).length / res.length, res, fan};
 }
+const yenR = v => '¥' + Math.round(v).toLocaleString('ja-JP');
 function mcSec() {
-  const o = S.mc, inp = (k, l, step = 1) => `<label class="mut" style="font-size:12px">${l} <input type="number" step="${step}" value="${o[k]}" style="width:90px" onchange="S.mc.${k}=Number(this.value)"></label>`;
+  const o = S.mc;
+  if (!o.capSet) { const b = (D.daily || []).filter(d => d.acc === S.acc && d.bal).slice(-1)[0]; if (b) o.cap = Math.round(Number(b.bal)); o.capSet = 1; }   // the account's balance
+  const inp = (k, l, step = 1) => `<label class="mut" style="font-size:12px">${l} <input type="number" step="${step}" value="${o[k]}" style="width:100px" onchange="S.mc.${k}=Number(this.value)"></label>`;
   const srcs = [['live', '本番のトレード'], ['period', 'この期間のバックテスト（入り損ね込み）'], ['long', '長期のバックテスト（アプリと同じ）']];
-  $('#s-mc').innerHTML = `<div class="card"><div class="chips">${srcs.map(([k, l]) => `<button class="t ${o.src === k ? 'on' : ''}" onclick="S.mc.src='${k}';mcSec()">${l}</button>`).join('')}</div>
-    <div class="chips">${inp('cap', '元手（円）', 10000)}${inp('risk', 'リスク %', 0.1)}${inp('years', '年数', 0.5)}${inp('ruin', '破産ライン（元手から −%）', 5)}${inp('sims', '回数', 500)}<button class="t on" onclick="mcSec()">計算する</button></div>
-    <div class="note">過去の月をランダムに並べ替えて、口座の % リスクの複利で回す（DD 10% の間はリスク半分。アプリのモンテカルロと同じ決まり）。元の月が少ないと、同じ月を何度も使うので結果がぶれやすい。</div><div id="mcout"></div></div>`;
-  const r = mcRun(), out = $('#mcout');
-  if (!r) { out.innerHTML = '<div class="mut" style="margin-top:8px">元にする月がありません</div>'; return; }
-  out.innerHTML = `<div class="grid" style="margin-top:8px">${kv('元の月の数', r.n + ' か月（月 ' + r.tpm.toFixed(1) + ' 回）')}${kv('破産の確率', (r.ruin * 100).toFixed(2) + '%', r.ruin > 0.01 ? 'dn' : '')}${kv(o.years + ' 年後 真ん中', (r.r50 > 0 ? '+' : '') + (r.r50 * 100).toFixed(0) + '%', cls(r.r50))}
-    ${kv('悪い 5%', (r.r5 > 0 ? '+' : '') + (r.r5 * 100).toFixed(0) + '%', cls(r.r5))}${kv('良い 5%', (r.r95 > 0 ? '+' : '') + (r.r95 * 100).toFixed(0) + '%', cls(r.r95))}${kv('元本割れの確率', (r.loss * 100).toFixed(1) + '%')}
-    ${kv('最大 DD 真ん中', (r.d50 * 100).toFixed(1) + '%')}${kv('最大 DD 悪い 5%', (r.d95 * 100).toFixed(1) + '%')}${kv('最大 DD 悪い 1%', (r.d99 * 100).toFixed(1) + '%')}</div>
-    <div style="margin-top:8px"><b>結果の分布</b> <span class="note">（${o.years} 年後の増減 %、左が悪い順）</span><canvas id="mccv"></canvas></div>`;
-  const step = Math.max(1, Math.floor(r.res.length / 200)); lineChart('mccv', [{pts: r.res.filter((_, i) => i % step === 0).map(v => [0, v * 100]), color: '#22d3ee', w: 2}], {h: 200});
+  $('#s-mc').innerHTML = `<div class="card"><div class="chips">${inp('cap', '元手（円）', 10000)}${inp('risk', 'リスク %', 0.1)}${inp('years', '年数', 0.5)}${inp('ruin', '破産ライン（元手から −%）', 5)}${inp('sims', '回数', 500)}<button class="t on" onclick="mcSec()">計算</button></div>
+    <div class="note">過去の月をランダムに並べ替えて、口座の % リスクの複利で回す（DD 10% の間はリスク半分。アプリのモンテカルロと同じ決まり）。元手は今の口座残高から（変えられます）。</div><div id="mcout"></div></div>`;
+  const R = srcs.map(([k, l]) => [k, l, mcRun(k)]), out = $('#mcout'), y = o.years;
+  const row = ([k, l, r]) => !r ? `<tr><td class="l">${l}</td><td colspan="6" class="dim l">元にする月がありません</td></tr>` :
+    `<tr class="click ${o.src === k ? 'sel' : ''}" onclick="S.mc.src='${k}';mcSec()" style="${r.n < 6 ? 'opacity:.6' : ''}"><td class="l">${l}<div class="dim">${r.n} か月・月 ${r.tpm.toFixed(1)} 回${r.n < 6 ? '<span class="warn">（まだ月が少ないので参考程度：同じ月をくり返し使う）</span>' : ''}</div></td>
+      <td class="${cls(r.r50)}"><b>${yenR(o.cap * (1 + r.r50))}</b><div class="dim">${sg(r.r50 * 100).replace(/\.\d+$/, '')}%</div></td><td class="${cls(r.r5)}">${yenR(o.cap * (1 + r.r5))}</td><td class="${cls(r.r95)}">${yenR(o.cap * (1 + r.r95))}</td>
+      <td>${(r.loss * 100).toFixed(1)}%</td><td>${(r.d50 * 100).toFixed(0)}%（悪い5% ${(r.d95 * 100).toFixed(0)}%）</td><td class="${r.ruin > 0.01 ? 'dn' : ''}">${(r.ruin * 100).toFixed(1)}%</td></tr>`;
+  const cur = R.find(x => x[0] === o.src) || R[0], r = cur[2];
+  out.innerHTML = `<div class="scroll" style="margin-top:8px"><table><tr><th class="l">元にした成績（押すと下のグラフ）</th><th>${y} 年後 真ん中</th><th>悪い 5%</th><th>良い 5%</th><th>元本割れ</th><th>最大 DD 真ん中</th><th>破産</th></tr>${R.map(row).join('')}</table></div>
+    ${r ? `<div style="margin-top:10px"><b>金額の推移：${cur[1]}</b> <span class="note">（線＝真ん中、濃い帯＝半分の人が入る範囲、薄い帯＝悪い 5%〜良い 5%、点線＝元手）</span><canvas id="mccv"></canvas>
+      <div class="grid" style="margin-top:6px">${[3, 6, 12, Math.round(y * 12)].filter((m, i, a) => m <= y * 12 && a.indexOf(m) === i).map(m => kv(m + ' か月後', yenR(r.fan[m][2]), cls(r.fan[m][2] - o.cap)).replace('</div></div>', `</div><div class="dim">${yenR(r.fan[m][0])} 〜 ${yenR(r.fan[m][4])}</div></div>`)).join('')}</div></div>` : ''}`;
+  if (r) lineChart('mccv', [{pts: r.fan.map((f, i) => [i, f[2]]), color: '#22d3ee', w: 2, band: r.fan.map((f, i) => [i, f[0], f[4]]), bandColor: 'rgba(34,211,238,.10)'},
+    {pts: r.fan.map((f, i) => [i, null]), band: r.fan.map((f, i) => [i, f[1], f[3]]), bandColor: 'rgba(34,211,238,.22)'},
+    {pts: r.fan.map((f, i) => [i, o.cap]), color: '#64748b', dash: [4, 4]}], {h: 260, zero: false});
 }
 // ------------------------------------------------------------ 約定・その他
 function exSec() {
