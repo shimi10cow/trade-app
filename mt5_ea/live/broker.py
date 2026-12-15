@@ -50,8 +50,33 @@ class MT5Broker:
         import MetaTrader5 as mt5
         self.mt5 = mt5; self.deviation = deviation; self._names = {}
         path = os.getenv('EA_MT5_PATH', '').strip()          # which terminal (demo / live copies) this process uses
+        self.path = path
         if not (mt5.initialize(path) if path else mt5.initialize()):
             raise RuntimeError(f'MT5 initialize failed: {mt5.last_error()}')
+
+    # ---- connection (2026-12-15: an MT5 update restarted the terminal and every call returned None until the EA was restarted)
+    def connected(self):
+        try:
+            return self.mt5.account_info() is not None
+        except Exception:
+            return False
+
+    def reconnect(self, login=None):
+        """Attach to the terminal again (starts it when it is closed). True only when it is back on the same account."""
+        try:
+            self.mt5.shutdown()
+        except Exception:
+            pass
+        ok = self.mt5.initialize(self.path) if self.path else self.mt5.initialize()
+        if not ok:
+            return False
+        a = self.mt5.account_info()
+        if a is None:
+            return False
+        if login is not None and str(a.login) != str(login):
+            raise SystemExit(f'after reconnecting MT5 is on account {a.login}, not {login}: stopping')
+        self._names = {}
+        return True
 
     # ---- symbols
     def name(self, sym):
@@ -136,6 +161,8 @@ class MT5Broker:
     # ---- account / positions
     def account(self):
         a = self.mt5.account_info()
+        if a is None:
+            raise RuntimeError('MT5 との接続が切れています（account_info が空）')
         return dict(login=a.login, server=a.server, balance=a.balance, equity=a.equity, currency=a.currency,
                     margin_free=a.margin_free, trade_mode=a.trade_mode)
 
