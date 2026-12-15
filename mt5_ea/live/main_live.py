@@ -75,32 +75,32 @@ def main():
     logging.info('live EA started: account %s (%s) kind=%s, %d EAs, magic %s-%s', a['login'], a['server'], kind, len(MAGIC), min(MAGIC.values()), max(MAGIC.values()))
     note('info', f'EA 起動 {kind} 口座 {a["login"]}')
     last_hb = 0.0; last_slot = None
-    down_since = None; last_try = 0.0; last_remind = 0.0      # MT5 connection lost (e.g. the terminal restarted for an update)
+    down_since = None; last_try = 0.0; last_remind = 0.0; told = False      # MT5 connection lost (e.g. the terminal restarted for an update)
     relay = tg_stop.Relay(kind).start()           # one EA process reads Telegram (long polling), all read its local file
     cal = CalendarReminders(relay.dir)            # economic event reminders (both processes run it; each event is sent once)
     while True:
         if not b.connected():                       # 2026-12-15: reconnect instead of repeating the same error
             t = time.time()
-            if down_since is None:
-                down_since = last_remind = t
+            if down_since is None:                  # quiet: short drops (an update restart) send nothing
+                down_since = last_remind = t; told = False
                 logging.warning('MT5 connection lost')
-                note('error', f'EA（{kind}）MT5 との接続が切れました。自動でつなぎ直します（つながるまで新規注文なし・保有中の損切りはそのまま）')
             if t - last_try >= 60:
                 last_try = t
                 try:
                     if b.reconnect(a['login']):
                         mins = (t - down_since) / 60
                         logging.info('MT5 reconnected after %.0f min', mins)
-                        note('info', f'EA（{kind}）MT5 につなぎ直しました（{mins:.0f}分停止）')
+                        if told:                    # a recovery message only when the user was told it was down
+                            note('info', f'EA（{kind}）MT5 につなぎ直しました（{mins:.0f}分停止）')
                         down_since = None
                 except SystemExit:
                     raise
                 except Exception as ex:
                     logging.warning('reconnect failed: %s', ex)
             if down_since is not None:
-                if t - last_remind >= 3600:
-                    last_remind = t
-                    telegram.send('error', f'EA（{kind}）MT5 にまだつながりません（{(t - down_since) / 60:.0f}分）。MT5 が開いてログインできているか確認してください', dict(notifyError=True))
+                if t - last_remind >= 4 * 3600:     # user 2026-12-15: every 4 hours while it stays down
+                    last_remind = t; told = True
+                    telegram.send('error', f'EA（{kind}）MT5 につながっていません（{(t - down_since) / 3600:.0f}時間）。新規注文なし・保有中の損切りはそのまま。MT5 が開いてログインできているか確認してください', dict(notifyError=True))
                 time.sleep(3)
                 continue
         try:
