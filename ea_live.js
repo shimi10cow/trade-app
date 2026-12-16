@@ -19,6 +19,23 @@
     {id: 'X', title: 'H4 出入り口のリターンムーブ', code: 'DX', desc: 'H4 の本転換のあと、ブレイク後の最初の戻りが終わった所から、トレンドの続きに乗る形（出入り口での反発を取る形ではない。出入り口＝ブレイクされた最後の押し安値・戻り高値は、戻りの深さの目安と損切りの位置に使う）。ブレイク後の安値（高値）からの戻りで M15 がダウ転換したら入る。戻りの端が出入り口から 1ATR 以内・起点から出入り口まで 5ATR 未満・出入り口に H4 の山谷 2 回以上・H4 の終値で抜け返していない・仮のダウが逆でない・反対の推進線なし・D の点数 2 点以上・H1 の 75MA が順向きで値段がその向こう側・日足のダウが逆でない・日足の 75 日線が順向きで値段がその上（売りは下）の時だけ。ダブルボトム（トップ）からの転換は見送る（DW@ の方で入る）。損切りは出入り口の外、H4 の山谷 → +3R から H1 の山谷で追いかける。利確なし。同じ出入り口では決済されてから次。指数は買いだけ。13 銘柄をまとめて使う前提（1 銘柄 年 1 回未満、銘柄ごとの良し悪しは偶然の範囲）。11/18 追加', keys: [['DX@EURUSD', 'EURUSD', ''], ['DX@GBPUSD', 'GBPUSD', ''], ['DX@AUDUSD', 'AUDUSD', ''], ['DX@EURJPY', 'EURJPY', ''], ['DX@GBPJPY', 'GBPJPY', ''], ['DX@AUDJPY', 'AUDJPY', ''], ['DX@XAUUSD', 'XAUUSD', ''], ['DX@XAGUSD', 'XAGUSD', ''], ['DX@BTCUSD', 'BTCUSD', ''], ['DX@US30', 'US30', ' 買いだけ'], ['DX@US500', 'US500', ' 買いだけ'], ['DX@US100', 'US100', ' 買いだけ'], ['DX@JP225', 'JP225', ' 買いだけ']]},
     {id: 'M', title: '短い押し目', code: 'M', desc: '大きな流れの向きに、2〜3 本の押しで入る（RSI2・終値で入る）', keys: [['M@US30', 'US30', ''], ['M@US500', 'US500', '']]},
   ];
+  // 2026-12-16 (user): exit / trailing rule per card, shown small under the entry text in the card sheet (from the live code: eas/*.py)
+  const CARD_EXIT = {
+    T: '利確なし。+2R（または入って 240 時間）から、M15 の山谷（ZigZag）の外へ損切りを追う',
+    C: 'C@EURUSD・C@USDJPY：+1R から H1 の山谷で追う。CA@AUDJPY：+1.5R までは H4 の押し安値・戻り高値を割ったら決済、+1.5R から M15 の山谷で追う',
+    J2: '+1R から H1 の山谷で追う。+1R の後に H1 の高値が切り下がったら（売りは安値の切り上げ）決済。H4 の 4 段目以降の入りは M15 の山谷で追う',
+    S: '+2R から H1 の山谷で追う（ゴールドの 11/9 より前の入りは +1R から）',
+    Q: '金・銀・BTC：+1R から H1 の山谷で追う。豪ドル円：+1.5R までは H4 の押し安値・戻り高値を割ったら決済、+1.5R から H1 の山谷で追う',
+    DS: '日経・S&P：入った後に H4 の山谷ができたら損切りを 1 段上げる（0.3ATR 外）、+1.5R から H1 の山谷で追う（追い始めたら同じ向きに 2 つ目も可）。ゴールド：+1R から H1 の山谷で追う',
+    P: '+1R から H1 の山谷で追う（同時に 2 つまで）。ドル円は +1R の後に H1 の高値が切り下がったら（売りは安値の切り上げ）決済',
+    IX: '+2R から H1 の山谷で追う。+1R の後は、入った後にできた H4 の安値を H4 の終値で割ったら決済（早い方）',
+    DL: '+1R から M15 の山谷で追う',
+    HL: '+1R から H1 の山谷で追う',
+    D: '利確なし。入った後にできた山谷の外へ損切りを追う。B：H4 の山谷。C：M15 の山谷。W：H1 の山谷、+5R から M15 の山谷',
+    R: '利確なし。入った後にできた H4 の山谷で追い、+3R から H1 の山谷で追う',
+    X: '利確なし。入った後にできた H4 の山谷で追い、+3R から H1 の山谷で追う',
+    M: '日足の終値が 5 日線を超えたら決済。損切りは入りから 2.5ATR(日足) 下、最長 30 日',
+  };
   const HALF = {'S@XAUUSD': 1, 'Q@XAUUSD': 1, 'P@US500': 1, 'P@US100': 1, 'P@USDJPY': 1, 'IX@US30': 1, 'IX@US500': 1, 'IX@US100': 1, 'IX@JP225': 1};   // half / full selectable
   const HALF_DEFAULT = {};                                      // half by default
   const LIVE_ON = ['T2@EURUSD', 'C@EURUSD', 'C@USDJPY', 'J2@USDJPY', 'DS@JP225', 'S@BTCUSD', 'DS@US500'];
@@ -542,7 +559,8 @@
       sheet = `<div onclick="if(event.target===this)eaLiveClose()" style="position:fixed;inset:0;background:rgba(2,6,23,.72);z-index:300;display:flex;align-items:flex-end">
         <div style="width:100%;max-height:85vh;overflow:auto;background:#111c31;border:1px solid #26364f;border-radius:16px 16px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px">
           <div style="display:flex;justify-content:space-between;gap:10px"><div><div style="font-size:18px;font-weight:800">${famCode(card)} <span style="font-size:12px;color:#94a3b8;font-weight:600">${card.title}</span></div>
-            <div style="font-size:12px;color:#94a3b8;margin-top:4px;line-height:1.5">${card.desc}</div></div>
+            <div style="font-size:12px;color:#94a3b8;margin-top:4px;line-height:1.5">${card.desc}</div>
+            ${CARD_EXIT[card.id] ? `<div style="font-size:11px;color:#64748b;margin-top:6px;line-height:1.5"><span style="color:#94a3b8">決済：</span>${esc(CARD_EXIT[card.id])}</div>` : ''}</div>
             <button onclick="eaLiveClose()" aria-label="閉じる" style="flex:none;width:36px;height:36px;border-radius:9px;border:1px solid #334155;background:#172033;color:#cbd5e1;font-size:18px">×</button></div>
           <div><div style="font-size:11px;color:#94a3b8;font-weight:700;margin-bottom:6px">稼働モード</div><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px">${modes}</div></div>
           <div><div style="font-size:11px;color:#94a3b8;font-weight:700;margin-bottom:6px">使う銘柄</div><div style="display:flex;flex-wrap:wrap;gap:6px">${chips}</div>${weights}</div>
