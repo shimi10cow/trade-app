@@ -52,7 +52,7 @@ weekdays = lambda t: pd.Timestamp(t).dayofweek < 5
 
 ADOPTED = [
     EA('R@EURUSD', 'EURUSD', gate(lambda F, env: RT.run(F, 'R2c', env=env), 'slope'), window_days=1100, warm_days=750),   # range score: 3000 H4 bars
-    EA('T2@EURUSD', 'EURUSD', lambda F, env: axis_filter(F, RT.run(F, 'T1t', env=env, sl_fn=H4L.near_skip(F)))),   # H4 line within 1R ahead: skip (2026-11-15~)
+    EA('T2@EURUSD', 'EURUSD', lambda F, env: axis_filter(F, RT.run_switch(F, 'T1t', env=env, sl_fn=H4L.near_skip(F)))),   # H4 line within 1R ahead: skip (2026-11-15~); trail from +1.5R for entries from 2026-12-18 (rt.run_switch)
     EA('T@US30', 'US30', pgate(gate(lambda F, env: RT.run(F, 'T1t', env=env), 'open'), 'band')),
     EA('L@EURUSD', 'EURUSD', lambda F, env: L_.run(F, env=env)),
     EA('L2@XAUUSD', 'XAUUSD', lambda F, env: L_.run(F, room=1.0, env=env)),

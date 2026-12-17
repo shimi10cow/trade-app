@@ -77,7 +77,7 @@ def gates(F: Frames, env: Env):
     )
 
 
-def run(F: Frames, key, env=None, m15=None, seed=True, sl_fn=None):
+def run(F: Frames, key, env=None, m15=None, seed=True, sl_fn=None, trail_R=None):
     """key: 'R2c' or 'T1t'. Uses every M15 bar of F (m15_all) like the research engine run.
     sl_fn: optional engine sl_fn(t, side, entry, sl) -> stop or None (skip; T2's H4-line skip, eas/h4lines.py).
     Returns dict(trades, open, pending) in the common format (t = entry bar time, entry at that bar's close)."""
@@ -86,6 +86,8 @@ def run(F: Frames, key, env=None, m15=None, seed=True, sl_fn=None):
     cfg = gates(F, env)[key]()
     if sl_fn is not None:
         cfg.sl_fn = sl_fn
+    if trail_R is not None:
+        cfg.trail_start_R = trail_R
     if key == 'R2c' and seed:
         cfg.q75_seed = q75_seed(src.t.iat[0])        # live: the research q75 history from before this window
     tr, d = _run_engine(src, cfg)
@@ -100,3 +102,27 @@ def run(F: Frames, key, env=None, m15=None, seed=True, sl_fn=None):
     opened = [dict(r) for _, r in op[op.entry_i < last_i].iterrows()]
     pending = [dict(r, signal_t=r['t']) for _, r in op[op.entry_i == last_i].iterrows()]   # signal on the last closed bar
     return dict(trades=closed, open=opened + pending, pending=pending)
+
+
+# 2026-12-17 (docs/OPEN_ITEMS.md, user): T2@EURUSD trails from +1.5R instead of the engine's canonical +2R (20 years: average
+# +0.321 -> +0.327R, max DD 21.7 -> 14.0R, 2016-21 +0.04 -> +0.26R). Entries before T2_CUTOVER keep +2R.
+T2_TRAIL_R = 1.5
+T2_CUTOVER = pd.Timestamp('2026-12-18 00:00')
+
+
+def run_switch(F: Frames, key, env=None, sl_fn=None, trail_R=T2_TRAIL_R, cutover=T2_CUTOVER):
+    """Entries before `cutover` from the run with the canonical trail, entries from `cutover` from the run with `trail_R`
+    (each from its own full run, like s.run_adopted). cutover=False: trail_R for the whole history (research / parity)."""
+    new = run(F, key, env=env, sl_fn=sl_fn, trail_R=trail_R)
+    if cutover is False:
+        return new
+    old = run(F, key, env=env, sl_fn=sl_fn)
+    parts = []
+    for r, after in ((old, False), (new, True)):
+        tr = r['trades']
+        if isinstance(tr, pd.DataFrame) and len(tr):
+            parts.append(tr[[after == (pd.Timestamp(t) >= cutover) for t in tr.t]])
+    tr = pd.concat(parts, ignore_index=True) if parts else pd.DataFrame()
+    opn = [p for p in old['open'] if pd.Timestamp(p['t']) < cutover] + [p for p in new['open'] if pd.Timestamp(p['t']) >= cutover]
+    pend = [p for p in new['pending'] if pd.Timestamp(p.get('signal_t', p['t'])) >= cutover]
+    return dict(trades=tr, open=opn, pending=pend)

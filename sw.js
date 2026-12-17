@@ -1,4 +1,4 @@
-const CACHE_NAME = 'trade-app-v295';
+const CACHE_NAME = 'trade-app-v296';
 const urlsToCache = [
   './manifest.json',
   './icon-192x192.png',
