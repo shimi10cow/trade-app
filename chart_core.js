@@ -41,11 +41,12 @@
 .cc-bar button.on{background:#0e7490;border-color:#22d3ee}.cc-bar button:disabled{opacity:.35}.cc-bar .sep{height:4px}
 .cc-main{position:relative;flex:1;min-width:0}.cc-main canvas{display:block;width:100%;touch-action:none;border-radius:10px;background:#0b1220}
 .cc-ohlc{position:absolute;left:6px;top:4px;font:11px ui-monospace,Menlo,monospace;color:#cbd5e1;background:#0b1220cc;border-radius:6px;padding:1px 6px;pointer-events:none;white-space:nowrap;max-width:calc(100% - 76px);overflow:hidden;text-overflow:ellipsis}
-.cc-pop{position:absolute;display:none;flex-wrap:wrap;max-width:300px;gap:4px;background:#0f172aee;border:1px solid #334155;border-radius:10px;padding:4px;z-index:3}
-.cc-pop button{border:0;border-radius:7px;background:#1e293b;color:#e2e8f0;font-size:13px;padding:6px 9px;cursor:pointer}.cc-pop button.del{color:#f87171}
+.cc-pop{display:flex;flex-wrap:nowrap;align-items:center;gap:4px;min-height:34px;margin:0 0 4px;padding:2px 4px;border:1px solid #334155;border-radius:10px;background:#0f172a;overflow-x:auto;scrollbar-width:none;white-space:nowrap}
+.cc-pop::-webkit-scrollbar{display:none}.cc-pop .cc-pe{color:#64748b;font-size:12px;padding:0 6px}
+.cc-pop button{flex:0 0 auto;border:0;border-radius:7px;background:#1e293b;color:#e2e8f0;font-size:13px;padding:5px 9px;cursor:pointer}.cc-pop button.del{color:#f87171}
 .cc-hint{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);background:#0e7490ee;color:#fff;font-size:12px;border-radius:8px;padding:4px 10px;pointer-events:none;display:none}
 @media (max-width:700px){.cc-wrap{flex-direction:column-reverse}.cc-bar{flex-direction:row;overflow-x:auto;scrollbar-width:none}.cc-bar::-webkit-scrollbar{display:none}
-.cc-bar button{flex:0 0 auto;width:40px;height:38px}.cc-bar .sep{width:4px;height:auto}}`;
+.cc-bar button{flex:0 0 auto;width:40px;height:38px}.cc-pop button{padding:5px 7px}.cc-bar .sep{width:4px;height:auto}}`;
 
   function create(cv, host) {
     if (!document.getElementById('cc-css')) { const st = document.createElement('style'); st.id = 'cc-css'; st.textContent = css; document.head.appendChild(st); }
@@ -53,7 +54,9 @@
     const bar = document.createElement('div'); bar.className = 'cc-bar'; const main = document.createElement('div'); main.className = 'cc-main';
     wrap.appendChild(bar); wrap.appendChild(main); main.appendChild(cv);
     const ohlc = document.createElement('div'); ohlc.className = 'cc-ohlc'; main.appendChild(ohlc);
-    const pop = document.createElement('div'); pop.className = 'cc-pop'; main.appendChild(pop);
+    // 2026-12-19 (user): the selected object's buttons in one fixed row above the chart (not on the line: it was in the way when dragging)
+    const pop = document.createElement('div'); pop.className = 'cc-pop'; wrap.parentNode.insertBefore(pop, wrap);
+    const POP0 = '<span class="cc-pe">線を選ぶと、ここで 時間足の色・固定・複製・削除 ができます</span>'; pop.innerHTML = POP0;
     const hint = document.createElement('div'); hint.className = 'cc-hint'; main.appendChild(hint);
     const C = {mode: 'pan', pick: -1, pend: null, magnet: true, views: {}, ys: {}, cross: null, meas: null, G: null, raf: 0, height: null};
     const H = () => { const h = host.hist ? host.hist() : C; h.hist = h.hist || []; h.redo = h.redo || []; return h; };
@@ -85,13 +88,11 @@
     function select(k, at) {
       C.pick = k; C.pickAt = at || C.pickAt; host.picked && host.picked(k);
       const l = k >= 0 ? L()[k] : null;
-      if (!l) { pop.style.display = 'none'; return; }
+      if (!l) { pop.innerHTML = POP0; return; }
       const tfs = l.src === 'ea' ? '' : ['D1', 'H4', 'H1', 'M15'].map(k => `<button data-tf="${k}" title="${TFN[k]}の線にする（色）" style="color:${TFC[k]};${l.tf === k ? 'background:' + TFC[k] + '33;outline:1px solid ' + TFC[k] : ''}">● ${k === 'D1' ? '日' : k === 'M15' ? '15' : k.slice(1) + 'H'}</button>`).join('');
-      pop.innerHTML = `${tfs}<button data-p="lock">${l.lock ? '🔓' : '🔒'}</button>${l.src === 'ea' ? '' : '<button data-p="dup" title="複製">⧉</button>'}<button data-p="del" class="del" title="削除">🗑</button>`;
-      pop.style.display = 'flex'; placePop();
+      pop.innerHTML = `<button data-p="del" class="del" title="削除">🗑</button><button data-p="lock">${l.lock ? '🔓' : '🔒'}</button>${l.src === 'ea' ? '' : '<button data-p="dup" title="複製">⧉</button>'}${tfs}`;
     }
-    function placePop() { if (pop.style.display === 'none' || !C.pickAt || !C.G) return; const w = pop.offsetWidth || 180;
-      pop.style.left = Math.max(4, Math.min(C.G.W - C.G.padR - w - 4, C.pickAt.x - w / 2)) + 'px'; pop.style.top = Math.max(4, C.pickAt.y - 54) + 'px'; }
+    function placePop() {}
     pop.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const ls = L(), l = ls[C.pick]; if (!l) return; snap();
       if (b.dataset.tf) { l.tf = b.dataset.tf; l.at2 = nowJ(); select(C.pick); host.changed && host.changed(); toolbar(); draw(); return; }
       if (b.dataset.p === 'del') { if (host.softDelete && host.softDelete(l)) l.del = nowJ(); else ls.splice(C.pick, 1); select(-1); }
@@ -117,7 +118,7 @@
       const dpr = devicePixelRatio || 1, W = cv.clientWidth, Hh = C.height || (innerWidth <= 700 ? Math.max(300, Math.round(innerHeight * 0.58)) : Math.max(420, Math.min(720, Math.round(innerHeight * 0.7))));
       cv.style.height = Hh + 'px'; cv.width = W * dpr; cv.height = Hh * dpr; const x = cv.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, W, Hh); C.G = null;
       const B = host.bars();
-      if (!B || !B.T || !B.T.length) { x.fillStyle = '#94a3b8'; x.font = '13px sans-serif'; x.fillText((host.empty && host.empty()) || 'チャートデータがありません', 12, 28); ohlc.textContent = ''; pop.style.display = 'none'; return; }
+      if (!B || !B.T || !B.T.length) { x.fillStyle = '#94a3b8'; x.font = '13px sans-serif'; x.fillText((host.empty && host.empty()) || 'チャートデータがありません', 12, 28); ohlc.textContent = ''; return; }
       const {T, O, H: Hi, L: Lo, C: Cl} = B, dig = B.dig ?? 5, n = T.length, v = viewFor(B), padR = 64, padB = 22, bw = (W - padR) / v.n, i0 = v.i0;
       const a0 = Math.max(0, i0), a1 = Math.min(n, i0 + v.n);
       let lo = Infinity, hi = -Infinity; for (let i = a0; i < a1; i++) { if (Lo[i] < lo) lo = Lo[i]; if (Hi[i] > hi) hi = Hi[i]; }
@@ -237,7 +238,7 @@
         else if (drag.h) { l['t' + drag.h] = G.toT(q.x); l['p' + drag.h] = snapP(q); }
         else { const dp = G.toP(q.y) - G.toP(drag.q.y), dx = q.x - drag.q.x, sh = tm => G.toT(G.tx(tm) + dx);
           l.p1 = o.p1 + dp; if (o.p2 != null) l.p2 = o.p2 + dp; if (o.t1 != null) l.t1 = sh(o.t1); if (o.t2 != null) l.t2 = sh(o.t2); }
-        l.at2 = nowJ(); C.pick = drag.k; C.pickAt = q; pop.style.display = 'none'; draw(); return; }
+        l.at2 = nowJ(); C.pick = drag.k; C.pickAt = q; draw(); return; }
       if (C.mode === 'pan' || p.touch) { const B = host.bars(); if (!B) return; const v = viewFor(B); v.i0 = Math.round(p.i0 - (e.clientX - p.x) / C.G.bw);
         if (C.ys[host.key()]) C.ys[host.key() + 'o'] = p.o0 + (e.clientY - p.y) / (C.G.H - C.G.padB - 8) * (C.G.hi - C.G.lo);     // after a manual price scale: drag moves up / down too
         draw(); }
