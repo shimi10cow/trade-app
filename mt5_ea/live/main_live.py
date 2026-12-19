@@ -31,6 +31,21 @@ HEARTBEAT_SEC = 300
 BAR_DELAY_SEC = 5          # wait a few seconds after the M15 close so the bar is final
 
 
+def clock(b):
+    """Broker time for the bar loop: the newer of the EURUSD and the BTCUSD tick (2026-12-19, user).
+    EURUSD alone stops at the Friday close, so on weekends no step ran and the BTC EAs (a third of their backtest trades,
+    half their profit, are on Saturday / Sunday) never saw a bar. Other symbols get no new bar then, so nothing else runs."""
+    ts = []
+    for s in ('EURUSD', 'BTCUSD'):
+        try:
+            t = b.server_now(s)
+        except Exception:
+            t = None
+        if t is not None:
+            ts.append(t)
+    return max(ts) if ts else None
+
+
 def deal_reader(b):
     def read(ticket):
         ds = [d for d in b.deals_for(ticket) if int(d.entry) in (1, 3)]      # DEAL_ENTRY_OUT / OUT_BY
@@ -104,7 +119,7 @@ def main():
                 time.sleep(3)
                 continue
         try:
-            now = b.server_now() or pd.Timestamp.utcnow().tz_localize(None)
+            now = clock(b) or pd.Timestamp.utcnow().tz_localize(None)
             slot = now.floor('15min')
             daily_slot = now.hour == 23 and 45 <= now.minute <= 55
             if (slot != last_slot and (now - slot).total_seconds() >= BAR_DELAY_SEC) or daily_slot:

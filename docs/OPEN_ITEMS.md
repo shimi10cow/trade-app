@@ -463,3 +463,13 @@
 - D 系は直す前は時間通りに出なかった（DW@EURUSD 0/3）。eas/dsc.py が最後の確定足を見ていなかったため、シグナルが1本遅れて、さかのぼって見つかる → 本番では注文されない。直した後は 5/6。残りは、セットアップが分かるのがエントリーより後になるもの（検証の先読み）。
 - 遅れエントリー（runner）を広げた：「計算が失敗した足」だけでなく、本番で一度も注文の機会がなかった検証上のポジション全部が対象。6時間以内、トレール前、検証の入りから 0.25R 以内なら入る。それ以外は見送ってメモを残す。
 - 回数：不足のほとんどは BTC（期待 約10、実際 0）と D 系（期待 約5、実際 0 → 上のバグ）。この2つを除くと、実際 26 / 期待 約31 で、ふつうの範囲。BTC は検証ではシグナルが時間通りに出る → 本番で計算が回っているか、PC のログで確認する。
+
+## 2026-12-19 (later) BTC: no live signal since 10/29 is the market; weekends were never computed
+
+- Replay with the new XM bars (data/broker-bars 463d7b3, BTCUSD to 12/19 08:15), live code: the four BTC EAs (S, Q, DR, DX) give
+  one trade from 10/29 to 12/19, Q@BTCUSD sell on Sunday 11/29 (-1.0R). So 0 live BTC entries is the market, not a fault.
+- The bar loop took its time from the EURUSD tick, which stops at the Friday close: on weekends no step ran, also with the EA on.
+  3 years of BTC (to 12/19): 224 trades +81R; 83 of them (+41R) start on Saturday / Sunday (Q@BTCUSD 62 of 121; without the
+  weekend Q is +4R instead of +26R). Weekend signals entered at the Monday open instead: about +65R (still within 0.25R: about +54R).
+- User (12/19): run the EA on weekends. main_live.clock(): the newer of the EURUSD and BTCUSD ticks; other symbols get no new bar
+  on weekends, so only BTC is computed (light). PC: restart once a week (Saturday morning) and start the EAs again.
