@@ -46,7 +46,8 @@ def marks_of(repmarks):
             continue
         for l in v.get('lines') or []:
             if isinstance(l, dict) and l.get('type') in ('eb', 'es') and not l.get('del'):
-                te = jmin_to_server(l.get('t1'))
+                t1 = l.get('t1') if l.get('t2') is None else (float(l['t1']) + float(l['t2'])) / 2      # 2026-12-19: an area -> its centre
+                te = jmin_to_server(int(round(float(t1)))) if t1 is not None else None
                 if te is not None:
                     out.setdefault(sym[5:], []).append((te, 1 if l['type'] == 'eb' else -1, 'mark'))
     return out

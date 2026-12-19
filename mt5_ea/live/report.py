@@ -447,6 +447,10 @@ def mark_auto(broker, repmarks, log_=print, cfg=None):
         A = (cfg or {}).get('alerts') or {}
         profs = [p for p in (A.get('profiles') if A.get('v') == alerts.ALERTS_V and A.get('profiles') else alerts.PRESETS) if p.get('on')] if A.get('on', True) else []
         star = A.get('star')
+        for l in ls:                                      # 2026-12-19: a buy / sell area (ellipse t1,p1 - t2,p2): its centre is the point
+            if l.get('t2') is not None and l.get('p2') is not None:
+                l['spanH'] = round(abs(float(l['t2']) - float(l['t1'])) / 60, 1)
+                l['t1'], l['p1'] = int(round((float(l['t1']) + float(l['t2'])) / 2)), (float(l['p1']) + float(l['p2'])) / 2
         tes = [jmin_to_server(l.get('t1')) for l in ls]; tes = [t for t in tes if t is not None]
         mk = fired = None
         if profs and tes:
@@ -485,7 +489,8 @@ def mark_auto(broker, repmarks, log_=print, cfg=None):
                         chk['starWhy'] = alerts.star_why(mk, profs, i, side, star)
                     except Exception as ex:
                         chk['starWhy'] = f'（判定できず：{str(ex)[:40]}）'
-            out.append(dict(sym=sym, side=side, t=int(l['t1']), p=float(l['p1']), tf=l.get('tf') or '', note=l.get('note') or '', **(c or {}), **chk))
+            out.append(dict(sym=sym, side=side, t=int(l['t1']), p=float(l['p1']), tf=l.get('tf') or '', note=l.get('note') or '', why=l.get('why') or [],
+                            spanH=l.get('spanH'), **(c or {}), **chk))
     if out:
         log_(f'  エントリーしたかった所 {len(out)} か所を、手法・点数に分けました')
     return out

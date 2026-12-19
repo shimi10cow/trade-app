@@ -276,7 +276,7 @@ function mnSec() {
     ${markSec()}`;
   timeChart('mncv', [{pts: cumPts(M), color: '#22d3ee', w: 2}]);
 }
-// 2026-11-22 (user): the 「買いたい所 / 売りたい所」 marks of the chart analysis, sorted by the PC afterwards (no ticking by hand)
+// 2026-11-22 (user): the 「買いたい所 / 売りたい所」 marks (2026-12-19: buy / sell areas) of the chart analysis, sorted by the PC afterwards (no ticking by hand)
 function markSec() {
   const X = (D.markAuto || []).slice().sort((a, b) => b.t - a.t); if (!X.length) return '';
   const by = {}; X.forEach(x => { const k = x.method ? '手法 ' + x.method : '線から遠い（3 ATR 超）'; by[k] = (by[k] || 0) + 1; });
@@ -285,13 +285,14 @@ function markSec() {
     ${(() => { const n = X.length, a = X.filter(x => x.alertDt != null).length, st = X.filter(x => x.starLead != null).length;
       return `<div class="grid" style="margin-top:6px">${kv('通知が出ていた', a + ' / ' + n, a / n >= 0.6 ? 'up' : 'warn')}${kv('⭐ が付いていた', st + ' / ' + n, st / n >= 0.6 ? 'up' : 'warn')}</div>`; })()}
     <div class="chips" style="margin-top:6px">${Object.entries(by).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<span class="pill">${k}：${n}</span>`).join('')}</div>
-    <div class="scroll"><table><tr><th class="l">通貨</th><th class="l">日時</th><th>売買</th><th>手法</th><th class="l">線（乖離）</th><th>推進TL</th><th>調整TL</th><th>H1MA</th><th>M15TL</th><th>点数</th><th>通知</th><th>⭐</th></tr>
+    <div class="scroll"><table><tr><th class="l">通貨</th><th class="l">日時</th><th>売買</th><th>手法</th><th class="l">線（乖離）</th><th>推進TL</th><th>調整TL</th><th>H1MA</th><th>M15TL</th><th>点数</th><th>通知</th><th>⭐</th><th class="l">根拠（自分）</th><th>エリア</th></tr>
     ${X.map(x => `<tr class="click" onclick="S.more=false;goTab('s-px');pick('P${x.sym}')"><td class="l"><b>${esc(x.sym)}</b></td><td class="l">${tstr(x.t).slice(5)}</td><td class="${x.side > 0 ? 'up' : 'dn'}">${x.side > 0 ? '買' : '売'}</td>
       <td>${x.method || '—'}</td><td class="l">${x.kind ? esc(x.kind) + ' ' + (x.dist != null ? x.dist + 'ATR' : '') : '<span class="dim">なし</span>'}</td>
       <td>${yn(x.imp)}</td><td>${yn(x.ctr)}</td><td>${yn(x.ma)}</td><td>${yn(x.m15)}</td><td><b>${x.score ?? '—'}</b></td>
       <td>${x.alertDt != null ? `<span class="up">○</span> <span class="dim">${x.alertDt > 0 ? x.alertDt + 'h 後' : x.alertDt < 0 ? -x.alertDt + 'h 前' : 'ちょうど'}</span>` : '<span class="dn">×</span>'}</td>
-      <td class="l">${x.starLead != null ? `<span class="up">○</span> <span class="dim">${x.starLead}h 前から</span>` : `<span class="dn">×</span> <span class="dim" style="font-size:11px">${esc(x.starWhy || '')}</span>`}</td></tr>`).join('')}</table></div>
-    <div class="note">印を置いた時点までのチャートで、PC が通知と同じ決まりで判定（H4 の出入口・砦は 3 ATR(H4) 以内なら「その線」とみなす。手法 1・2 は日足〇、6・7 は日足✕）。点数は線 1・推進TL 2・調整TL 1・H1 MA 1・M15TL 1。行を押すとその通貨のチャートへ。
+      <td class="l">${x.starLead != null ? `<span class="up">○</span> <span class="dim">${x.starLead}h 前から</span>` : `<span class="dn">×</span> <span class="dim" style="font-size:11px">${esc(x.starWhy || '')}</span>`}</td>
+      <td class="l" style="font-size:11px">${esc((x.why || []).join('・')) || '<span class="dim">—</span>'}</td><td class="dim" style="font-size:11px">${x.spanH != null ? x.spanH + 'h' : '点'}</td></tr>`).join('')}</table></div>
+    <div class="note">楕円のエリアは、その中心を「入りたかった所」として判定（エリア＝楕円の横の長さ。長いほど「ここならどこで入っても良い」）。印を置いた時点までのチャートで、PC が通知と同じ決まりで判定（H4 の出入口・砦は 3 ATR(H4) 以内なら「その線」とみなす。手法 1・2 は日足〇、6・7 は日足✕）。点数は線 1・推進TL 2・調整TL 1・H1 MA 1・M15TL 1。行を押すとその通貨のチャートへ。
       通知・⭐ は答え合わせ：今の通知の設定で、その時のチャートを PC がやり直した結果（通知＝同じ向きで印の前後 24 時間以内、⭐＝印の何時間前から付いていたか、48 時間まで）。× が多い形は、通知の条件で拾えていない形。</div></div>`;
 }
 // ------------------------------------------------------------ 月ごと
@@ -660,10 +661,16 @@ function info(t) {
 const FLAGS = ['狙う（買い）', '狙う（売り）', '様子見'];
 function objNote(d) {           // the one-line note of the picked object
   const l = S.pick >= 0 ? d.lines[S.pick] : null; if (!l || l.del) return '';
-  const nm = l.type === 'ea' || l.src === 'ea' ? 'EA の' + eaName(l) : {h: '水平線', t: 'トレンドライン', b: 'ボックス', eb: '買いたい所', es: '売りたい所', x: '決済ライン'}[l.type];
-  return `<div style="margin-top:8px"><span class="mut" style="font-size:12px;font-weight:700">✏️ 選んだ${esc(nm)}の一言</span>
+  const nm = l.type === 'ea' || l.src === 'ea' ? 'EA の' + eaName(l) : {h: '水平線', t: 'トレンドライン', b: 'ボックス', eb: '買いエリア', es: '売りエリア', x: '決済ライン', sl: '損切りライン'}[l.type];
+  const why = l.type === 'eb' || l.type === 'es' ? `<div style="margin-top:8px"><span class="mut" style="font-size:12px;font-weight:700">🧭 ${esc(nm)}の根拠（いくつでも）</span>
+    <div class="chips" style="margin-top:4px">${WHY.map(w => `<button class="pill ${(l.why || []).includes(w) ? 'on' : ''}" onclick="objWhy('${w}')">${w}</button>`).join('')}</div></div>` : '';
+  return why + `<div style="margin-top:8px"><span class="mut" style="font-size:12px;font-weight:700">✏️ 選んだ${esc(nm)}の一言</span>
     <input id="objnote" style="width:100%;margin-top:4px" maxlength="60" value="${esc(l.note || '')}" placeholder="例：ここで反発を待つ" oninput="objSetNote(this.value)"></div>`;
 }
+// 2026-12-19 (user): the reasons of a buy / sell area, as buttons (kept on the object as l.why)
+const WHY = ['H4 砦', 'H4 出入口', 'H1 水平線', '日足 水平線', '推進TL', '調整TLブレイク', 'M15TLブレイク'];
+window.objWhy = w => { const t = cur(), d = draft(t), l = d.lines[S.pick]; if (!l) return; snap(d); const a = l.why || []; l.why = a.includes(w) ? a.filter(x => x !== w) : a.concat(w);
+  l.at2 = nowJ(); d.dirty = true; chart(); markPanel(); };
 window.objSetNote = v => { const t = cur(), d = draft(t), l = d.lines[S.pick]; if (!l) return; snap(d, 'note' + S.pick); l.note = v; l.at2 = nowJ(); if (l.src === 'ea') l.moved = l.moved || 0; d.dirty = true; chart(); mkMsg(); };
 window.mkFlag = v => { const d = draft(cur()); d.flag = d.flag === v ? '' : v; d.dirty = true; markPanel(); };
 function markPanel() {

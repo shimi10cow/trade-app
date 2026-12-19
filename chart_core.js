@@ -17,7 +17,8 @@
  *   empty()      text when there are no bars
  * Objects (the report's format, kept as is): {type, t1, p1, t2, p2, tf, at, at2, note, src, eid, kind, side, moved, op, op2, del, lock}
  *   type: h (horizontal ray) / t (trendline ray) / b (box) / pc (parallel channel, + d = price offset of the 2nd line) / fib /
- *         txt (text) / eb, es (buy / sell mark) / x (exit line) / ea (an EA level, dashed)
+ *         txt (text) / eb, es (buy / sell area: an ellipse in the box t1,p1 - t2,p2; old marks without t2 = a small circle) /
+ *         x (exit line: where to take profit) / sl (stop line) / ea (an EA level, dashed)
  * Tools that are not kept: the measure (📏).
  */
 (function () {
@@ -27,9 +28,9 @@
   const MAS = [[20, '#fbbf24'], [75, '#a78bfa'], [200, '#94a3b8']];
   const FIB = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1, 1.272, 1.618];
   const TOOLS = [['pan', '✋', '動かす'], ['t', '／', 'トレンドライン'], ['h', '―', '水平線'], ['b', '▭', 'ボックス'], ['pc', '⫽', '平行チャネル'], ['fib', 'F', 'フィボナッチ'],
-                 ['txt', 'T', 'テキスト'], ['eb', '▲', '買いたい所'], ['es', '▼', '売りたい所'], ['x', '⇢', '決済ライン'], ['m', '📏', '測る（保存しない）']];
-  const NEED = {t: 2, b: 2, fib: 2, m: 2, pc: 3};                              // points per tool (others: 1)
-  const NAME = {h: '水平線', t: 'トレンドライン', b: 'ボックス', pc: '平行チャネル', fib: 'フィボナッチ', txt: 'テキスト', eb: '買いたい所', es: '売りたい所', x: '決済ライン'};
+                 ['txt', 'T', 'テキスト'], ['eb', '買', '買いエリア（楕円）'], ['es', '売', '売りエリア（楕円）'], ['x', '⇢', '決済ライン（利確したい所）'], ['sl', '✕', '損切りライン'], ['m', '📏', '測る（保存しない）']];
+  const NEED = {t: 2, b: 2, fib: 2, m: 2, pc: 3, eb: 2, es: 2};                              // points per tool (others: 1)
+  const NAME = {h: '水平線', t: 'トレンドライン', b: 'ボックス', pc: '平行チャネル', fib: 'フィボナッチ', txt: 'テキスト', eb: '買いエリア', es: '売りエリア', x: '決済ライン', sl: '損切りライン'};
   const nowJ = () => { const d = new Date(Date.now() + 9 * 3600e3); return d.toISOString().slice(0, 16).replace('T', ' '); };
   const tstr = m => { if (m == null) return '—'; const d = new Date(m * 60000); return d.toISOString().slice(0, 16).replace('T', ' '); };
   const eaName = l => l.kind === 'prot' || l.kind === 'fortress' ? TFN[l.tf || 'H4'] + ' 砦' : l.kind === 'gateway' ? TFN[l.tf || 'H4'] + ' 出入口' : l.kind === 'tl' ? TFN[l.tf] + ' トレンドライン' : l.kind === 'cl15' ? 'M15 調整ライン' : (EAK[l.kind] || [''])[0];
@@ -82,14 +83,15 @@
       if (b.dataset.m) { if (RO() && b.dataset.m !== 'pan' && b.dataset.m !== 'm') { say('過去の線を見ている間は引けません'); setTimeout(() => say(''), 1500); return; } setMode(C.mode === b.dataset.m ? 'pan' : b.dataset.m); return; }
       const a = b.dataset.a; if (a === 'mag') { C.magnet = !C.magnet; toolbar(); } else if (a === 'undo') undo(); else if (a === 'redo') redo();
       else if (a === 'in') zoom(0.7); else if (a === 'out') zoom(1.4); else if (a === 'home') home(); });
-    function setMode(m) { C.mode = m; C.pend = null; C.meas = null; if (m !== 'pan') select(-1); toolbar(); say(m === 'pan' ? '' : (NAME[m] || (m === 'm' ? '測る' : '')) + '：' + (m === 'pc' ? '線の 2 点 → 幅の 1 点を押す' : NEED[m] === 2 ? '2 点を押す' : '置く所を押す')); draw(); }
+    function setMode(m) { C.mode = m; C.pend = null; C.meas = null; if (m !== 'pan') select(-1); toolbar(); say(m === 'pan' ? '' : (NAME[m] || (m === 'm' ? '測る' : '')) + '：' + (m === 'pc' ? '線の 2 点 → 幅の 1 点を押す' : m === 'eb' || m === 'es' ? 'エリアの対角の 2 点を押す（楕円）' : NEED[m] === 2 ? '2 点を押す' : '置く所を押す')); draw(); }
     function say(t) { hint.textContent = t; hint.style.display = t ? 'block' : 'none'; }
     // ------------------------------------------------------------------ selection pop-up (delete / duplicate / lock)
     function select(k, at) {
       C.pick = k; C.pickAt = at || C.pickAt; host.picked && host.picked(k);
       const l = k >= 0 ? L()[k] : null;
       if (!l) { pop.innerHTML = POP0; return; }
-      const tfs = l.src === 'ea' ? '' : ['D1', 'H4', 'H1', 'M15'].map(k => `<button data-tf="${k}" title="${TFN[k]}の線にする（色）" style="color:${TFC[k]};${l.tf === k ? 'background:' + TFC[k] + '33;outline:1px solid ' + TFC[k] : ''}">● ${k === 'D1' ? '日' : k === 'M15' ? '15' : k.slice(1) + 'H'}</button>`).join('');
+      const tfs = l.src === 'ea' || ['eb', 'es', 'x', 'sl'].includes(l.type) ? '' : ['D1', 'H4', 'H1', 'M15'].map(k => `<button data-tf="${k}" title="${TFN[k]}の線にする（色）" style="color:${TFC[k]};${l.tf === k ? 'background:' + TFC[k] + '33;outline:1px solid ' + TFC[k] : ''}">● ${k === 'D1' ? '日' : k === 'M15' ? '15' : k.slice(1) + 'H'}</button>`).join('');
+      if (l.type === 'eb' || l.type === 'es') { pop.innerHTML = '<button data-p="del" class="del" title="削除">🗑 削除</button>'; return; }
       pop.innerHTML = `<button data-p="del" class="del" title="削除">🗑</button><button data-p="lock">${l.lock ? '🔓' : '🔒'}</button>${l.src === 'ea' ? '' : '<button data-p="dup" title="複製">⧉</button>'}${tfs}`;
     }
     function placePop() {}
@@ -156,16 +158,16 @@
       ohlc.innerHTML = `${tstr(T[j]).slice(5, 16)}  始 ${f(O[j])}  高 ${f(Hi[j])}  安 ${f(Lo[j])}  終 ${f(Cl[j])}<div style="font-size:10px;opacity:.85">MA ${MAS.map(([p, c]) => sw(c, p)).join(' ')} ｜ 線 ${['D1', 'H4', 'H1', 'M15'].map(k => sw(TFC[k], TFN[k])).join(' ')}</div>`;
       placePop();
     }
-    function col(l) { return l.type === 'ea' ? ((EAK[l.kind] || ['', ''])[1] || TFC[l.tf || 'H4'] || '#e2e8f0') : l.type === 'eb' ? '#f43f5e' : l.type === 'es' ? '#3b82f6' : l.type === 'x' ? '#fbbf24' : (TFC[l.tf] || '#e2e8f0'); }
+    function col(l) { return l.type === 'ea' ? ((EAK[l.kind] || ['', ''])[1] || TFC[l.tf || 'H4'] || '#e2e8f0') : l.type === 'eb' ? '#f43f5e' : l.type === 'es' ? '#3b82f6' : l.type === 'x' ? '#fbbf24' : l.type === 'sl' ? '#f87171' : (TFC[l.tf] || '#e2e8f0'); }
     function pts(l) { const G = C.G; return [[G.tx(l.t1), G.Y(l.p1)], [G.tx(l.t2), G.Y(l.p2)]]; }
     function ray(ax, ay, bx, by) { const R = C.G.W - C.G.padR; if (Math.abs(bx - ax) < 0.5) return [bx, by]; const k = (by - ay) / (bx - ax); return bx >= ax ? [R, ay + k * (R - ax)] : [0, ay - k * ax]; }
     function obj(x, l, sel, pend) {
       const G = C.G, {Y, tx, W, padR, dig} = G, R = W - padR, c = col(l);
-      x.strokeStyle = c; x.fillStyle = c; x.lineWidth = sel ? 2.2 : 1.5; x.setLineDash(l.type === 'ea' || l.src === 'ea' ? [7, 4] : l.type === 'x' ? [5, 3] : l.kind === 'band' ? [2, 3] : []);
+      x.strokeStyle = c; x.fillStyle = c; x.lineWidth = sel ? 2.2 : 1.5; x.setLineDash(l.type === 'ea' || l.src === 'ea' ? [7, 4] : l.type === 'x' || l.type === 'sl' ? [5, 3] : l.kind === 'band' ? [2, 3] : []);
       const lab = (t, xx, yy) => { x.setLineDash([]); x.font = '11px sans-serif'; x.fillText(t, xx, yy); x.font = '10px sans-serif'; };
       const two = l.t2 != null && l.p2 != null;
-      if (l.type === 'h' || l.type === 'ea' || l.type === 'x') { const a = l.t1 != null ? Math.max(0, tx(l.t1)) : 0; if (a <= R) { x.beginPath(); x.moveTo(a, Y(l.p1)); x.lineTo(R, Y(l.p1)); x.stroke();
-        const nm = l.type === 'ea' ? eaName(l) + (l.moved ? '・動かした' : '') : l.type === 'x' ? '決済 ' + Number(l.p1).toFixed(dig) : Number(l.p1).toFixed(dig);
+      if (l.type === 'h' || l.type === 'ea' || l.type === 'x' || l.type === 'sl') { const a = l.t1 != null ? Math.max(0, tx(l.t1)) : 0; if (a <= R) { x.beginPath(); x.moveTo(a, Y(l.p1)); x.lineTo(R, Y(l.p1)); x.stroke();
+        const nm = l.type === 'ea' ? eaName(l) + (l.moved ? '・動かした' : '') : l.type === 'x' ? '決済 ' + Number(l.p1).toFixed(dig) : l.type === 'sl' ? '損切り ' + Number(l.p1).toFixed(dig) : Number(l.p1).toFixed(dig);
         if (!(l.type === 'ea' && l.kind === 'band') || l.note) lab(nm + (l.note ? ' ' + l.note : ''), Math.min(R - 160, a + 4), Y(l.p1) - 4); } }
       else if (l.type === 't' && two) { let [[ax, ay], [bx, by]] = pts(l); const [ex, ey] = ray(ax, ay, bx, by); x.beginPath(); x.moveTo(ax, ay); x.lineTo(ex, ey); x.stroke(); if (l.note) lab(l.note, bx + 4, by - 6); }
       else if (l.type === 'b' && two) { const [[ax, ay], [bx, by]] = pts(l); x.globalAlpha = 0.13; x.fillRect(Math.min(ax, bx), Math.min(ay, by), Math.abs(bx - ax), Math.abs(by - ay)); x.globalAlpha = 1;
@@ -179,14 +181,17 @@
           x.globalAlpha = 1; lab(`${f} (${p.toFixed(dig)})`, Math.max(2, x0 - 2) + 2, yy - 3); });
         x.globalAlpha = 0.5; x.setLineDash([3, 3]); x.beginPath(); x.moveTo(ax, Y(l.p1)); x.lineTo(bx, Y(l.p2)); x.stroke(); x.setLineDash([]); x.globalAlpha = 1; }
       else if (l.type === 'txt') { const xx = tx(l.t1), yy = Y(l.p1); x.font = 'bold 13px sans-serif'; x.fillText(l.note || 'テキスト', xx, yy); x.font = '10px sans-serif'; if (sel) { x.strokeRect(xx - 3, yy - 15, Math.max(60, x.measureText(l.note || 'テキスト').width * 1.3) + 6, 20); } }
-      else if (l.type === 'eb' || l.type === 'es') { const up = l.type === 'eb', xx = tx(l.t1), yy = Y(l.p1); x.setLineDash([]); x.beginPath(); x.moveTo(xx, yy); x.lineTo(xx - 7, yy + (up ? 12 : -12)); x.lineTo(xx + 7, yy + (up ? 12 : -12)); x.closePath(); x.fill();
-        x.beginPath(); x.setLineDash([2, 3]); x.moveTo(xx + 8, yy); x.lineTo(Math.min(R, xx + 60), yy); x.stroke(); lab((up ? '買いたい ' : '売りたい ') + Number(l.p1).toFixed(dig) + (l.note ? ' ' + l.note : ''), xx + 10, yy + (up ? 24 : -16)); }
+      else if (l.type === 'eb' || l.type === 'es') { const e = ell(l), up = l.type === 'eb'; x.setLineDash([]);       // 2026-12-19 (user): an area, not a point
+        x.beginPath(); x.ellipse(e.cx, e.cy, e.rx, e.ry, 0, 0, 7); x.globalAlpha = 0.18; x.fill(); x.globalAlpha = 1; x.stroke();
+        lab((up ? '買い' : '売り') + (l.note ? ' ' + l.note : ''), e.cx - e.rx, up ? e.cy + e.ry + 13 : e.cy - e.ry - 4); }
       else if (pend) { x.beginPath(); x.arc(tx(l.t1), Y(l.p1), 4, 0, 7); x.fill(); }
       if (sel && !pend) handles(l).forEach(([hx, hy]) => { x.setLineDash([]); x.lineWidth = 1.5; x.fillStyle = '#0b1220'; x.strokeStyle = c; x.fillRect(hx - 6, hy - 6, 12, 12); x.strokeRect(hx - 6, hy - 6, 12, 12); });
       if (sel && l.lock) { x.fillStyle = c; x.fillText('🔒', tx(l.t1) + 4, Y(l.p1) + 14); }
       x.setLineDash([]); x.lineWidth = 1; x.globalAlpha = 1;
     }
-    function handles(l) { if (!['t', 'b', 'pc', 'fib'].includes(l.type) || l.t2 == null) return []; const p = pts(l);
+    function ell(l) { const G = C.G; if (l.t2 == null || l.p2 == null) return {cx: G.tx(l.t1), cy: G.Y(l.p1), rx: 9, ry: 9};
+      const [[ax, ay], [bx, by]] = pts(l); return {cx: (ax + bx) / 2, cy: (ay + by) / 2, rx: Math.max(3, Math.abs(bx - ax) / 2), ry: Math.max(3, Math.abs(by - ay) / 2)}; }
+    function handles(l) { if (!['t', 'b', 'pc', 'fib', 'eb', 'es'].includes(l.type) || l.t2 == null) return []; const p = pts(l);
       if (l.type === 'pc') { const G = C.G, dy = G.Y(l.p1 + (l.d || 0)) - G.Y(l.p1); p.push([(p[0][0] + p[1][0]) / 2, (p[0][1] + p[1][1]) / 2 + dy]); } return p; }
     function meas(x) { const m = C.meas, G = C.G, ax = G.tx(m.t1), ay = G.Y(m.p1), bx = G.tx(m.t2), by = G.Y(m.p2), up = m.p2 >= m.p1;
       x.fillStyle = up ? '#22c55e22' : '#ef444422'; x.fillRect(Math.min(ax, bx), Math.min(ay, by), Math.abs(bx - ax), Math.abs(by - ay));
@@ -197,8 +202,9 @@
     // ------------------------------------------------------------------ hit tests
     function dist(l, q) {
       const G = C.G, {Y, tx} = G; if (!vis(l)) return Infinity;
-      if (l.type === 'h' || l.type === 'ea' || l.type === 'x') return q.x >= (l.t1 != null ? Math.max(0, tx(l.t1)) : 0) - 8 ? Math.abs(Y(l.p1) - q.y) : Infinity;
-      if (l.type === 'eb' || l.type === 'es') return Math.hypot(q.x - tx(l.t1), q.y - Y(l.p1) - (l.type === 'eb' ? 6 : -6));
+      if (l.type === 'h' || l.type === 'ea' || l.type === 'x' || l.type === 'sl') return q.x >= (l.t1 != null ? Math.max(0, tx(l.t1)) : 0) - 8 ? Math.abs(Y(l.p1) - q.y) : Infinity;
+      if (l.type === 'eb' || l.type === 'es') { const e = ell(l), r = Math.hypot((q.x - e.cx) / e.rx, (q.y - e.cy) / e.ry);       // inside: picked
+        return r <= 1 ? Math.min(6, Math.abs(1 - r) * Math.min(e.rx, e.ry)) : Math.abs(r - 1) * Math.min(e.rx, e.ry); }
       if (l.type === 'txt') { const xx = tx(l.t1), yy = Y(l.p1); return q.x >= xx - 4 && q.x <= xx + 90 && q.y >= yy - 16 && q.y <= yy + 4 ? 2 : Infinity; }
       if (l.t2 == null) return Infinity;
       const [[ax, ay], [bx, by]] = pts(l);
