@@ -166,9 +166,14 @@ class MT5Broker:
         return dict(login=a.login, server=a.server, balance=a.balance, equity=a.equity, currency=a.currency,
                     margin_free=a.margin_free, trade_mode=a.trade_mode)
 
-    def positions(self, magics=None):
+    def positions(self, magics=None, strict=False):
+        """strict=True (2026-12-19): raise when MT5 could not give the list (positions_get() is None) instead of returning an empty
+        list - the closed-trade sweep took a failed read on 2026-12-16 for 'everything closed' and dropped 6 open demo positions."""
+        ps = self.mt5.positions_get()
+        if ps is None and strict:
+            raise RuntimeError(f'positions_get failed: {self.mt5.last_error()}')
         out = []
-        for p in self.mt5.positions_get() or []:
+        for p in ps or []:
             if magics is not None and int(p.magic) not in magics:
                 continue
             out.append(Position(int(p.ticket), self.logical(p.symbol), 1 if p.type == self.mt5.POSITION_TYPE_BUY else -1, p.volume,
@@ -315,7 +320,7 @@ class PaperBroker:
         s = self.spec(p.symbol)
         return p.side * (px - p.price_open) / s.tick_size * s.tick_value * p.volume
 
-    def positions(self, magics=None):
+    def positions(self, magics=None, strict=False):
         return [p for p in self._pos if magics is None or p.magic in magics]
 
     def open(self, sym, side, volume, sl, tp, magic, comment, price=None, max_loss=None, equity_cap=None):

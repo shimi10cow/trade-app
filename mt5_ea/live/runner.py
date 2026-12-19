@@ -9,7 +9,9 @@ Every closed M15 bar (checked every few seconds):
        - pending entry on the last closed bar -> new order (mode 'auto') or notification only (mode 'signal')
   4. heartbeat + config from the app (GAS) every few minutes; trade records via the outbox
 RSI(2) (daily EAs) is only evaluated in the slot just before the session close (23:45-23:55 broker time).
-Missed bars (PC off) are never traded afterwards: only signals on the last closed bar become orders.
+Missed bars (PC off) are never traded afterwards: only signals on the last closed bar become orders - except (2026-12-19) a
+signal on a bar whose calculation failed (timeout, broken worker pool): on the next good calculation its simulated position is
+entered late if the price is still within LATE_MAX_R of the simulated entry and at most LATE_MAX_HOURS old.
 Config (EA_Config from the app, cached in live_config.json): running, base_risk, lot_mode ('risk' / 'min' = always the minimum
 lot, 2026-10-25), per EA mode ('auto'/'signal'/'off'), weight.
 """
@@ -40,6 +42,10 @@ DAILY = {'M@US30', 'M@US500'}
 TP_R = {'DS@JP225': 2.0, 'DS@US500': 2.0}                  # fixed 2R targets (broker-side TP), only for entries before TP_UNTIL
 TP_UNTIL = {'DS@JP225': pd.Timestamp('2026-11-04 00:00'), 'DS@US500': pd.Timestamp('2026-11-04 00:00')}   # eas/ds.py CUTOVER: H1 trail after it
 JST = 'Asia/Tokyo'; SERVER_TZ = 'Europe/Athens'
+# 2026-12-19 (user): a signal lost to a failed calculation may be entered late if the price has hardly moved; if it ran, skip it
+LATE_MAX_R = 0.25           # |live price - simulated entry| at most this share of the simulated risk
+LATE_MAX_HOURS = 6          # and the simulated entry at most this old
+CLOSE_WAIT_SEC = 3 * 86400  # a ticket missing from MT5 without a closing deal: keep it (managed) and look again for up to 3 days
 
 DEFAULT_CONFIG = dict(running=False, base_risk=0.01, eas={e.key: dict(mode='off', weight=e.weight) for e in ADOPTED})
 
@@ -348,20 +354,31 @@ class Runner:
                 w1 = w1.copy()
                 for z in 'ohlc':
                     w1[z] = to_space(sym, w1[z].to_numpy())
-        return dict(sym=sym, m=m, warm=warm, keys=[e.key for e in run], now=now, w1=w1,
+        return dict(sym=sym, m=m, warm=warm, keys=[e.key for e in run], now=now, w1=w1, last_t=last_t,
                     days_list=sorted(set(pd.to_datetime(bars.t).dt.normalize())))
 
     def _finish_symbol(self, j, res, eq):
         """Broker side after the calculation: orders / stops for each EA of the symbol, in registry order."""
         out = []
+        ok_bar = self.state.setdefault('ok_bar', {})
+        prev = ok_bar.get(j['sym'])
+        # bars after the last good calculation that were never calculated (a timeout / broken pool in between): their signals
+        # may be entered late (2026-12-19). None = nothing missed (or the first run).
+        late = None
+        if prev is not None and pd.Timestamp(prev) < pd.Timestamp(j['last_t']):
+            bt = pd.to_datetime(j['m'].t)
+            skipped = bt[(bt > pd.Timestamp(prev)) & (bt < pd.Timestamp(j['last_t']))]
+            if len(skipped):
+                late = dict(after=pd.Timestamp(prev), bars=bt)
         for key in j['keys']:
-            out += self._reconcile(BY_KEY[key], res[key], j['sym'], eq, j['days_list'], j['now'])
+            out += self._reconcile(BY_KEY[key], res[key], j['sym'], eq, j['days_list'], j['now'], late=late)
             if key in DAILY:
                 self.state.setdefault('daily_done', {})[key] = str(j['now'].date())
+        ok_bar[j['sym']] = j['last_t']
         return out
 
     # ------------------------------------------------------------------ reconcile one EA
-    def _reconcile(self, e, res, sym, eq, days_list, now):
+    def _reconcile(self, e, res, sym, eq, days_list, now, late=None):
         key = e.key; cfg = self.ea_cfg(key); out = []
         live = self._live_positions(key)
         sim_open = {(str(pd.Timestamp(p['t'])), int(p['side'])): p for p in res['open'] if 't' in p}
@@ -369,7 +386,10 @@ class Runner:
         for pos in live:
             info = tickets.get(str(pos.ticket))
             if not info:
-                continue                                    # not ours / unknown: leave it alone
+                info = self._adopt(key, pos, res, sym)       # 2026-12-19: our magic but dropped from the state -> take it back
+                if not info:
+                    continue                                # not matched to a simulated trade: leave it alone (broker stop stays)
+                out.append(f'{key} adopted {pos.ticket}')
             sp = sim_open.get((info['sim_t'], pos.side))
             if sp is None:
                 closed = res['trades']
@@ -391,6 +411,74 @@ class Runner:
                 continue
             self.state['done_signals'].append(sig)
             out += self._enter(e, cfg, p, sym, eq, days_list, now)
+        if late is not None and cfg['mode'] != 'off' and key not in DAILY:
+            out += self._late_entries(e, cfg, res, sym, eq, days_list, now, late)
+        return out
+
+    def _adopt(self, key, pos, res, sym):
+        """A position with this EA's magic that the state no longer knows (e.g. the 2026-12-16 sweep that took a failed position read
+        for 'closed'): match it to the simulated trade of the same side whose entry bar is closest to the position's open time
+        (within 20 minutes), record it again and tell the app it is open. None if nothing matches."""
+        used = {i.get('sim_t') for i in self.state['tickets'].values() if i.get('key') == key}
+        cands = [p for p in res['open'] if 't' in p]
+        tr = res['trades']
+        if isinstance(tr, pd.DataFrame) and len(tr) and 't' in tr:
+            cands += [dict(r) for _, r in tr.iterrows()]
+        best = None
+        for p in cands:
+            if int(p['side']) != pos.side or str(pd.Timestamp(p['t'])) in used:
+                continue
+            d = abs((pd.Timestamp(pos.time) - pd.Timestamp(p['t'])).total_seconds())
+            if d <= 20 * 60 and (best is None or d < best[0]):
+                best = (d, p)
+        if best is None:
+            return None
+        p = best[1]
+        sl0 = p.get('sl0', p.get('sl'))
+        info = dict(key=key, sim_t=str(pd.Timestamp(p['t'])), side=pos.side, entry=pos.price_open,
+                    sl0=float(from_space(sym, [sl0])[0]) if sl0 is not None else pos.sl, lots=pos.volume, opened=str(pos.time),
+                    risk_jpy=0, sym=sym, tp=pos.tp or 0, adopted=True)        # risk 0: the app works R out from its own RiskJPY
+        self.state['tickets'][str(pos.ticket)] = info
+        logging.warning('%s: adopted position %s again (simulated entry %s)', key, pos.ticket, info['sim_t'])
+        gas.enqueue('eaTradeOpen', dict(account=self.kind, ticket=pos.ticket, ea=key, symbol=sym, side=pos.side, reopen=1))
+        return info
+
+    def _late_entries(self, e, cfg, res, sym, eq, days_list, now, late):
+        """Signals on bars whose calculation failed: the simulation now holds their positions. Enter one late only if it is at most
+        LATE_MAX_HOURS old, not trailing yet and the price is within LATE_MAX_R of the simulated entry (user 2026-12-19: a big
+        move since the signal -> no entry)."""
+        key = e.key; out = []
+        bars = late['bars']; done = self.state['done_signals']
+        used = {i.get('sim_t') for i in self.state['tickets'].values() if i.get('key') == key}
+        pend = {(str(pd.Timestamp(p.get('t', p['signal_t']))), int(p['side'])) for p in res['pending']}
+        for p in res['open']:
+            if 't' not in p or 'entry' not in p or 'sl' not in p:
+                continue
+            st = pd.Timestamp(p['t']); s = int(p['side'])
+            if st <= late['after'] or str(st) in used or (str(st), s) in pend or p.get('trail'):
+                continue
+            if now - st > pd.Timedelta(hours=LATE_MAX_HOURS):
+                continue
+            before = bars[bars < st]
+            sigs = [f'{key}|{st}|{s}'] + ([f'{key}|{before.iat[-1]}|{s}'] if len(before) else [])   # signal bar = t or the bar before
+            if any(x in done for x in sigs):
+                continue
+            signal_t = pd.Timestamp(p.get('signal_t', before.iat[-1] if len(before) else st))
+            if not e.entry_ok(signal_t):
+                continue
+            done.append(sigs[-1])
+            bid, ask = self.b.quote(sym)
+            x = float(to_space(sym, [ask if s == 1 else bid])[0])
+            risk = s * (float(p['entry']) - float(p.get('sl0', p['sl'])))
+            moved = s * (x - float(p['entry'])) / risk if risk > 0 else 9.0
+            side_j = '買い' if s == 1 else '売り'
+            if abs(moved) > LATE_MAX_R or s * (x - float(p['sl'])) <= 0:
+                msg = f'EA 遅れエントリー見送り {key} {side_j}：計算エラーの間に出たシグナル。価格がシミュレーションの入りから {moved:+.2f}R 動いている'
+                self.notify('signal', msg); gas.enqueue('eaLog', dict(account=self.kind, level='signal', ea=key, message=msg[:500]))
+                out.append(f'{key} late skip ({moved:+.2f}R)'); continue
+            q = dict(signal_t=signal_t, side=s, sl=p['sl'], t=st, tag=(str(p.get('tag', '')) + ' late').strip())
+            gas.enqueue('eaLog', dict(account=self.kind, level='signal', ea=key, message=f'遅れエントリー {key} {side_j}（計算エラーの足のシグナル、{moved:+.2f}R）'))
+            out += self._enter(e, cfg, q, sym, eq, days_list, now)
         return out
 
     def _enter(self, e, cfg, p, sym, eq, days_list, now):
@@ -478,14 +566,27 @@ class Runner:
 
     # ------------------------------------------------------------------ closed trades -> records
     def sweep_closed(self, deal_reader=None):
-        """Tickets we opened that are no longer open: send the result once."""
-        open_t = {str(p.ticket) for p in self.b.positions(set(MAGIC.values()) | {RV.RES_MAGIC})}
+        """Tickets we opened that are no longer open: send the result once.
+        2026-12-19: only when MT5 really answered with its position list (strict) and, with a deal reader, only once the closing
+        deal is found; until then the ticket stays (still managed) and is looked at again every bar, for up to CLOSE_WAIT_SEC."""
+        try:
+            open_t = {str(p.ticket) for p in self.b.positions(set(MAGIC.values()) | {RV.RES_MAGIC}, strict=True)}
+        except Exception as ex:
+            logging.warning('closed-trade check skipped (no position list from MT5): %s', ex); return
+        wait = self.state.setdefault('close_wait', {})
         for t, info in list(self.state['tickets'].items()):
             if t in open_t:
+                wait.pop(t, None)
                 continue
             exit_px = profit = None; exit_time = None
             if deal_reader:
-                exit_px, profit, exit_time = deal_reader(int(t))
+                try:
+                    exit_px, profit, exit_time = deal_reader(int(t))
+                except Exception as ex:
+                    logging.warning('deal read %s failed: %s', t, ex); continue
+                if exit_px is None and time.time() - wait.setdefault(t, time.time()) < CLOSE_WAIT_SEC:
+                    continue                                 # no closing deal yet: not closed as far as we know
+            wait.pop(t, None)
             risk = float(info.get('risk_jpy') or 0)
             gas.enqueue('eaTradeClose', dict(account=self.kind, ticket=t, ea=info['key'], exit=exit_px, profit=profit,
                                              exit_time=to_jst(exit_time) if exit_time is not None else '', R=(profit / risk) if (profit is not None and risk) else ''))

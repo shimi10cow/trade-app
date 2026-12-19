@@ -136,7 +136,12 @@ function ealHeartbeat_(b) {
 
 function ealTradeOpen_(b) {
   const now = ealNow_(), id = String(b.account) + ':' + String(b.ticket);
-  if (ealRows_('trades').some(x => String(x.TradeID) === id)) return {success: true, duplicate: true};
+  const ex = ealRows_('trades').find(x => String(x.TradeID) === id);
+  if (ex) {
+    // 2026-12-19: the PC took back a position it had wrongly reported as closed (no exit recorded): show it as open again
+    if (b.reopen && String(ex.Status) === 'CLOSED' && !String(ex.ExitTime || '').trim()) ealWriteRow_('trades', ex._row, Object.assign({}, ex, {Status: 'OPEN', UpdatedAt: now}));
+    return {success: true, duplicate: true};
+  }
   ealWriteRow_('trades', null, {TradeID: id, Account: b.account, Source: b.source || 'EA', EA: b.ea, Symbol: b.symbol, Direction: Number(b.side) === 1 ? 'BUY' : 'SELL',
     Ticket: b.ticket, SignalTime: b.signal_time, EntryTime: b.entry_time, EntryPrice: b.fill, SLPrice: b.sl, TPPrice: b.tp, Lot: b.lots,
     RiskJPY: b.risk_jpy, LotMult: b.mult, Weight: b.weight, Reason: b.reason, Note: b.note, Status: 'OPEN', CreatedAt: now, UpdatedAt: now,
@@ -148,7 +153,10 @@ function ealTradeOpen_(b) {
 function ealTradeClose_(b) {
   const id = String(b.account) + ':' + String(b.ticket), r = ealRows_('trades').find(x => String(x.TradeID) === id);
   if (!r) { ealLog_({account: b.account, level: 'warn', ea: b.ea, message: 'close for unknown ticket ' + b.ticket}); return {success: true, unknown: true}; }
-  ealWriteRow_('trades', r._row, Object.assign({}, r, {ExitTime: b.exit_time, ExitPrice: b.exit, Profit: b.profit, R: b.R, Status: 'CLOSED', UpdatedAt: ealNow_()}));
+  // 2026-12-19: no R from the PC (a position it took back has no risk amount): work it out from this row's own RiskJPY
+  const noR = b.R === '' || b.R === null || b.R === undefined, risk = Number(r.RiskJPY);
+  const R = (noR && b.profit !== '' && b.profit !== null && b.profit !== undefined && risk > 0) ? Number(b.profit) / risk : b.R;
+  ealWriteRow_('trades', r._row, Object.assign({}, r, {ExitTime: b.exit_time, ExitPrice: b.exit, Profit: b.profit, R: R, Status: 'CLOSED', UpdatedAt: ealNow_()}));
   if (/^RES:/.test(String(r.EA)) && typeof resRecordClose_ === 'function') { try { resRecordClose_(r, b); } catch (e) { ealLog_({account: b.account, level: 'error', ea: r.EA, message: 'record: ' + e}); } }
   return {success: true};
 }
