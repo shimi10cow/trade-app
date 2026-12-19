@@ -83,6 +83,9 @@ const TFC = {D1: '#ef4444', H4: '#22c55e', H1: '#38bdf8', M15: '#f472b6'}, TFN =
 // ------------------------------------------------------------ data per account
 D.btl.forEach(b => { b.kind = 'B'; b.st = b.open ? 'OPEN' : 'CLOSED'; b.id = b.ea + '|' + tstr(b.et) + '|' + b.side; Object.assign(b, {v: '', tags: '', cm: '', xv: '', xtags: '', lines: []}, D.repmarks[b.id] || {}); });
 D.trades.forEach(t => t.kind = 'L');
+// 2026-12-19 (user): the EA pages: every backtest trade from 2017 (same j as btl; the same id, so a mark shows in both lists)
+(D.btx || []).forEach(b => { b.kind = 'X'; b.st = b.open ? 'OPEN' : 'CLOSED'; b.id = b.ea + '|' + tstr(b.et) + '|' + b.side; Object.assign(b, {v: '', tags: '', cm: '', xv: '', xtags: '', lines: []}, D.repmarks[b.id] || {}); });
+D._btlj = new Set(D.btl.map(b => b.j));
 // all-pairs charts (2026-11-22): one object per pair; its lines = the trader's saved lines + the EA's H4 lines (gateway / fortress / band)
 // that the trader has not touched. EA lines the trader moved or deleted are saved too (src 'ea', moved / del), deleted lines are kept with
 // the time they were deleted, so later analysis can see what was changed.
@@ -119,14 +122,14 @@ const kv = (k, v, c = '') => `<div class="kv"><div class="k">${k}</div><div clas
 function header() {
   $('#made').textContent = '作成 ' + D.made + (D.btDone ? '' : '（バックテストなし）');
   $('#accbtn').innerHTML = ['demo', 'live'].map(a => `<button class="t ${S.acc === a ? 'on' : ''}" onclick="S.acc='${a}';S.sel=null;draw()">${a === 'live' ? 'リアル' : 'デモ'}口座</button>`).join(' ');
-  const has = id => (id !== 's-px' || (D.pairs || []).length) && (id !== 's-mn' || (D.manual || []).length);
-  const MAIN = [['s-px', '📈', 'チャート分析'], ['s-tr', '🧾', 'トレード'], ['s-sum', '📊', 'まとめ'], ['s-mn', '✍️', '裁量']].filter(([id]) => has(id));
+  const has = id => (id !== 's-px' || (D.pairs || []).length) && (id !== 's-mn' || (D.manual || []).length) && (id !== 's-hx' || (D.btx || []).length);
+  const MAIN = [['s-px', '📈', 'チャート分析'], ['s-tr', '🧾', 'トレード'], ['s-hx', '🗂', 'EA別'], ['s-sum', '📊', 'まとめ'], ['s-mn', '✍️', '裁量']].filter(([id]) => has(id));
   const SUB = [['s-per', '期間のバックテスト'], ['s-mon', '月ごと'], ['s-ea', 'EA ごと'], ['s-bt', '突き合わせ'], ['s-mc', 'モンテカルロ'], ['s-hy', '半年見直し'], ['s-ex', '約定・その他']];
   const inSub = SUB.some(([id]) => id === S.tab); if (inSub) S.more = true;
   $('#tabs').innerHTML = `<div id="nav">${MAIN.map(([id, ic, l]) => `<button class="nb ${S.tab === id ? 'on' : ''}" onclick="S.more=false;goTab('${id}')"><i>${ic}</i>${l}</button>`).join('')}
     <button class="nb ${inSub ? 'on' : ''}" onclick="S.more=!S.more;header()"><i>☰</i>その他${S.more ? ' ▴' : ' ▾'}</button></div>
     <div id="sub">${S.more ? SUB.map(([id, l]) => `<button class="t ${S.tab === id ? 'on' : ''}" onclick="goTab('${id}')">${l}</button>`).join('') : ''}</div>`;
-  document.querySelectorAll('.sec').forEach(s => s.classList.toggle('on', s.id === (S.tab === 's-px' ? 's-tr' : S.tab)));
+  document.querySelectorAll('.sec').forEach(s => s.classList.toggle('on', s.id === (S.tab === 's-px' || S.tab === 's-hx' ? 's-tr' : S.tab)));
   if (window.fitHdr) setTimeout(fitHdr, 0);
 }
 // ------------------------------------------------------------ small charts
@@ -395,7 +398,7 @@ function exSec() {
 }
 // ------------------------------------------------------------ トレード一覧
 function items() { const L = trades(true).map(t => t), M = D.btDone ? accBT().missed : []; return L.concat(M); }
-const cur = () => { if (!S.sel) return null; const k = S.sel[0]; if (k === 'P') return (D.pairs || []).find(p => p.sym === S.sel.slice(1)) || null; const n = Number(S.sel.slice(1)); return k === 'L' ? D.trades.find(t => t.i === n) : D.btl.find(b => b.j === n); };
+const cur = () => { if (!S.sel) return null; const k = S.sel[0]; if (k === 'P') return (D.pairs || []).find(p => p.sym === S.sel.slice(1)) || null; const n = Number(S.sel.slice(1)); return k === 'L' ? D.trades.find(t => t.i === n) : k === 'X' ? (D.btx || []).find(b => b.j === n) : D.btl.find(b => b.j === n); };
 const markIcon = t => (t.v === 'ok' ? '✅' : t.v === 'ng' ? '⛔' : t.v === 'maybe' ? '❔' : '') + (t.xv || t.xtags ? '🚪' : '') + (t.cm ? '💬' : '') + (live(t.lines).length ? '📐' : '');
 function listSec() {
   const ok = t => (!S.fam || t.fam === S.fam) && (!S.eaf || t.ea === S.eaf) && (!S.sym || t.sym === S.sym) && (!S.kind || t.kind === S.kind) &&
@@ -413,6 +416,43 @@ function listSec() {
     <td class="l">${tstr(t.et).slice(2)}</td><td class="l">${esc(t.ea)}${t.kind === 'B' ? ' <span class="badge miss">入り損ね</span>' : ''} <span style="font-size:11px">${markIcon(t)}</span></td><td>${t.side > 0 ? '<span class="dn">買</span>' : '<span style="color:#60a5fa">売</span>'}</td>
     <td class="${cls(t.R)}">${t.st === 'OPEN' ? '保有' : sg(t.R)}</td><td class="dim">${t.kind === 'B' ? '—' : b ? (b.open ? '保有' : sg(b.R)) : D.btDone ? '無' : ''}</td></tr>`; }).join('');
   if (!S.sel && all.length) S.sel = all[0].kind + (all[0].kind === 'L' ? all[0].i : all[0].j);
+  tfBtns('この取引へ'); drawBtns(); chart(); markPanel();
+}
+// ------------------------------------------------------------ EA 別（2026-12-19, user）: one EA (or one family) at a time, its backtest trades from
+// 2017 and its live trades of this account in one list, newest first. A backtest trade the live EA took is shown as the live trade.
+const hxUsed = () => new Set(trades(true).filter(t => t.btj >= 0).map(t => t.btj));
+function hxSec() {
+  const live = trades(true), used = hxUsed(), base = live.concat((D.btx || []).filter(b => !used.has(b.j)));
+  const isMiss = t => t.kind === 'X' && D._btlj.has(t.j);
+  const fams = [...new Set(base.map(t => t.fam))].sort((a, b) => famCode(a).localeCompare(famCode(b)));
+  const eaN = {}; base.forEach(t => eaN[t.ea] = (eaN[t.ea] || 0) + 1);
+  const eas = Object.keys(eaN).filter(k => !S.hf || base.some(t => t.ea === k && t.fam === S.hf)).sort();
+  if (!S.hf && !S.he) S.he = (D.on[S.acc] || []).find(k => eaN[k]) || eas[0] || '';
+  const years = [...new Set(base.map(t => tstr(t.et).slice(0, 4)))].sort().reverse();
+  const ok = t => (S.he ? t.ea === S.he : !S.hf || t.fam === S.hf) && (!S.hk || (S.hk === 'L' ? t.kind === 'L' : S.hk === 'M' ? isMiss(t) : t.kind === 'X')) &&
+    (!S.hy || tstr(t.et).startsWith(S.hy)) &&
+    (!S.hr || (S.hr === 'w' ? t.R > 0 : S.hr === 'l' ? t.R != null && t.R <= 0 : S.hr === 'm' ? !!markIcon(t) : !markIcon(t)));
+  const srt = {new: (a, b) => b.et - a.et, old: (a, b) => a.et - b.et, worst: (a, b) => (a.R ?? 99) - (b.R ?? 99), best: (a, b) => (b.R ?? -99) - (a.R ?? -99)}[S.hs || 'new'];
+  const all = base.filter(ok).sort(srt), keyOf = t => t.kind + (t.kind === 'L' ? t.i : t.j);
+  S.order = all.map(keyOf);
+  const cl = all.filter(t => t.st !== 'OPEN' && t.R != null), st = stats(cl);
+  const byY = {}; cl.forEach(t => { const y = tstr(t.et).slice(0, 4); (byY[y] = byY[y] || []).push(t); });
+  const opt = (v, l, cur) => `<option value="${v}" ${cur === v ? 'selected' : ''}>${l}</option>`;
+  $('#tflt').innerHTML = `<select onchange="S.hf=this.value;S.he='';S.hn=0;draw()"><option value="">系統：すべて</option>${fams.map(f => opt(f, '系統：' + esc(famCode(f)), S.hf)).join('')}</select>
+    <select onchange="S.he=this.value;S.hn=0;draw()">${S.hf ? `<option value="">${esc(famCode(S.hf))} をまとめて</option>` : ''}${eas.map(k => opt(k, esc(k) + '（' + eaN[k] + '）' + ((D.on[S.acc] || []).includes(k) ? '' : ' オフ'), S.he)).join('')}</select>
+    <select onchange="S.hk=this.value;draw()">${opt('', '本番＋バックテスト', S.hk || '')}${opt('L', '本番だけ', S.hk)}${opt('M', '入り損ねだけ', S.hk)}${opt('X', 'バックテストだけ', S.hk)}</select>
+    <select onchange="S.hy=this.value;draw()">${opt('', '年：すべて', S.hy || '')}${years.map(y => opt(y, y + ' 年', S.hy)).join('')}</select>
+    <select onchange="S.hr=this.value;draw()">${opt('', '結果：すべて', S.hr || '')}${[['w', '勝ち'], ['l', '負け'], ['m', '印あり'], ['n', '印なし（未チェック）']].map(([v, l]) => opt(v, l, S.hr)).join('')}</select>
+    <select onchange="S.hs=this.value;draw()">${[['new', '新しい順'], ['old', '古い順'], ['worst', '負けが大きい順'], ['best', '勝ちが大きい順']].map(([v, l]) => opt(v, l, S.hs || 'new')).join('')}</select>
+    <div class="dim" style="width:100%;font-size:11px;margin-top:4px">${all.length} 件 · 決済 ${st.n} 回 · 勝率 ${st.n ? (st.w / st.n * 100).toFixed(0) + '%' : '—'} · 平均 ${sg(st.avg)}R · 合計 <span class="${cls(st.sum)}">${st.n ? sg(st.sum) : '—'}R</span>
+      ${D.longStart ? ' · バックテストは ' + D.longStart.slice(0, 7) + ' から' : ''}<br>${Object.keys(byY).sort().reverse().map(y => { const z = stats(byY[y]); return `${y}：${z.n} 回 <span class="${cls(z.sum)}">${sg(z.sum)}R</span>`; }).join(' · ')}</div>`;
+  const N = Math.max(300, S.hn || 0), rows = all.slice(0, N);
+  $('#tlist').innerHTML = `<tr><th class="l">入り</th><th class="l">EA</th><th>向き</th><th>R</th><th class="l"></th></tr>` + rows.map(t => { const key = keyOf(t);
+    return `<tr class="click ${S.sel === key ? 'sel' : ''} ${t.ex ? 'exr' : ''}" onclick="pick('${key}')"><td class="l">${tstr(t.et).slice(2)}</td><td class="l">${esc(t.ea)} <span style="font-size:11px">${markIcon(t)}</span></td>
+      <td>${t.side > 0 ? '<span class="dn">買</span>' : '<span style="color:#60a5fa">売</span>'}</td><td class="${cls(t.R)}">${t.st === 'OPEN' ? '保有' : sg(t.R)}</td>
+      <td class="l">${t.kind === 'L' ? '<span class="badge" style="background:#0c4a6e;color:#7dd3fc">本番</span>' : isMiss(t) ? '<span class="badge miss">入り損ね</span>' : ''}</td></tr>`; }).join('') +
+    (all.length > N ? `<tr><td colspan="5"><button class="t" onclick="S.hn=${N + 300};draw()">もっと表示（残り ${all.length - N} 件）</button></td></tr>` : '');
+  if ((!S.sel || !S.order.includes(S.sel)) && all.length) S.sel = keyOf(all[0]);
   tfBtns('この取引へ'); drawBtns(); chart(); markPanel();
 }
 function tfBtns(home) {
@@ -474,6 +514,26 @@ async function loadTChart(sym) {
     D.charts[sym] = j; D._tl[sym] = 2; if (cur() && cur().sym === sym) chart();
   } catch (e) { D._tl[sym] = 0; mkMsg && mkMsg(sym + ' のチャートを読み込めませんでした: ' + e.message, '#f87171'); }
 }
+// the EA pages' candles (2026-12-19): one file per symbol, only around the backtest trades from 2017 ('X_' + symbol); loaded when a
+// backtest trade of it is opened. On the PC: report_x/X_<symbol>.js beside this page; on the phone: through GAS like the 'T_' files
+function decX(e, dig) { if (!e || !e[0]) return null; const n = e[0].length, k = Math.pow(10, dig), T = new Array(n), O = new Array(n), H = new Array(n), L = new Array(n), C = new Array(n);
+  let t = 0, c = 0; for (let i = 0; i < n; i++) { t += e[0][i]; c += e[1][i]; T[i] = t; C[i] = c / k; O[i] = (c + e[2][i]) / k; H[i] = (c + e[3][i]) / k; L[i] = (c + e[4][i]) / k; }
+  return {T, O, H, L, C, dig}; }
+window.XC = (sym, j) => { D.xcharts = D.xcharts || {}; D.xcharts[sym] = j; (D._xl = D._xl || {})[sym] = 2; const t = cur(); if (t && t.kind === 'X' && t.sym === sym) chart(); };
+function loadXChart(sym) {
+  D._xl = D._xl || {}; if (D._xl[sym]) return; D._xl[sym] = 1;
+  if (!(D.xSyms || []).includes(sym)) { D._xl[sym] = 2; return; }
+  if (!D.pairBase) { const s = document.createElement('script'); s.src = 'report_x/X_' + sym + '.js?' + encodeURIComponent(D.made || '');
+    s.onerror = () => { D._xl[sym] = 2; D.xcharts = D.xcharts || {}; D.xcharts[sym] = null; if (cur()) chart(); }; document.head.appendChild(s); return; }
+  (async () => { const key = 'X_' + sym;
+    try { await pxIndex().catch(() => null); const at = (D.pidx || {})[key]; if (!at) { D._xl[sym] = 2; chart(); return; }
+      const c = await IDB.get(key); let j;
+      if (c && c.at === at) j = c.data; else { j = await fetch(D.pairBase + '&sym=' + encodeURIComponent(key) + '&t=' + Date.now()).then(r => r.json()); if (j && j.success === false) throw new Error(j.error); IDB.put(key, {at, data: j}); }
+      window.XC(sym, j);
+    } catch (e) { D._xl[sym] = 0; mkMsg && mkMsg(sym + ' のチャートを読み込めませんでした: ' + e.message, '#f87171'); } })();
+}
+function barsX(t) { const c = (D.xcharts || {})[t.sym]; if (!c) { loadXChart(t.sym); return null; }
+  c._d = c._d || {}; if (!(S.tf in c._d)) c._d[S.tf] = decX(c[S.tf], c.dig ?? 5); return c._d[S.tf]; }
 function pxStTxt() {
   const t = S.sel && S.sel[0] === 'P' ? ((D.pidx || {})[S.sel.slice(1)] || '') : '';
   const w = (D.pwait || []).length ? `・PC の更新待ち ${D.pwait.length}` : '';
@@ -528,7 +588,8 @@ const SHOWTF = {D1: ['D1'], H4: ['H4'], H1: ['H1', 'H4', 'D1'], M15: ['M15', 'H1
 const vis = l => l.src !== 'ea' || (SHOWTF[S.tf] || []).includes(l.tf || 'H4');
 const draft = t => (S.draft && S.draft.key === S.sel) ? S.draft : (S.draft = {key: S.sel, v: t.v || '', flag: t.flag || '', tags: (t.tags || '').split(',').filter(Boolean), cm: t.cm || '', xv: t.xv || '', xtags: (t.xtags || '').split(',').filter(Boolean), lines: JSON.parse(JSON.stringify(t.lines || [])), dirty: false}, S.draft.saved = sig(S.draft), S.draft);
 const zoom = k => CH && CH.zoom(k);
-const barsOf = t => { const SRC = t.kind === 'P' ? D.pcharts : D.charts, c = (SRC || {})[t.sym];
+const barsOf = t => { if (t.kind === 'X' && S.tf !== 'D1') return barsX(t);
+  const SRC = t.kind === 'P' ? D.pcharts : D.charts, c = (SRC || {})[t.sym];
   if (!c && t.kind !== 'P' && D.chartsLazy && D.pairBase) loadTChart(t.sym);
   const B = c && c[S.tf]; if (!B || !B[0] || !B[0].length) return null;
   return B._o || (B._o = {T: B[0], O: B[1], H: B[2], L: B[3], C: B[4], dig: c.dig ?? 5}); };
@@ -546,7 +607,8 @@ function chartInit() {
     softDelete: l => { const t = cur(); return l.src === 'ea' || (t && t.kind === 'P'); },
     changed: () => { const t = cur(); if (t) { draft(t).dirty = true; mkMsg(); } },
     picked: k => { S.pick = k; markPanel(); },
-    empty: () => { const t = cur(); if (t && t.kind !== 'P' && D.chartsLazy && (D._tl || {})[t.sym] !== 2) return 'チャートを読み込み中…'; return t && t.kind === 'P' && (D._pairs === 1 || (D._pl || {})[t.sym] === 1) ? 'チャートを読み込み中…' : t && t.kind === 'P' && D.pairBase && (D._pl || {})[t.sym] === 2 && !(D.pcharts || {})[t.sym] ? 'まだこのペアのチャートがありません（🔄 この通貨 で作れます）' : 'この銘柄・足のチャートデータがありません'; }});
+    empty: () => { const t = cur(); if (t && t.kind === 'X' && S.tf !== 'D1' && (D._xl || {})[t.sym] !== 2) return 'チャートを読み込み中…';
+      if (t && t.kind !== 'P' && D.chartsLazy && (D._tl || {})[t.sym] !== 2) return 'チャートを読み込み中…'; return t && t.kind === 'P' && (D._pairs === 1 || (D._pl || {})[t.sym] === 1) ? 'チャートを読み込み中…' : t && t.kind === 'P' && D.pairBase && (D._pl || {})[t.sym] === 2 && !(D.pcharts || {})[t.sym] ? 'まだこのペアのチャートがありません（🔄 この通貨 で作れます）' : 'この銘柄・足のチャートデータがありません'; }});
   return CH;
 }
 function chart() {
@@ -588,7 +650,7 @@ function info(t) {
   if (t.kind === 'P') { const ea = live(t.lines).filter(l => l.src === 'ea'); $('#tinfo').innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px"><b style="font-size:14px">${esc(t.sym)}</b>
     ${t.flag ? `<span class="badge" style="background:#3b2a0a;color:#fbbf24">🚩 ${esc(t.flag)}</span>` : ''}<span class="dim">EA のライン ${ea.length} 本（点線：<span style="color:#22d3ee">出入口</span>・<span style="color:#a3e635">砦</span>・<span style="color:#cbd5e1">抵抗体</span>）</span></div>`; return; }
   const b = t.kind === 'L' && t.btj >= 0 ? D.btl.find(z => z.j === t.btj) : null;
-  $('#tinfo').innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px"><b style="font-size:14px">${esc(t.ea)}</b>${t.kind === 'B' ? '<span class="badge miss">入り損ね（バックテストだけ）</span>' : ''}<span>${t.side > 0 ? '買い' : '売り'}</span><span>${t.st === 'OPEN' ? '保有中' : '決済'}</span>${t.ex ? `<span class="badge">成績から外した：${esc(t.exw)}</span>` : ''}
+  $('#tinfo').innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px"><b style="font-size:14px">${esc(t.ea)}</b>${t.kind === 'B' || (t.kind === 'X' && D._btlj.has(t.j) && !hxUsed().has(t.j)) ? '<span class="badge miss">入り損ね（バックテストだけ）</span>' : t.kind === 'X' ? '<span class="badge">バックテスト</span>' : ''}<span>${t.side > 0 ? '買い' : '売り'}</span><span>${t.st === 'OPEN' ? '保有中' : '決済'}</span>${t.ex ? `<span class="badge">成績から外した：${esc(t.exw)}</span>` : ''}
     <span>入り ${tstr(t.et)} @ ${px(t, t.ep)}</span><span>最初の損切り ${px(t, t.sl)}</span>${t.tp ? `<span>利確 ${px(t, t.tp)}</span>` : ''}<span>決済 ${tstr(t.xt)} @ ${px(t, t.xp)}</span>
     <span class="${cls(t.R)}"><b>${sg(t.R)}R</b></span>${t.kind === 'L' ? `<span class="${cls(t.pf)}">${yen(t.pf)}</span><span>${t.lot ?? ''} lot · リスク ${yen(t.risk).replace('+', '')}</span>${t.slip != null ? `<span>滑り ${f2(t.slip, 5)}</span>` : ''}
     <span class="dim">BT：${b ? `入り ${tstr(b.et)} @ ${px(t, b.ep)} · ${b.open ? '保有中' : sg(b.R) + 'R'}` : (D.btDone ? 'バックテストに同じ取引なし' : '—')}</span>` : ''}</div>
@@ -637,7 +699,7 @@ window.mkT = v => { const d = draft(cur()); d.tags = d.tags.includes(v) ? d.tags
 window.mkXT = v => { const d = draft(cur()); d.xtags = d.xtags.includes(v) ? d.xtags.filter(x => x !== v) : d.xtags.concat(v); d.dirty = true; markPanel(); };
 // saving (2026-11-22): automatic, in the background. A change is sent 1.5 s after the last edit, and at once when another trade /
 // pair is opened. No save button. The message under the panel shows 保存中… / 保存しました / 保存できませんでした.
-const objOf = key => { if (!key) return null; const k = key[0]; if (k === 'P') return (D.pairs || []).find(p => p.sym === key.slice(1)) || null; const n = Number(key.slice(1)); return k === 'L' ? D.trades.find(t => t.i === n) : D.btl.find(b => b.j === n); };
+const objOf = key => { if (!key) return null; const k = key[0]; if (k === 'P') return (D.pairs || []).find(p => p.sym === key.slice(1)) || null; const n = Number(key.slice(1)); return k === 'L' ? D.trades.find(t => t.i === n) : k === 'X' ? (D.btx || []).find(b => b.j === n) : D.btl.find(b => b.j === n); };
 const sig = d => JSON.stringify([d.v, d.flag, d.tags, d.cm, d.xv, d.xtags, d.lines]);
 let SAVING = 0;
 async function saveDraft(d) {
@@ -659,7 +721,8 @@ async function saveDraft(d) {
     const copy = JSON.parse(JSON.stringify(d.lines));
     if (t.kind === 'P') { Object.assign(t, {cm: d.cm, flag: d.flag, lines: copy}); D.repmarks[t.id] = {cm: t.cm, tags: t.flag, lines: body.fields.lines}; }
     else { Object.assign(t, {v: d.v, tags: d.tags.join(','), cm: d.cm, xv: d.xv, xtags: d.xtags.join(','), lines: copy});
-      if (t.kind === 'B') D.repmarks[t.id] = {v: t.v, tags: t.tags, cm: t.cm, xv: t.xv, xtags: t.xtags, lines: t.lines}; }
+      if (t.kind === 'B' || t.kind === 'X') { D.repmarks[t.id] = {v: t.v, tags: t.tags, cm: t.cm, xv: t.xv, xtags: t.xtags, lines: t.lines};
+        D.btl.concat(D.btx || []).forEach(o => { if (o !== t && o.id === t.id) Object.assign(o, D.repmarks[t.id], {lines: JSON.parse(JSON.stringify(copy))}); }); } }
     d.saved = now; d.dirty = sig(d) !== now; d.err = '';
     if (S.draft === d) mkMsg(d.dirty ? '' : '保存しました', '#4ade80');
     refreshRow(t);
@@ -687,10 +750,10 @@ window.pick = function (key, tab) {
 window.goTab = function (id) {
   if (id === S.tab) return;
   if (S.draft && sig(S.draft) !== S.draft.saved) saveDraft(S.draft);
-  if (S.tab === 's-tr') S.tsel = S.sel; if (S.tab === 's-px') S.psel = S.sel;
-  S.tab = id; S.sel = id === 's-tr' ? (S.tsel || null) : id === 's-px' ? (S.psel || null) : S.sel; S.view = null; S.pend = null; S.pick = -1; S.mode = 'pan'; draw();
+  if (S.tab === 's-tr') S.tsel = S.sel; if (S.tab === 's-px') S.psel = S.sel; if (S.tab === 's-hx') S.hsel = S.sel;
+  S.tab = id; S.sel = id === 's-tr' ? (S.tsel || null) : id === 's-px' ? (S.psel || null) : id === 's-hx' ? (S.hsel || null) : S.sel; S.view = null; S.pend = null; S.pick = -1; S.mode = 'pan'; draw();
 };
-function draw() { header(); ({'s-sum': sumSec, 's-per': perSec, 's-mon': monSec, 's-ea': eaSec, 's-bt': btSec, 's-mc': mcSec, 's-ex': exSec, 's-tr': listSec, 's-px': pxSec, 's-hy': hySec, 's-mn': mnSec})[S.tab](); }
-$('#showex').onchange = draw; addEventListener('resize', () => S.tab === 's-tr' ? chart() : draw());
+function draw() { header(); ({'s-sum': sumSec, 's-per': perSec, 's-mon': monSec, 's-ea': eaSec, 's-bt': btSec, 's-mc': mcSec, 's-ex': exSec, 's-tr': listSec, 's-hx': hxSec, 's-px': pxSec, 's-hy': hySec, 's-mn': mnSec})[S.tab](); }
+$('#showex').onchange = draw; addEventListener('resize', () => S.tab === 's-tr' || S.tab === 's-hx' ? chart() : draw());
 draw();
 </script></body></html>

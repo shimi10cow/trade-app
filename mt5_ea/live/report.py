@@ -50,7 +50,7 @@ def load_gas(path=None):
     if path:
         return json.loads(Path(path).read_text(encoding='utf-8'))
     from mt5_ea.live import gas
-    r = gas.call('eaReportData', {}, timeout=120)
+    r = gas.call_follow('eaReportData', {}, timeout=120)
     if not r or r.get('success') is False:
         raise RuntimeError(f'GAS: {r and r.get("error")}  (EA_Live.gs を貼り直して新しいデプロイにしたか確認)')
     return r
@@ -111,6 +111,7 @@ def live_trades(data, refs):
 # the cache. A symbol is recalculated from the start when its EA set changed, when the EA code changed (hash of registry / core /
 # eas/*.py) or when the report starts earlier than the cache. --full ignores the cache.
 CACHE_OVERLAP = pd.Timedelta(days=14)
+LONG_START = pd.Timestamp('2017-01-01')     # 2026-12-19 (user): the EA pages show every EA's backtest trades from here (XM M15 has almost every symbol from 2017)
 
 
 def code_version():
@@ -122,6 +123,55 @@ def code_version():
         except Exception:
             pass
     return h.hexdigest()[:12]
+
+
+def sym_version(keys):
+    """2026-12-19: the code version of ONE symbol's EAs, so a change to one EA (or to the live runner) does not recalculate the
+    10 years of every symbol. Hash of: each EA's settings and registry line, the files of every module its functions reach inside
+    this repository (eas/*, core, engine, env, research/core/engine_m15, ...), and runner.compute_symbol. The registry and runner files
+    themselves are left out (their other lines do not change a backtest). Falls back to code_version() if anything fails."""
+    import hashlib, inspect, types
+    try:
+        from mt5_ea.live import runner as RN_
+        skip = {'mt5_ea.live.registry', 'mt5_ea.live.runner', 'mt5_ea.live.report', '__main__'}
+        h = hashlib.sha1(); files, seen = set(), set()
+        root = str(ROOT.resolve())
+
+        def add(o):
+            if isinstance(o, types.ModuleType):
+                mod = o
+            else:
+                mn = getattr(o, '__module__', None) or ''
+                if mn in skip and isinstance(o, types.FunctionType):
+                    try:
+                        h.update(inspect.getsource(o).encode())
+                    except Exception:
+                        pass
+                    for nm in o.__code__.co_names:
+                        g = o.__globals__.get(nm)
+                        if g is not None and g is not o:
+                            add(g)
+                    return
+                mod = sys.modules.get(mn)
+            f = getattr(mod, '__file__', None)
+            if not f or mod.__name__ in seen or mod.__name__ in skip or not str(Path(f).resolve()).startswith(root):
+                return
+            seen.add(mod.__name__); files.add(str(Path(f).resolve()))
+            for v in list(vars(mod).values()):
+                if isinstance(v, (types.ModuleType, types.FunctionType, type)):
+                    add(v)
+        for k in sorted(keys):
+            e = BY_KEY[k]
+            h.update(repr((k, e.symbol, e.window_days, e.warm_days, e.weekly)).encode())
+            for fn in (e.run, e.entry_ok):
+                add(fn)
+        add(RN_.compute_symbol)                       # its source + Frames / Env
+        for f in sorted(files):
+            h.update(Path(f).read_bytes())
+        return h.hexdigest()[:12]
+    except Exception as ex:
+        log.warning('per-symbol code version failed (%s): one version for all', ex)
+        return code_version()
 
 
 def load_cache(f):
@@ -140,12 +190,20 @@ def save_cache(f, cache):
         log.warning('backtest cache not saved (%s)', ex)
 
 
+def ok_sig(key, t):
+    """the live EA's own check on a new entry (registry entry_ok, e.g. S@BTCUSD weekdays only) on the signal bar = trade bar - 15 min"""
+    try:
+        return bool(BY_KEY[key].entry_ok(pd.Timestamp(t) - pd.Timedelta(minutes=15)))
+    except Exception:
+        return True
+
+
 def backtest(broker, syms_keys, start, days_back, cache=None):
     from mt5_ea.live.runner import compute_symbol
     out, bars = [], {}
-    ver = code_version()
     for sym, keys in sorted(syms_keys.items()):
         eas = [BY_KEY[k] for k in keys]
+        ver = sym_version(keys)
         warm = max(e.warm_days for e in eas)
         try:
             m = broker.bars(sym, days_back + warm + 5)
@@ -191,13 +249,15 @@ def backtest(broker, syms_keys, start, days_back, cache=None):
                     t = pd.Timestamp(z['t'])
                     if t < start or t < C:
                         continue
+                    if not ok_sig(k, t):
+                        continue
                     st0 = next((z[c] for c in ('stop0', 'sl0', 'sl') if c in z and pd.notna(z[c])), None)
                     sym_out.append(dict(key=k, sym=sym, t=t, side=int(z['side']), entry=float(from_space(sym, [z['entry']])[0]),
                                     sl=float(from_space(sym, [st0])[0]) if st0 is not None else None,
                                     exit=float(from_space(sym, [z['exit']])[0]) if pd.notna(z.get('exit')) else None,
                                     exit_t=pd.Timestamp(z['exit_t']) if pd.notna(z.get('exit_t')) else None, R=float(z['R']), open=False))
             for z in (r.get('open') or []) if isinstance(r, dict) else []:
-                if 't' in z and pd.Timestamp(z['t']) >= start and pd.Timestamp(z['t']) >= C:
+                if 't' in z and pd.Timestamp(z['t']) >= start and pd.Timestamp(z['t']) >= C and ok_sig(k, pd.Timestamp(z['t'])):
                     sym_out.append(dict(key=k, sym=sym, t=pd.Timestamp(z['t']), side=int(z['side']),
                                     entry=float(from_space(sym, [z['entry']])[0]) if 'entry' in z else None,
                                     sl=float(from_space(sym, [z['sl']])[0]) if z.get('sl') is not None else None, exit=None, exit_t=None, R=None, open=True))
@@ -350,7 +410,7 @@ def upload_pairs(broker, syms, pcharts=None, log_=print):
             raw = json.dumps(clean(o), ensure_ascii=False, separators=(',', ':'), default=str).encode('utf-8')
             for k in range(2):                       # 2026-12-02: one more try with a longer wait (EURUSD timed out once at 120 s)
                 try:
-                    gas.call('eaPairChartUpload', {'sym': s, 'data64': base64.b64encode(raw).decode()}, timeout=120 if k == 0 else 300)
+                    gas.call_follow('eaPairChartUpload', {'sym': s, 'data64': base64.b64encode(raw).decode()}, timeout=120 if k == 0 else 300)
                     break
                 except Exception:
                     if k:
@@ -458,11 +518,60 @@ def _isnum(v):
         return False
 
 
-def build(data, refs, T, B, bars, days, pcharts=None, marks=None):
+def chart_windows(tf, t, xt):
+    """the bars kept around one older backtest trade (server time), per time frame: enough to see the setup and the exit"""
+    t = pd.Timestamp(t); xt = pd.Timestamp(xt) if xt is not None and not pd.isna(xt) else t + pd.Timedelta(days=5)
+    D = lambda n: pd.Timedelta(days=n)
+    if tf == 'M15':
+        return [(t - D(1.5), min(xt, t + D(2)) + D(0.5)), (xt - D(0.5), xt + D(0.5))]
+    if tf == 'H1':
+        return [(t - D(10), min(xt, t + D(20)) + D(2)), (xt - D(2), xt + D(2))]
+    return [(t - D(60), min(xt, t + D(60)) + D(5)), (xt - D(5), xt + D(5))]          # H4
+
+
+def enc_bars(x, dig):
+    """2026-12-19: compact candles for the EA pages' files: [t0, dt..., then c0 and close-to-close steps, o-c, h-c, l-c] in integer
+    minutes / price units (10^dig); the page adds them back up (decX in the template)"""
+    tm = np.asarray(server_to_jst_min(x.index), dtype=np.int64); ok = tm > 0
+    k = 10 ** dig; P = {z: np.rint(x[z].to_numpy()[ok] * k).astype(np.int64) for z in 'ohlc'}
+    t = tm[ok]
+    if not len(t):
+        return None
+    d = lambda a: np.concatenate([a[:1], np.diff(a)]).tolist()
+    return [d(t), d(P['c']), (P['o'] - P['c']).tolist(), (P['h'] - P['c']).tolist(), (P['l'] - P['c']).tolist()]
+
+
+def x_charts(bars, BL):
+    """per symbol: M15 / H1 / H4 candles only around the backtest trades from 2017 (one file per symbol, loaded when opened)"""
+    out = {}
+    if not len(BL):
+        return out
+    for sym, m in bars.items():
+        old_t = BL[BL.sym == sym]
+        if not len(old_t):
+            continue
+        m = m.copy(); m['t'] = pd.to_datetime(m.t); m = m.set_index('t')
+        dig = 3 if sym.endswith('JPY') else (2 if sym in ('XAUUSD', 'US30', 'US500', 'US100', 'JP225', 'BTCUSD') else (3 if sym == 'XAGUSD' else 5))
+        o = {'dig': dig, 'z': 1}
+        for tf, rule in (('M15', None), ('H1', '1h'), ('H4', '4h')):
+            x = m if rule is None else m.resample(rule, label='left', closed='left').agg({'o': 'first', 'h': 'max', 'l': 'min', 'c': 'last'}).dropna()
+            keep = np.zeros(len(x), bool)
+            for b in old_t.itertuples():
+                for a_, b_ in chart_windows(tf, b.t, b.exit_t):
+                    keep[x.index.searchsorted(a_):x.index.searchsorted(b_, side='right')] = True
+            e = enc_bars(x[keep], dig)
+            if e:
+                o[tf] = e
+        out[sym] = o
+    return out
+
+
+def build(data, refs, T, B, bars, days, pcharts=None, marks=None, BL=None):
     accs = [a for a in ('demo', 'live') if len(T) and (T.Account == a).any()] or ['demo']
     # chart bars: Japan-time minutes; M15 / H1 / H4 / D1 (resampled in broker time, so D1 = the broker's day like MT5)
     charts = {}
     start = (T.entry_srv.min() if len(T) else pd.Timestamp.now()) - pd.Timedelta(days=7)
+    BL = BL if BL is not None else pd.DataFrame()
     for sym, m in bars.items():
         m = m.copy(); m['t'] = pd.to_datetime(m.t); m = m.set_index('t')
         dig = 3 if sym.endswith('JPY') else (2 if sym in ('XAUUSD', 'US30', 'US500', 'US100', 'JP225', 'BTCUSD') else (3 if sym == 'XAGUSD' else 5))
@@ -496,6 +605,10 @@ def build(data, refs, T, B, bars, days, pcharts=None, marks=None):
         bt.append(dict(j=int(j), ea=b.key, fam=refs['fam'].get(b.key, 'OLD'), sym=b.sym, side=int(b.side), et=jmin(b.t), ep=num(b.entry), sl=num(b.get('sl')),
                        xt=jmin(b.exit_t), xp=num(b.exit), R=num(b.R, 3), open=bool(b.open),
                        sw=num(b.get('swapR'), 3), co=num(b.get('costR'), 3)))
+    btx = []                                   # 2026-12-19 (user): every backtest trade from 2017 for the EA pages (j = the same number as in btl)
+    for j, b in BL.iterrows() if len(BL) else []:
+        btx.append(dict(j=int(j), ea=b.key, fam=refs['fam'].get(b.key, 'OLD'), sym=b.sym, side=int(b.side), et=jmin(b.t), ep=num(b.entry), sl=num(b.get('sl')),
+                        xt=jmin(b.exit_t), xp=num(b.exit), R=num(b.R, 3), open=bool(b.open)))
     rm = {}
     for r in (data.get('repmarks') or []):
         rm[str(r.get('ID'))] = dict(v=txt(r.get('Verdict')), tags=txt(r.get('Tags')), cm=txt(r.get('Comment')), xv=txt(r.get('ExitVerdict')),
@@ -508,16 +621,20 @@ def build(data, refs, T, B, bars, days, pcharts=None, marks=None):
     payload = dict(made=pd.Timestamp.now(tz=JST).strftime('%Y-%m-%d %H:%M'), accs=accs, trades=trades, btl=bt, repmarks=rm, charts=charts, daily=daily, on=on,
                    fams=refs['fams'], famOf=refs['fam'], exp=refs['exp'], famBt=refs['fam_bt'], bt=refs['bt'], btDone=bool(len(B)), days=days,
                    gas=os.getenv('EA_GAS_URL', ''), rkey=str(data.get('reportKey') or ''), mcKeys=refs.get('mc_keys', []), mcMonths=refs.get('mc_months', []),
-                   pairs=pairs, pcharts=pcharts or {}, manual=manual_trades(data.get('manual')), markAuto=marks or [])
+                   pairs=pairs, pcharts=pcharts or {}, manual=manual_trades(data.get('manual')), markAuto=marks or [], btx=btx,
+                   longStart=str(BL.t.min())[:10] if len(BL) else '')
     html = (Path(__file__).with_name('report_template.html')).read_text(encoding='utf-8')
     core = Path(__file__).resolve().parents[2] / 'chart_core.js'          # 2026-11-30: the shared chart (also the app's trade chart)
     html = html.replace('/*__CHART_CORE__*/', core.read_text(encoding='utf-8').replace('</script', '<\\/script') if core.exists() else '')
-    global LAST_PAYLOAD
+    global LAST_PAYLOAD, LAST_X
     LAST_PAYLOAD = payload                      # for the phone upload (the app's report.html reads the data from GAS)
+    LAST_X = x_charts(bars, BL)                 # 2026-12-19: the EA pages' candles, one file per symbol (not in the page itself)
+    payload['xSyms'] = sorted(LAST_X)
     return html.replace('/*__DATA__*/null', json.dumps(clean(payload), ensure_ascii=False, separators=(',', ':'), default=str))
 
 
 LAST_PAYLOAD = None
+LAST_X = {}
 
 
 def clean(o):
@@ -561,10 +678,13 @@ def phone_upload(f, out):
         tc = P.pop('charts', None) or {}; P['charts'] = {}; P['chartsLazy'] = 1     # 2026-12-02: the trades' candles (4.6 of 4.7 MB) as one file per symbol too
         enc = lambda o: base64.b64encode(json.dumps(clean(o), ensure_ascii=False, separators=(',', ':'), default=str).encode('utf-8')).decode()
         a = enc(P)
-        r = gas.call('eaReportUpload', {'part': 'main', 'data64': a}, timeout=300)
+        r = gas.call_follow('eaReportUpload', {'part': 'main', 'data64': a}, timeout=300)
         if tc:
             print(f'  トレードのチャートを銘柄ごとに送ります（{len(tc)} 銘柄）', flush=True)
             upload_pairs(None, ['T_' + k for k in tc], pcharts={'T_' + k: v for k, v in tc.items()})
+        if LAST_X:                 # 2026-12-19: the EA pages' candles ('X_' + symbol)
+            print(f'  EA別ページのチャートを銘柄ごとに送ります（{len(LAST_X)} 銘柄）', flush=True)
+            upload_pairs(None, ['X_' + k for k in LAST_X], pcharts={'X_' + k: v for k, v in LAST_X.items()})
         if pc:                     # 2026-11-30: one file per pair (the page loads only the pair it shows; the buttons refresh one / all)
             print(f'  全通貨のチャートをペアごとに送ります（{len(pc)} ペア）', flush=True)
             upload_pairs(None, list(pc), pcharts=pc)
@@ -618,17 +738,20 @@ def main(argv=None):
             os.environ['EA_MT5_PATH'] = path          # read bars only; the demo terminal by default (any XM terminal has the same bars)
         broker = MT5Broker()
     if a.no_bt:
-        B, bars = pd.DataFrame(), {}
+        BL, bars = pd.DataFrame(), {}
         for s in syms_keys:
             try:
                 bars[s] = broker.bars(s, days_back + 400)[['t', 'o', 'h', 'l', 'c']]
             except Exception as ex:
                 log.warning('%s: no bars (%s)', s, ex)
     else:
-        print(f'  同じ期間（{start:%Y-%m-%d} から）を本番のコードでバックテストし直します（数分かかります）', flush=True)
-        cf = Path(a.out) / 'bt_cache.pkl'; Path(a.out).mkdir(parents=True, exist_ok=True)
+        # 2026-12-19 (user): one backtest from 2017 (the EA pages: every EA's trades over ~10 years); the period backtest of the other
+        # tabs is its part from `start` (same trades, same numbers j)
+        lstart = min(LONG_START, start)
+        print(f'  {lstart:%Y-%m-%d} から今までを本番のコードでバックテストします（EA を直した後の初回は、その銘柄だけ長くかかります）', flush=True)
+        cf = Path(a.out) / 'bt_cache_long.pkl'; Path(a.out).mkdir(parents=True, exist_ok=True)
         cache = {} if a.full or a.bars_dir else load_cache(cf)
-        B, bars = backtest(broker, {s: k for s, k in syms_keys.items() if k}, start, max(days_back, 400), cache)
+        BL, bars = backtest(broker, {s: k for s, k in syms_keys.items() if k}, lstart, int((now - lstart) / pd.Timedelta(days=1)) + 2, cache)
         if not a.bars_dir:
             save_cache(cf, cache)
         for s in syms_keys:
@@ -637,7 +760,8 @@ def main(argv=None):
                     bars[s] = broker.bars(s, days_back + 400)[['t', 'o', 'h', 'l', 'c']]
                 except Exception:
                     pass
-    B = costs_swaps(B)
+    BL = costs_swaps(BL)
+    B = BL[BL.t >= start] if len(BL) else BL
     T, _ = match(T, B)
     pcharts = {}
     if not a.no_pairs and not a.bars_dir:
@@ -662,10 +786,15 @@ def main(argv=None):
             marks = mark_auto(broker, data.get('repmarks'), log_=lambda x: print(x, flush=True), cfg=(data.get('config') or {}).get('demo'))
         except Exception as ex:
             log.warning('marks: %s', ex)
-    html = build(data, refs, T, B, bars, days_back, pcharts, marks)
+    html = build(data, refs, T, B, bars, days_back, pcharts, marks, BL=BL)
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
     f = out / 'report_latest.html'                 # 2026-11-22 (user): always the same file, overwritten (bookmark it)
     f.write_text(html, encoding='utf-8')
+    xd = out / 'report_x'; xd.mkdir(exist_ok=True)          # 2026-12-19: the EA pages' candles beside the page (read when a trade is opened)
+    for g in xd.glob('X_*.js'):
+        g.unlink()
+    for k, v in LAST_X.items():
+        (xd / f'X_{k}.js').write_text('XC(' + json.dumps(k) + ',' + json.dumps(v, separators=(',', ':')) + ');', encoding='utf-8')
     print(f'できました: {f}（毎回このファイルに上書き）', flush=True)
     if not a.bars_dir and not a.data:
         phone_upload(f, out)
