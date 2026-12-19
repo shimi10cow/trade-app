@@ -10,8 +10,9 @@ Every closed M15 bar (checked every few seconds):
   4. heartbeat + config from the app (GAS) every few minutes; trade records via the outbox
 RSI(2) (daily EAs) is only evaluated in the slot just before the session close (23:45-23:55 broker time).
 Missed bars (PC off) are never traded afterwards: only signals on the last closed bar become orders - except (2026-12-19) a
-signal on a bar whose calculation failed (timeout, broken worker pool): on the next good calculation its simulated position is
-entered late if the price is still within LATE_MAX_R of the simulated entry and at most LATE_MAX_HOURS old.
+simulated position that shows up without ever having been a `pending` entry here (its bar's calculation failed - timeout,
+broken worker pool - or the EA only knows the signal a bar or two later): it is entered late if at most LATE_MAX_HOURS old,
+not trailing yet and the price is still within LATE_MAX_R of the simulated entry.
 Config (EA_Config from the app, cached in live_config.json): running, base_risk, lot_mode ('risk' / 'min' = always the minimum
 lot, 2026-10-25), per EA mode ('auto'/'signal'/'off'), weight.
 """
@@ -360,25 +361,15 @@ class Runner:
     def _finish_symbol(self, j, res, eq):
         """Broker side after the calculation: orders / stops for each EA of the symbol, in registry order."""
         out = []
-        ok_bar = self.state.setdefault('ok_bar', {})
-        prev = ok_bar.get(j['sym'])
-        # bars after the last good calculation that were never calculated (a timeout / broken pool in between): their signals
-        # may be entered late (2026-12-19). None = nothing missed (or the first run).
-        late = None
-        if prev is not None and pd.Timestamp(prev) < pd.Timestamp(j['last_t']):
-            bt = pd.to_datetime(j['m'].t)
-            skipped = bt[(bt > pd.Timestamp(prev)) & (bt < pd.Timestamp(j['last_t']))]
-            if len(skipped):
-                late = dict(after=pd.Timestamp(prev), bars=bt)
+        bars = pd.Series(pd.to_datetime(j['m'].t))
         for key in j['keys']:
-            out += self._reconcile(BY_KEY[key], res[key], j['sym'], eq, j['days_list'], j['now'], late=late)
+            out += self._reconcile(BY_KEY[key], res[key], j['sym'], eq, j['days_list'], j['now'], bars=bars)
             if key in DAILY:
                 self.state.setdefault('daily_done', {})[key] = str(j['now'].date())
-        ok_bar[j['sym']] = j['last_t']
         return out
 
     # ------------------------------------------------------------------ reconcile one EA
-    def _reconcile(self, e, res, sym, eq, days_list, now, late=None):
+    def _reconcile(self, e, res, sym, eq, days_list, now, bars=None):
         key = e.key; cfg = self.ea_cfg(key); out = []
         live = self._live_positions(key)
         sim_open = {(str(pd.Timestamp(p['t'])), int(p['side'])): p for p in res['open'] if 't' in p}
@@ -411,8 +402,8 @@ class Runner:
                 continue
             self.state['done_signals'].append(sig)
             out += self._enter(e, cfg, p, sym, eq, days_list, now)
-        if late is not None and cfg['mode'] != 'off' and key not in DAILY:
-            out += self._late_entries(e, cfg, res, sym, eq, days_list, now, late)
+        if bars is not None:
+            out += self._late_entries(e, cfg, res, sym, eq, days_list, now, bars)
         return out
 
     def _adopt(self, key, pos, res, sym):
@@ -443,19 +434,25 @@ class Runner:
         gas.enqueue('eaTradeOpen', dict(account=self.kind, ticket=pos.ticket, ea=key, symbol=sym, side=pos.side, reopen=1))
         return info
 
-    def _late_entries(self, e, cfg, res, sym, eq, days_list, now, late):
-        """Signals on bars whose calculation failed: the simulation now holds their positions. Enter one late only if it is at most
-        LATE_MAX_HOURS old, not trailing yet and the price is within LATE_MAX_R of the simulated entry (user 2026-12-19: a big
-        move since the signal -> no entry)."""
+    def _late_entries(self, e, cfg, res, sym, eq, days_list, now, bars):
+        """Simulated positions that are new since this EA's last calculation and were never a `pending` entry here - the bar's
+        calculation failed, or the EA only knows the signal a bar or two after its entry bar (2026-12-19: 1 of 6 recent DW@EURUSD
+        trades). Enter one late only if it is at most LATE_MAX_HOURS old, not trailing yet and the price is within LATE_MAX_R of
+        the simulated entry (user 2026-12-19: a big move since the signal -> no entry). The first calculation only records."""
         key = e.key; out = []
-        bars = late['bars']; done = self.state['done_signals']
+        seen_all = self.state.setdefault('sim_seen', {})
+        cur = sorted({f"{pd.Timestamp(p['t'])}|{int(p['side'])}" for p in res['open'] if 't' in p})
+        seen = seen_all.get(key); seen_all[key] = cur
+        if seen is None or cfg['mode'] == 'off' or key in DAILY:
+            return out
+        seen = set(seen); done = self.state['done_signals']
         used = {i.get('sim_t') for i in self.state['tickets'].values() if i.get('key') == key}
         pend = {(str(pd.Timestamp(p.get('t', p['signal_t']))), int(p['side'])) for p in res['pending']}
         for p in res['open']:
             if 't' not in p or 'entry' not in p or 'sl' not in p:
                 continue
             st = pd.Timestamp(p['t']); s = int(p['side'])
-            if st <= late['after'] or str(st) in used or (str(st), s) in pend or p.get('trail'):
+            if f'{st}|{s}' in seen or str(st) in used or (str(st), s) in pend or p.get('trail'):
                 continue
             if now - st > pd.Timedelta(hours=LATE_MAX_HOURS):
                 continue
@@ -473,11 +470,11 @@ class Runner:
             moved = s * (x - float(p['entry'])) / risk if risk > 0 else 9.0
             side_j = '買い' if s == 1 else '売り'
             if abs(moved) > LATE_MAX_R or s * (x - float(p['sl'])) <= 0:
-                msg = f'EA 遅れエントリー見送り {key} {side_j}：計算エラーの間に出たシグナル。価格がシミュレーションの入りから {moved:+.2f}R 動いている'
+                msg = f'EA 遅れエントリー見送り {key} {side_j}：入りそびれたシグナル（{st:%m-%d %H:%M}）。価格がシミュレーションの入りから {moved:+.2f}R 動いている'
                 self.notify('signal', msg); gas.enqueue('eaLog', dict(account=self.kind, level='signal', ea=key, message=msg[:500]))
                 out.append(f'{key} late skip ({moved:+.2f}R)'); continue
             q = dict(signal_t=signal_t, side=s, sl=p['sl'], t=st, tag=(str(p.get('tag', '')) + ' late').strip())
-            gas.enqueue('eaLog', dict(account=self.kind, level='signal', ea=key, message=f'遅れエントリー {key} {side_j}（計算エラーの足のシグナル、{moved:+.2f}R）'))
+            gas.enqueue('eaLog', dict(account=self.kind, level='signal', ea=key, message=f'遅れエントリー {key} {side_j}（入りそびれたシグナル {st:%m-%d %H:%M}、{moved:+.2f}R）'))
             out += self._enter(e, cfg, q, sym, eq, days_list, now)
         return out
 

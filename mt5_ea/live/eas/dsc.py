@@ -275,7 +275,7 @@ def _setups(cx: _Ctx, dt: bool, start, kind='h4'):
         if not len(pre):
             continue
         neck = P15[2][pre[-1]]; i0 = int(np.searchsorted(CL, ct, side='left')); ent_i = None
-        for i in range(i0, min(i0 + 96, n15 - 1)):
+        for i in range(i0, min(i0 + 96, n15)):        # 2026-12-19: the last closed bar too (live saw such setups one bar late)
             if (Hm[i] > top) if s < 0 else (Lm[i] < top):
                 break
             if s * (Cm[i] - neck) > 0:
@@ -407,7 +407,7 @@ def _touches(cx: _Ctx, r, q):
 # ---------------------------------------------------------------- M15 Dow entry (add_feat25)
 def _dow_entry(cx: _Ctx, r, days=2):
     s = r['side']; P = cx.raw['M15']; TM, MC = cx.TM, cx.MC; CLm = TM + M15
-    tq0 = np.datetime64(r['ttop']); q0 = int(np.searchsorted(TM, tq0)); q1 = min(int(np.searchsorted(TM, tq0 + days * DAY)), len(TM) - 1)
+    tq0 = np.datetime64(r['ttop']); q0 = int(np.searchsorted(TM, tq0)); q1 = min(int(np.searchsorted(TM, tq0 + days * DAY)), len(TM))   # 2026-12-19: incl. the last closed bar (else never `pending` live)
     k = int(np.searchsorted(cx.C4, np.datetime64(r['t']), side='right')) - 1; A = cx.a4[k]
     ctr, base = ('lo', 'hi') if s > 0 else ('hi', 'lo')
     for q in range(q0 + 1, q1):
@@ -502,7 +502,7 @@ def _signals_x(cx: _Ctx, start):
         q = int(np.searchsorted(TM, tr)); qend = int(np.searchsorted(TM, tend))
         ext = None; ext_q = None; used = False
         sl = np.nonzero((tops >= tr - DAY) & (tops <= tend))[0]; c_, k_, p_, t_ = conf[sl], kinds[sl], prices[sl], tops[sl]
-        while q < min(qend, len(TM) - 1):
+        while q < min(qend, len(TM)):                # 2026-12-19: incl. the last closed bar (else never `pending` live)
             te = CLm[q]; k = int(np.searchsorted(cx.C4, te, side='right')) - 1
             if k >= 1 and cx.C4[k] <= te and -s * (cx.c4[k] - G) > 0 and -s * (cx.o4[k] - G) > 0 and cx.C4[k] > tr:
                 break                          # the gateway died (a whole H4 candle back beyond it)
