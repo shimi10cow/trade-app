@@ -28,7 +28,7 @@
         <select id="eR"><option value="">勝ち負け</option><option value="w">勝ち</option><option value="l">負け</option></select>
         <select id="eK"><option value="">EA すべて</option></select></div>
       <div class="st" id="eaSum"></div><div class="kv" id="eaSel"></div><div class="list" id="eaList"></div>
-      <div class="help">▲ 買い ▼ 売り（今の EA のコードで XM データをバックテスト）。行を押すとそのトレードへ移動し、入った所から決済まで線で出ます。H4 足で見ると MA20（黄色）との位置が分かります。</div>
+      <div class="help">▲ 買い ▼ 売り（今の EA のコードで XM データをバックテスト）。名前に * が付いた EA は、EURUSD のルールをこの通貨で動かした研究用の結果です。行を押すとそのトレードへ移動し、入った所から決済まで線で出ます。H4 足で見ると MA20（黄色）との位置が分かります。</div>
     </div>
   </div>
 </div>
@@ -174,7 +174,7 @@ function renderEA() {
   const xs = eaRows(), sum = xs.reduce((a, x) => a + x.R, 0), win = xs.filter(x => x.R > 0).length;
   $('eaSum').textContent = `${xs.length} 回　合計 ${sum >= 0 ? '+' : ''}${sum.toFixed(1)}R　平均 ${(xs.length ? sum / xs.length : 0).toFixed(2)}R　勝率 ${xs.length ? Math.round(win / xs.length * 100) : 0}%`;
   $('eaList').innerHTML = '<table>' + xs.slice().sort((a, b) => b.t - a.t).map((x, i) => `<tr data-t="${x.t}" data-k="${esc(x.k)}" class="${S.selT && S.selT.t === x.t && S.selT.k === x.k ? 'sel' : ''}"><td>${tstr(x.t).slice(2, 13)}時</td><td>${esc(x.k)}</td><td class="${x.s > 0 ? 'side-b' : 'side-s'}">${x.s > 0 ? '買' : '売'}</td><td style="color:${x.R > 0 ? 'var(--ok)' : 'var(--buy)'}">${x.R > 0 ? '+' : ''}${x.R.toFixed(1)}R</td><td class="w">H4 ${x.d4 >= 0 ? '+' : ''}${x.d4}</td></tr>`).join('') + '</table>';
-  const t = S.selT; $('eaSel').textContent = t ? `${tstr(t.t)} ${t.k} ${t.s > 0 ? '買い' : '売り'} ${t.R > 0 ? '+' : ''}${t.R}R ｜ ${GN[t.g]} ｜ H4 MA20から ${t.d4} ATR・H1 MA20から ${t.d1} ATR ｜ 日足MA20/75 ${t.tr ? '順方向' : '逆方向'}` : '';
+  const t = S.selT; $('eaSel').textContent = t ? `${tstr(t.t)} ${t.k}${t.src && t.src !== '本番' ? '（' + t.src + '）' : ''} ${t.s > 0 ? '買い' : '売り'} ${t.R > 0 ? '+' : ''}${t.R}R ｜ ${GN[t.g]} ｜ H4 MA20から ${t.d4} ATR・H1 MA20から ${t.d1} ATR ｜ 日足MA20/75 ${t.tr ? '順方向' : '逆方向'}` : '';
 }
 ['eG', 'eR', 'eK'].forEach(id => $(id).onchange = () => { renderEA(); chart.draw(); }); $('eaShow').onchange = () => chart.draw();
 $('eaList').onclick = e => { const tr = e.target.closest('tr'); if (!tr) return; const x = (S.ea[S.sym] || []).find(z => z.t === +tr.dataset.t && z.k === tr.dataset.k); if (!x) return;
