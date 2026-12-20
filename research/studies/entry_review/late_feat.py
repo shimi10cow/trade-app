@@ -30,3 +30,4 @@ grp = {'中': T.pos.str[0] == '1', '遅すぎ(3〜14日後)': T.pos.str[0] == '5
 print(pd.DataFrame({k: T[v][F.columns].mean() for k, v in grp.items()}).round(2).to_string())
 print('\nH4 ダウの状態別（エリアを引いた期間の EA 全部）')
 print(T.groupby('H4ダウ順(1)/混(0)/逆(-1)').apply(lambda x: pd.Series({'回数': len(x), '中': (x.pos.str[0] == '1').sum(), '遅すぎ': (x.pos.str[0] == '5').sum(), '平均R': round(x.R.mean(), 2), '合計R': round(x.R.sum(), 1)})).to_string())
+T.to_pickle(f'{sym}_late.pkl')
