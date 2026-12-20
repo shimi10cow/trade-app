@@ -1,0 +1,194 @@
+<div class="top">
+  <h1>エントリーエリアの振り返り</h1>
+  <select id="sym"></select>
+  <div class="tfs" id="tfs"></div>
+  <input type="date" id="jump" title="この日付へ移動"><button id="goStart" title="振り返りの開始（5年前）へ">5年前へ</button><button id="goEnd">最新へ</button>
+  <span class="sp"></span>
+  <span class="st" id="dbst">読み込み中…</span>
+  <span class="st" id="shst">スプシへは自動で反映</span>
+  <button id="sync" title="EA_EntryAreas シートを今すぐ全件書き直す（普段は保存の数秒後に自動）">今すぐ反映</button>
+</div>
+<div class="grid">
+  <div class="card"><canvas id="cv"></canvas><div class="st" id="range"></div></div>
+  <div style="display:flex;flex-direction:column;gap:10px;min-width:0">
+    <div class="card" id="selBox"><h2>選んだエリア</h2><div class="empty" id="selEmpty">チャートの「買」「売」でエリアを描くか、エリアを押すとここに根拠が出ます。</div><div id="selBody" hidden>
+      <div id="selHead"></div><div class="kv" id="selKv"></div><div class="kv" id="selAuto" style="color:var(--acc)"></div>
+      <div class="chips" id="why"></div>
+      <input id="note" placeholder="一言（なぜ入りたいか）" maxlength="200">
+    </div></div>
+    <div class="card"><h2>記録したエリア（<span id="cnt">0</span>）</h2>
+      <div class="flt"><select id="fSide"><option value="">売買すべて</option><option value="eb">買い</option><option value="es">売り</option></select>
+        <select id="fYear"><option value="">全年</option></select><select id="fWhy"><option value="">根拠すべて</option></select></div>
+      <div class="list" id="list"></div>
+      <div class="help">行を押すとそのエリアへ移動。四角＝この中ならどこで入ってもよい所。⇢ 決済ライン・✕ 損切りラインも記録されます。</div>
+    </div>
+    <div class="card" id="eaBox" hidden><h2>EA のトレード（バックテスト）</h2>
+      <div class="flt"><label class="st"><input type="checkbox" id="eaShow" checked> チャートに表示</label>
+        <select id="eG"><option value="">H4 の位置すべて</option><option value="0">H4 調整中（MA20の逆側 0.5ATR超）</option><option value="1">H4 MA20の逆側（少し）</option><option value="2">H4 MA20の順側（1ATRまで）</option><option value="3">H4 MA20の順側（1ATR超）</option></select>
+        <select id="eR"><option value="">勝ち負け</option><option value="w">勝ち</option><option value="l">負け</option></select>
+        <select id="eK"><option value="">EA すべて</option></select></div>
+      <div class="st" id="eaSum"></div><div class="kv" id="eaSel"></div><div class="list" id="eaList"></div>
+      <div class="help">▲ 買い ▼ 売り（今の EA のコードで XM データをバックテスト）。行を押すとそのトレードへ移動し、入った所から決済まで線で出ます。H4 足で見ると MA20（黄色）との位置が分かります。</div>
+    </div>
+  </div>
+</div>
+<script>
+const SHEET = '1wPbALJwAZs7gUGs7anNvTqql2udX8lsMP51zSsHSkAM', TAB = 'EA_EntryAreas';
+const WHY = ['H4 砦', 'H4 出入口', 'H1 水平線', '日足 水平線', '推進TL', '調整TLブレイク'];
+const KEEP = ['eb', 'es', 'x', 'sl'];          // what goes to the sheet
+const SIDE = {eb: '買い', es: '売り', x: '決済', sl: '損切り'};
+const SYMS = ['USDJPY', 'EURUSD', 'GBPUSD', 'AUDUSD', 'NZDUSD', 'USDCAD', 'USDCHF', 'EURJPY', 'GBPJPY', 'AUDJPY', 'NZDJPY', 'CADJPY', 'CHFJPY', 'EURAUD', 'EURNZD', 'GBPAUD',
+  'AUDCAD', 'AUDCHF', 'CADCHF', 'NZDCAD', 'NZDCHF', 'GOLD', 'SILVER', 'BTCUSD', 'US500', 'US30', 'US100', 'JP225'];
+const SPAN = {D1: 120, H4: 25, H1: 6, M15: 1.5};   // days shown when jumping
+const $ = id => document.getElementById(id);
+const S = {sym: 'USDJPY', tf: 'H4', data: {}, dec: {}, objs: {}, hist: {}, focus: null, pick: -1, saved: {}, db: null, mcp: null};
+const tstr = ChartCore.tstr;
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+function decX(e, dig) { if (!e || !e[0]) return null; const n = e[0].length, k = Math.pow(10, dig), T = new Array(n), O = new Array(n), H = new Array(n), L = new Array(n), C = new Array(n);
+  let t = 0, c = 0; for (let i = 0; i < n; i++) { t += e[0][i]; c += e[1][i]; T[i] = t; C[i] = c / k; O[i] = (c + e[2][i]) / k; H[i] = (c + e[3][i]) / k; L[i] = (c + e[4][i]) / k; }
+  return {T, O, H, L, C, dig}; }
+const objs = () => (S.objs[S.sym] = S.objs[S.sym] || []);
+const bars = () => { const d = S.data[S.sym]; if (!d) return null; const k = S.sym + S.tf; if (!S.dec[k]) S.dec[k] = decX(d[S.tf], d.dig); return S.dec[k]; };
+const chart = ChartCore.create($('cv'), {
+  key: () => S.sym + '|' + S.tf, bars, tf: () => S.tf, lines: objs, hist: () => (S.hist[S.sym] = S.hist[S.sym] || {}),
+  focus: () => S.focus, overlay: (x, G) => drawEA(x, G), softDelete: () => false, changed: () => { stamp(); saveSoon(); renderSel(); renderList(); },
+  picked: k => { S.pick = k; renderSel(); renderList(); }, empty: () => S.data[S.sym] ? 'データなし' : 'チャートを読み込み中…'});
+// ---------------------------------------------------------------- TF / symbol / jump
+$('tfs').innerHTML = ['D1', 'H4', 'H1', 'M15'].map(t => `<button data-tf="${t}">${t === 'D1' ? '日足' : t}</button>`).join('');
+function tfBtns() { document.querySelectorAll('#tfs button').forEach(b => b.classList.toggle('on', b.dataset.tf === S.tf)); }
+$('tfs').onclick = e => { const b = e.target.closest('button'); if (!b) return; const G = chart.G(); if (G) { const a = G.toT(G.W * 0.1), z = G.toT((G.W - G.padR) * 0.9); S.focus = {a, b: z}; }
+  S.tf = b.dataset.tf; tfBtns(); chart.resetView(); };
+$('jump').onchange = () => { const v = $('jump').value; if (!v) return; goTo(Date.parse(v + 'T00:00:00Z') / 60000); };
+$('sym').innerHTML = SYMS.map(s => `<option>${s}</option>`).join('');
+const startM = () => Date.parse(((S.data[S.sym] || {}).start || '2021-12-01') + 'T00:00:00Z') / 60000;
+function goTo(m) { const sp = SPAN[S.tf] * 1440; S.focus = {a: m - sp * 0.15, b: m + sp * 0.85}; chart.resetView(); }
+function keepPos() { const G = chart.G(); if (!G || !S.data[S.sym]) return; try { localStorage.setItem('rvpos_' + S.sym, String(G.toT((G.W - G.padR) * 0.15))); localStorage.setItem('rvtf', S.tf); } catch (e) {} }
+addEventListener('visibilitychange', keepPos); addEventListener('pagehide', keepPos);
+async function loadSym(sym) {
+  keepPos(); S.sym = sym; $('sym').value = sym; S.focus = null; renderList();
+  if (!S.data[sym]) { $('range').textContent = '読み込み中…'; chart.resetView(); const r = await fetch('data/' + sym + '.json'); S.data[sym] = await r.json(); }
+  if (S.sym !== sym) return; const d = S.data[sym], f = d.from || {};
+  $('range').textContent = `XM（日本時間）振り返り ${d.start} 〜 ${d.to}　前の足：日足 ${f.D1} / H4 ${f.H4} / H1 ${f.H1} / M15 ${f.M15} から`;
+  let pos = null; try { pos = +localStorage.getItem('rvpos_' + sym) || null; } catch (e) {}
+  goTo(pos || startM()); renderList(); loadEA(sym); loadAuto(sym); }
+$('goStart').onclick = () => goTo(startM());
+$('goEnd').onclick = () => { S.focus = null; chart.resetView(); };
+// ---------------------------------------------------------------- selected area: reasons + note
+$('why').innerHTML = WHY.map(w => `<button class="chip" data-w="${esc(w)}">${esc(w)}</button>`).join('');
+const selObj = () => objs()[S.pick];
+function renderSel() {
+  const l = selObj(), on = l && KEEP.includes(l.type); $('selEmpty').hidden = !!on; $('selBody').hidden = !on; if (!on) return;
+  const dig = (S.data[S.sym] || {}).dig ?? 3, r = row(l, S.sym);
+  $('selHead').innerHTML = `<span class="${l.type === 'eb' ? 'side-b' : l.type === 'es' ? 'side-s' : ''}">${SIDE[l.type]}</span> ${esc(S.sym)}`;
+  $('selKv').textContent = l.type === 'eb' || l.type === 'es' ? `中心 ${r[3]} / ${r[4]}　幅 ${r[9]} 時間　${r[8]}〜${r[7]}` : `${r[3]} / ${r[4]}`;
+  $('why').hidden = !(l.type === 'eb' || l.type === 'es');
+  const au = (S.auto[S.sym] || {})[l.id]; $('selAuto').textContent = au ? `自動判定：${au.type}　（見つけた根拠：${au.all || 'なし'}）　環境：${au.env}` : (l.type === 'eb' || l.type === 'es' ? '自動判定：まだ（Claude に頼むと付きます）' : '');
+  document.querySelectorAll('#why .chip').forEach(b => b.classList.toggle('on', (l.why || []).includes(b.dataset.w)));
+  if (document.activeElement !== $('note')) $('note').value = l.note || '';
+}
+$('why').onclick = e => { const b = e.target.closest('button'), l = selObj(); if (!b || !l) return; const w = b.dataset.w, a = l.why || [];
+  l.why = a.includes(w) ? a.filter(x => x !== w) : a.concat(w); stamp(l); saveSoon(); renderSel(); renderList(); };
+$('note').oninput = () => { const l = selObj(); if (!l) return; l.note = $('note').value; stamp(l); saveSoon(); renderList(); };
+function stamp(l) { const n = ChartCore.nowJ(); if (l) { l.at2 = n; return; } objs().forEach(o => { o.at = o.at || n; }); }
+// ---------------------------------------------------------------- sheet row (A..P)
+function row(l, sym) {
+  const dig = (S.data[sym] || {}).dig ?? 3, f = p => p == null ? '' : +(+p).toFixed(dig), area = l.type === 'eb' || l.type === 'es', t2 = area && l.t2 != null ? l.t2 : l.t1, p2 = area && l.p2 != null ? l.p2 : l.p1;
+  return [l.id, sym, SIDE[l.type] || l.type, tstr(Math.round((l.t1 + t2) / 2)), f((l.p1 + p2) / 2), area ? tstr(Math.min(l.t1, t2)) : '', area ? tstr(Math.max(l.t1, t2)) : '',
+    area ? f(Math.max(l.p1, p2)) : '', area ? f(Math.min(l.p1, p2)) : '', area ? +(Math.abs(t2 - l.t1) / 60).toFixed(1) : '', (l.why || []).join('・'), l.note || '', l.tf || '', l.at || '', l.at2 || '', l.type];
+}
+// ---------------------------------------------------------------- list
+const yr = l => tstr(l.t1).slice(0, 4);
+function renderList() {
+  const all = objs().filter(l => KEEP.includes(l.type)), ys = [...new Set(all.map(yr))].sort();
+  const fy = $('fYear'), cy = fy.value; fy.innerHTML = '<option value="">全年</option>' + ys.map(y => `<option ${y === cy ? 'selected' : ''}>${y}</option>`).join('');
+  const s = $('fSide').value, w = $('fWhy').value;
+  const xs = all.filter(l => (!s || l.type === s) && (!cy || yr(l) === cy) && (!w || (l.why || []).includes(w))).sort((a, b) => b.t1 - a.t1);
+  $('cnt').textContent = all.filter(l => l.type === 'eb' || l.type === 'es').length + ' エリア';
+  const ls = objs();
+  $('list').innerHTML = xs.length ? '<table>' + xs.map(l => { const r = row(l, S.sym); return `<tr data-id="${esc(l.id)}" class="${ls[S.pick] === l ? 'sel' : ''}"><td class="${l.type === 'eb' ? 'side-b' : l.type === 'es' ? 'side-s' : ''}">${SIDE[l.type]}</td><td>${r[3].slice(2)}</td><td>${r[4]}</td><td class="w">${esc(r[10] || r[11] || ((S.auto[S.sym] || {})[l.id] || {}).type || '')}</td></tr>`; }).join('') + '</table>'
+    : '<div class="empty">まだありません。</div>';
+}
+$('fWhy').innerHTML += WHY.map(w => `<option>${esc(w)}</option>`).join('');
+['fSide', 'fYear', 'fWhy'].forEach(id => $(id).onchange = renderList);
+$('list').onclick = e => { const tr = e.target.closest('tr'); if (!tr) return; const ls = objs(), k = ls.findIndex(l => l.id === tr.dataset.id); if (k < 0) return; const l = ls[k];
+  const span = SPAN[S.tf] * 1440, a = Math.min(l.t1, l.t2 ?? l.t1), b = Math.max(l.t1, l.t2 ?? l.t1);
+  S.focus = {a: a - span / 2, b: Math.max(b, a) + span / 2}; chart.resetView(); chart.select(k); };
+// ---------------------------------------------------------------- save: db (one document per symbol and year)
+const docKey = (sym, y) => sym + '-' + y;
+let saveT = 0, saving = false, again = false;
+function saveSoon() { clearTimeout(saveT); saveT = setTimeout(save, 900); $('dbst').textContent = '未保存…'; $('dbst').className = 'st warn'; }
+async function save() {
+  if (!S.db) { $('dbst').textContent = '保存先なし（この画面だけ）'; $('dbst').className = 'st warn'; return; }
+  if (saving) { again = true; return; } saving = true;
+  try {
+    const sym = S.sym, groups = {};
+    for (const l of objs()) { if (l.type === 'm') continue; const c = {...l}; delete c.del; (groups[yr(l)] = groups[yr(l)] || []).push(c); }
+    const keys = new Set([...Object.keys(groups), ...Object.keys(S.saved).filter(k => k.startsWith(sym + '-')).map(k => k.slice(sym.length + 1))]);
+    for (const y of keys) { const id = docKey(sym, y), body = JSON.stringify(groups[y] || []); if (S.saved[id] === body) continue;
+      if (groups[y] && groups[y].length) await S.db.collection('areas').doc(id).set({sym, year: y, objs: groups[y]}); else await S.db.collection('areas').doc(id).delete();
+      if (groups[y] && groups[y].length) S.saved[id] = body; else delete S.saved[id]; }
+    $('dbst').textContent = '保存済み ' + ChartCore.nowJ().slice(11); $('dbst').className = 'st ok'; sheetSoon();
+  } catch (e) { $('dbst').textContent = '保存失敗：' + (e.code || e.message || e); $('dbst').className = 'st warn'; }
+  saving = false; if (again) { again = false; save(); }
+}
+async function loadDb() {
+  const t = setTimeout(() => { if (!S.db) { $('dbst').textContent = '保存先に繋がりません（描いても残りません）'; $('dbst').className = 'st warn'; } }, 10000);
+  const claude = window.claude; const db = claude && await claude.use('db'); clearTimeout(t);
+  if (!db) { $('dbst').textContent = '保存先に繋がりません（描いても残りません）'; $('dbst').className = 'st warn'; return; }
+  try { const snap = await db.collection('areas').get(); const by = {};
+    for (const d of snap.docs) { const v = d.data() || {}; S.saved[d.id] = JSON.stringify(v.objs || []); (by[v.sym] = by[v.sym] || []).push(...(v.objs || []).map(o => ({...o}))); }
+    for (const k in by) { const cur = S.objs[k] || [], have = new Set(cur.map(o => o.id)); S.objs[k] = cur.concat(by[k].filter(o => !have.has(o.id))); }
+    S.db = db; $('dbst').textContent = '保存先 OK'; $('dbst').className = 'st ok'; chart.draw(); renderList(); if (objs().some(l => !S.saved[docKey(S.sym, yr(l))])) save();
+  } catch (e) { $('dbst').textContent = '読み込み失敗：' + (e.code || e.message || e); $('dbst').className = 'st warn'; }
+}
+// ---------------------------------------------------------------- sheet: rewrite EA_EntryAreas!A2:P from every saved symbol
+let shT = 0;
+function sheetSoon() { clearTimeout(shT); shT = setTimeout(() => syncSheet(false), 4000); }
+async function syncSheet(manual) {
+  const claude = window.claude; if (!S.mcp) S.mcp = claude && await claude.use('mcp');
+  if (!S.mcp) { $('shst').textContent = 'スプシ連携なし（Claude に「反映して」で反映）'; $('shst').className = 'st warn'; return; }
+  if (!S.db) return;
+  $('shst').textContent = 'スプシ反映中…'; $('shst').className = 'st';
+  try {
+    const snap = await S.db.collection('areas').get(), rows = [];
+    for (const d of snap.docs) { const v = d.data() || {}; for (const l of v.objs || []) if (KEEP.includes(l.type)) rows.push(row(l, v.sym)); }
+    rows.sort((a, b) => (a[1] + a[3]).localeCompare(b[1] + b[3]));
+    await S.mcp.callTool('Google Sheets', 'batch_clear_values', {spreadsheetId: SHEET, ranges: [TAB + '!A2:P']});
+    if (rows.length) await S.mcp.callTool('Google Sheets', 'update_values', {spreadsheetId: SHEET, range: `${TAB}!A2:P${rows.length + 1}`, values: rows});
+    $('shst').textContent = `スプシ反映 ${rows.length} 行 ` + ChartCore.nowJ().slice(11); $('shst').className = 'st ok';
+  } catch (e) { $('shst').textContent = 'スプシ反映失敗：' + (e.code || '') + ' ' + (e.message || ''); $('shst').className = 'st warn'; }
+}
+$('sync').onclick = () => syncSheet(true);
+$('sym').onchange = () => loadSym($('sym').value);
+// ---------------------------------------------------------------- EA trades (backtest) on the chart
+const GN = ['H4 調整中（逆側 0.5ATR超）', 'H4 逆側（少し）', 'H4 順側（1ATRまで）', 'H4 順側（1ATR超）'];
+S.ea = {}; S.selT = null; S.auto = {};
+async function loadAuto(sym) { if (sym in S.auto) return; S.auto[sym] = {}; try { const r = await fetch('data/auto_' + sym + '.json'); if (r.ok) S.auto[sym] = await r.json(); } catch (e) {} if (S.sym === sym) { renderList(); renderSel(); } }
+async function loadEA(sym) {
+  if (!(sym in S.ea)) { S.ea[sym] = null; try { const r = await fetch('data/ea_' + sym + '.json'); if (r.ok) S.ea[sym] = (await r.json()).trades; } catch (e) {} }
+  if (S.sym !== sym) return; const tr = S.ea[sym]; $('eaBox').hidden = !tr; if (!tr) return;
+  $('eK').innerHTML = '<option value="">EA すべて</option>' + [...new Set(tr.map(x => x.k))].sort().map(k => `<option>${esc(k)}</option>`).join(''); renderEA(); chart.draw(); }
+function eaRows() { const tr = S.ea[S.sym] || [], g = $('eG').value, r = $('eR').value, k = $('eK').value;
+  return tr.filter(x => (g === '' || x.g === +g) && (!r || (r === 'w' ? x.R > 0 : x.R <= 0)) && (!k || x.k === k)); }
+function renderEA() {
+  const xs = eaRows(), sum = xs.reduce((a, x) => a + x.R, 0), win = xs.filter(x => x.R > 0).length;
+  $('eaSum').textContent = `${xs.length} 回　合計 ${sum >= 0 ? '+' : ''}${sum.toFixed(1)}R　平均 ${(xs.length ? sum / xs.length : 0).toFixed(2)}R　勝率 ${xs.length ? Math.round(win / xs.length * 100) : 0}%`;
+  $('eaList').innerHTML = '<table>' + xs.slice().sort((a, b) => b.t - a.t).map((x, i) => `<tr data-t="${x.t}" data-k="${esc(x.k)}" class="${S.selT && S.selT.t === x.t && S.selT.k === x.k ? 'sel' : ''}"><td>${tstr(x.t).slice(2, 13)}時</td><td>${esc(x.k)}</td><td class="${x.s > 0 ? 'side-b' : 'side-s'}">${x.s > 0 ? '買' : '売'}</td><td style="color:${x.R > 0 ? 'var(--ok)' : 'var(--buy)'}">${x.R > 0 ? '+' : ''}${x.R.toFixed(1)}R</td><td class="w">H4 ${x.d4 >= 0 ? '+' : ''}${x.d4}</td></tr>`).join('') + '</table>';
+  const t = S.selT; $('eaSel').textContent = t ? `${tstr(t.t)} ${t.k} ${t.s > 0 ? '買い' : '売り'} ${t.R > 0 ? '+' : ''}${t.R}R ｜ ${GN[t.g]} ｜ H4 MA20から ${t.d4} ATR・H1 MA20から ${t.d1} ATR ｜ 日足MA20/75 ${t.tr ? '順方向' : '逆方向'}` : '';
+}
+['eG', 'eR', 'eK'].forEach(id => $(id).onchange = () => { renderEA(); chart.draw(); }); $('eaShow').onchange = () => chart.draw();
+$('eaList').onclick = e => { const tr = e.target.closest('tr'); if (!tr) return; const x = (S.ea[S.sym] || []).find(z => z.t === +tr.dataset.t && z.k === tr.dataset.k); if (!x) return;
+  S.selT = x; const sp = SPAN[S.tf] * 1440; S.focus = {a: x.t - sp * 0.45, b: Math.max(x.xt, x.t) + sp * 0.15}; chart.resetView(); renderEA(); };
+function drawEA(x, G) {
+  const tr = S.ea[S.sym]; if (!tr || !$('eaShow').checked) return; const R = G.W - G.padR, xs = eaRows();
+  for (const t of xs) { const ax = G.tx(t.t); if (ax < -20 || ax > R + 20) continue; const ay = G.Y(t.e), sel = S.selT === t, up = t.s > 0;
+    if (sel) { x.setLineDash([4, 3]); x.lineWidth = 1.6; x.strokeStyle = t.R > 0 ? '#34d399' : '#f87171'; if (t.x != null) { x.beginPath(); x.moveTo(ax, ay); x.lineTo(G.tx(t.xt), G.Y(t.x)); x.stroke(); }
+      if (t.sl != null) { x.strokeStyle = '#f87171'; x.beginPath(); x.moveTo(ax, G.Y(t.sl)); x.lineTo(ax + 60, G.Y(t.sl)); x.stroke(); } x.setLineDash([]); }
+    const sz = sel ? 8 : 5, yy = up ? ay + 4 : ay - 4; x.fillStyle = up ? '#22c55e' : '#f59e0b'; x.beginPath();
+    if (up) { x.moveTo(ax, yy); x.lineTo(ax - sz, yy + sz * 1.6); x.lineTo(ax + sz, yy + sz * 1.6); } else { x.moveTo(ax, yy); x.lineTo(ax - sz, yy - sz * 1.6); x.lineTo(ax + sz, yy - sz * 1.6); } x.fill();
+    if (sel) { x.font = 'bold 11px sans-serif'; x.fillStyle = '#e2e8f0'; x.fillText(`${t.k} ${t.R > 0 ? '+' : ''}${t.R}R`, ax + 10, up ? yy + 22 : yy - 16); x.font = '10px sans-serif'; } }
+  x.lineWidth = 1;
+}
+try { const t = localStorage.getItem('rvtf'); if (t && SPAN[t]) S.tf = t; } catch (e) {}
+tfBtns(); loadSym(S.sym); loadDb();
+</script>

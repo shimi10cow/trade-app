@@ -473,3 +473,10 @@
   weekend Q is +4R instead of +26R). Weekend signals entered at the Monday open instead: about +65R (still within 0.25R: about +54R).
 - User (12/19): run the EA on weekends. main_live.clock(): the newer of the EURUSD and BTCUSD ticks; other symbols get no new bar
   on weekends, so only BTC is computed (light). PC: restart once a week (Saturday morning) and start the EAs again.
+
+## 2026-12-20 エントリーエリアの振り返り（research/studies/entry_review）
+- 振り返りページ（アーティファクト）：XM の5年分（2021-12〜、各足それより前も表示）、買い・売りエリア（四角）・決済・損切り・線を記録 → スプシ EA_EntryAreas に自動反映。28銘柄。
+- 日足 POC（ティック出来高、EURUSD 5年）：反発率 47.5% ＝ ランダム 48.5%・PP 48.4% と同じ → 使わない。
+- EURUSD EA 16本（5年 415回）：伸びた所（H4 MA20 の順側 1ATR超）が最良 +0.61R、H4 調整中（逆側 0.5ATR超）99回 ≒ ±0。チャートで見ると良い戻り目と逆張りが混在 → フィルターは入れない（ユーザー了承）。
+- 方針（ユーザー）：結果論で「入りたい範囲」を引き、根拠の線を残す → Claude が線と H4 の形でタイプ分け（autotag.py、ボタン不要）→ タイプ別に、既存 EA の入る位置（早い・中・遅い・無し）を見て、近い EA の調整か新 EA（裁量では怖い遅れた戻り目を拾う）を作る。全エリア共通の1ルールは目指さない。
+- 次：ユーザーがエリアを増やす（EURUSD 他、未採用の通貨も）→ autotag を回す → タイプ別に既存 EA の位置を確認。
