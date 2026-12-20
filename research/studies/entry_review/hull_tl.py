@@ -29,3 +29,14 @@ def multi_tl(X, L, s, piv=3, min_gap=3):
             if np.any(cl[jj] < lo[o] + kk * (jj - o) - 1e-12): continue   # closed through already (broken)
             v = lo[o] + kk * (t - o); out[t].append((v if s > 0 else -v, kk if s > 0 else -kk, o, j[mi]))
     return out
+def multi_tl3(X, L, s, piv=3, min_gap=3, dep=1.0):
+    """multi_tl, but only ESTABLISHED lines: after the 2nd point (tangent) price moved >= dep x ATR away from the line (closed bars),
+    so a touch now is at least a 3rd point -- a line a trader could already have drawn before the touch."""
+    T = multi_tl(X, L, s, piv, min_gap); far = (X.h.values if s > 0 else -X.l.values); at = X.atr.values
+    out = [[] for _ in range(len(X))]
+    for t, lines in enumerate(T):
+        for v, k, o, j in lines:
+            kk = k if s > 0 else -k; v0 = (v if s > 0 else -v) - kk * (t - o)          # line in 'lo' space: v0 + kk*(i-o)
+            seg = np.arange(j + 1, t)
+            if len(seg) and np.any((far[seg] - (v0 + kk * (seg - o))) >= dep * at[seg]): out[t].append((v, k, o, j))
+    return out
