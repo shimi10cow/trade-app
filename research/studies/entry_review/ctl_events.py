@@ -46,7 +46,7 @@ for tf, X, N, close_add in (('H1', H1, 40, pd.Timedelta(hours=1)), ('M15', m15, 
             if i < 80 or i >= n - 1: continue
             out.append(dict(tf=tf, s=s, te=te, i=i, **{k: e[k] for k in ('a_t', 'low_t', 'A', 'low', 'imp_lo', 'n_corr')}))
 E = pd.DataFrame(out); E['tj'] = server_to_jst_min(pd.DatetimeIndex(E.te))
-E = E[(E.tj >= tj[TR.win].min()) & (E.tj <= tj[TR.win].max())].reset_index(drop=True)
+E["in_win"] = (E.tj >= tj[TR.win].min()) & (E.tj <= tj[TR.win].max()); E = E.reset_index(drop=True)
 # labels
 def lab(r):
     for a in A_:
@@ -81,7 +81,7 @@ for r in E.itertuples():
 E = pd.concat([E, pd.DataFrame(F, index=E.index)], axis=1)
 E['sym'] = sym; E.to_pickle(f'{sym}_ctl.pkl')
 # ---------- check: do the areas start at a correction-TL break? ----------
-yrs = (tj[TR.win].max() - tj[TR.win].min()) / 525600
+yrs = (tj[TR.win].max() - tj[TR.win].min()) / 525600; E = E[E.in_win]
 print(f'{sym}: 調整TLブレイク  H1 {int((E.tf == "H1").sum() / yrs)}回/年  M15 {int((E.tf == "M15").sum() / yrs)}回/年')
 for tf in ('H1', 'M15', 'どちらか'):
     X = E if tf == 'どちらか' else E[E.tf == tf]

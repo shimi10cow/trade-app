@@ -4,7 +4,7 @@
 Signals deduped to one per side per 12h AFTER the conditions.   python3 ctl_analyze.py [H1|M15]"""
 import sys, itertools, numpy as np, pandas as pd
 tf = sys.argv[1] if len(sys.argv) > 1 else 'M15'
-E = pd.concat([pd.read_pickle(f'{s}_ctl.pkl') for s in ('EURUSD', 'GBPUSD')]); E = E[E.tf == tf].reset_index(drop=True)
+E = pd.concat([pd.read_pickle(f'{s}_ctl.pkl') for s in ('EURUSD', 'GBPUSD')]); E = E[(E.tf == tf) & E.in_win].reset_index(drop=True)
 FE = ['日足MA差', '日足MA20との位置', '日足ダウ', 'H4MA差', 'H4MA20との位置', 'H4MA75との位置', 'H4ダウ', 'H1MA差', 'H1MA75との位置', 'H1ダウ',
       '推進の大きさ_H4ATR', '押しの深さ', '押しの長さ_時間', '押しがH4MA20に届いた', '押しがH4MA75に届いた', '押しで推進TLタッチ', '押しでH4水平線タッチ',
       'TL割れ後', 'H4ストキャス', 'H4レンジ内位置']
