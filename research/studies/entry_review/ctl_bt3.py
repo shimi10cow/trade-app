@@ -59,7 +59,7 @@ def run(sym):
                         k += 1
                     if ex is None: ex = C[min(k, n - 1)]
                     busy[s] = T15[min(k, n - 1)]; last[s] = r.tj
-                    out.append(dict(sym=sym, setup=sn, timing=tn, exit=xn, te=pd.Timestamp(T15[j]), R=s * (ex - en) / R, risk=R * 1e4, ok=r.ok, in_win=r.in_win,
+                    out.append(dict(sym=sym, setup=sn, timing=tn, exit=xn, s=s, aid=r.aid, te=pd.Timestamp(T15[j]), R=s * (ex - en) / R, risk=R * 1e4, ok=r.ok, in_win=r.in_win,
                                     wait_h=(j - j0) / 4))
     return out
 if __name__ == '__main__':
