@@ -73,24 +73,26 @@ def evaluate(mk_fn):
     return pd.DataFrame(rows, columns=['i', 's', 'L', 'typ', 'is_train'])
 yrs_tr = (min(tj[~split & win].min(), tj[win].max()) - tj[win].min()) / 525600; yrs_te = (tj[win].max() - tj[~split & win].min()) / 525600
 base_rate = {}
-out = []
-TR = {'H1ブレイク': 'H1 戻り高値(押し安値)ブレイク', 'H1 MA20取り戻し': 'H1 MA20を取り戻す', 'H1ストキャス': 'H1ストキャス 売られすぎから上向き', 'H4ストキャス': 'H4ストキャス 売られすぎから上向き'}
-for tname, key in TYPES.items():
-    for trn, trk in TR.items():
-        F = {s: feats(s) for s in (1, -1)}
-        for r in range(0, 3):
-            for ex in itertools.combinations(F[1].keys(), r):
-                if 'H4 MA20>75 差0.5〜3' in ex and 'H4 MA差 3超え' in ex or '日足MA20>75順' in ex and '日足MA20>75逆' in ex: continue
-                D = evaluate(lambda s: B[s][key] & TRIG[trk](s) & np.logical_and.reduce([F[s][e] for e in ex] + [np.ones(n, bool)]))
-                if len(D) < 10: continue
-                tr_, te_ = D[D.is_train], D[~D.is_train]
-                p = lambda X: round(X.L.isin(['中', '直前']).mean() * 100) if len(X) else np.nan
-                out.append(dict(型=tname, タイミング=trn, 追加条件='・'.join(ex) or '（なし）', 回数_年=round(len(tr_) / yrs_tr, 1), 精度_学習=p(tr_), 回数_検証=len(te_), 精度_検証=p(te_),
-                                同じ型のエリアに入った割合=round((D[D.L.isin(['中', '直前'])].typ == tname.split('(')[0].replace('(ロールリバーサル)', '').strip()).mean() * 100) if D.L.isin(['中', '直前']).any() else 0))
-R = pd.DataFrame(out); R.to_pickle(f'{sym}_typerules.pkl')
-print(f'{sym}: 学習 2022-2024 ({yrs_tr:.1f}年) / 検証 2025-2026 ({yrs_te:.1f}年)')
-for tname in TYPES:
-    X = R[(R.型 == tname) & (R.回数_年 >= 3)].sort_values('精度_学習', ascending=False)
-    base = R[(R.型 == tname) & (R.追加条件 == '（なし）')]
-    print(f'\n■ {tname}  （条件なしの精度: ' + ' / '.join(f"{b.タイミング} {b.精度_学習}%" for b in base.itertuples()) + '）')
-    print(X.head(8).drop(columns='型').to_string(index=False))
+if __name__ == '__main__':
+    out = []
+    TR = {'H1ブレイク': 'H1 戻り高値(押し安値)ブレイク', 'H1 MA20取り戻し': 'H1 MA20を取り戻す', 'H1ストキャス': 'H1ストキャス 売られすぎから上向き', 'H4ストキャス': 'H4ストキャス 売られすぎから上向き'}
+    for tname, key in TYPES.items():
+        for trn, trk in TR.items():
+            F = {s: feats(s) for s in (1, -1)}
+            for r in range(0, 3):
+                for ex in itertools.combinations(F[1].keys(), r):
+                    if 'H4 MA20>75 差0.5〜3' in ex and 'H4 MA差 3超え' in ex or '日足MA20>75順' in ex and '日足MA20>75逆' in ex: continue
+                    D = evaluate(lambda s: B[s][key] & TRIG[trk](s) & np.logical_and.reduce([F[s][e] for e in ex] + [np.ones(n, bool)]))
+                    if len(D) < 10: continue
+                    tr_, te_ = D[D.is_train], D[~D.is_train]
+                    p = lambda X: round(X.L.isin(['中', '直前']).mean() * 100) if len(X) else np.nan
+                    out.append(dict(型=tname, タイミング=trn, 追加条件='・'.join(ex) or '（なし）', 回数_年=round(len(tr_) / yrs_tr, 1), 精度_学習=p(tr_), 回数_検証=len(te_), 精度_検証=p(te_),
+                                    同じ型のエリアに入った割合=round((D[D.L.isin(['中', '直前'])].typ == tname.split('(')[0].replace('(ロールリバーサル)', '').strip()).mean() * 100) if D.L.isin(['中', '直前']).any() else 0))
+if __name__ == '__main__':
+  R = pd.DataFrame(out); R.to_pickle(f'{sym}_typerules.pkl')
+  print(f'{sym}: 学習 2022-2024 ({yrs_tr:.1f}年) / 検証 2025-2026 ({yrs_te:.1f}年)')
+  for tname in TYPES:
+      X = R[(R.型 == tname) & (R.回数_年 >= 3)].sort_values('精度_学習', ascending=False)
+      base = R[(R.型 == tname) & (R.追加条件 == '（なし）')]
+      print(f'\n■ {tname}  （条件なしの精度: ' + ' / '.join(f"{b.タイミング} {b.精度_学習}%" for b in base.itertuples()) + '）')
+      print(X.head(8).drop(columns='型').to_string(index=False))
