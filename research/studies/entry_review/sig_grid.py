@@ -87,20 +87,21 @@ def score(mask_b, mask_s):
     return {'種類別的中': ' '.join(f"{k[:6]}{v[0]}/{v[1]}" for k, v in typ.items()), '回数/年': round(n / yrs, 1), '中%': round((P.p == '中').mean() * 100), '直前%': round((P.p == '直前').mean() * 100), '遅すぎ%': round((P.p == '遅すぎ').mean() * 100),
             '逆%': round((P.p == '逆').mean() * 100), 'エリア的中%': round(len(hit) / len(A) * 100), '取りこぼし的中': f"{sum(id(a) in hit for a in missed)}/{len(missed)}",
             '3日 順/逆(ATR)': f"{P.fav.median():.1f}/{P.adv.median():.1f}", '順>逆の割合%': round((P.fav > P.adv).mean() * 100)}
-rows = []
-base_b = np.ones(len(c), bool)
-for trig in TRIG:
-    for r in range(0, 3):
-        for envs in itertools.combinations(ENV, r):
-            mb = TRIG[trig](1).copy(); ms = TRIG[trig](-1).copy()
-            for e in envs: mb &= ENV[e](1); ms &= ENV[e](-1)
-            sc = score(mb, ms)
-            if sc: rows.append({'タイミング': trig, '環境': '・'.join(envs) or '（なし）', **sc})
-R = pd.DataFrame(rows); pd.set_option('display.width', 300); pd.set_option('display.max_rows', 500)
-R.to_pickle(f'{sym}_siggrid.pkl')
-print(f'{sym}: areas {len(A)}, missed by every EA {len(missed)}; time inside a same-direction area (random signal baseline): ', end='')
-inside = np.zeros(len(c), bool)
-for a in A: inside |= (tj >= a['a']) & (tj <= a['b'])
-print(f"{inside[win].mean() * 100 / 2:.0f}% (half: random side)")
-R['score'] = R['中%'] * R['エリア的中%'] / 100
-print(R[R['回数/年'] <= 80].sort_values('score', ascending=False).head(30).drop(columns='score').to_string(index=False))
+if __name__ == '__main__':
+    rows = []
+    base_b = np.ones(len(c), bool)
+    for trig in TRIG:
+        for r in range(0, 3):
+            for envs in itertools.combinations(ENV, r):
+                mb = TRIG[trig](1).copy(); ms = TRIG[trig](-1).copy()
+                for e in envs: mb &= ENV[e](1); ms &= ENV[e](-1)
+                sc = score(mb, ms)
+                if sc: rows.append({'タイミング': trig, '環境': '・'.join(envs) or '（なし）', **sc})
+    R = pd.DataFrame(rows); pd.set_option('display.width', 300); pd.set_option('display.max_rows', 500)
+    R.to_pickle(f'{sym}_siggrid.pkl')
+    print(f'{sym}: areas {len(A)}, missed by every EA {len(missed)}; time inside a same-direction area (random signal baseline): ', end='')
+    inside = np.zeros(len(c), bool)
+    for a in A: inside |= (tj >= a['a']) & (tj <= a['b'])
+    print(f"{inside[win].mean() * 100 / 2:.0f}% (half: random side)")
+    R['score'] = R['中%'] * R['エリア的中%'] / 100
+    print(R[R['回数/年'] <= 80].sort_values('score', ascending=False).head(30).drop(columns='score').to_string(index=False))
