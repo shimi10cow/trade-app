@@ -168,7 +168,7 @@ for E in eps:
                 if q >= 0 and st < P4[q, 1] < C[k]: st = P4[q, 1]
             k += 1
         if ex is None: ex = C[min(k, n - 1)]
-        rows.append(dict(rule=rule, s=s, te=pd.Timestamp(te), why=why, trig=trig, bo=E['bo'], 押し回数H1=pbn,
+        rows.append(dict(rule=rule, s=s, te=pd.Timestamp(te), i=i, i0=i0, en=en, low=low, P=E['P'], k=E['k'], why=why, trig=trig, bo=E['bo'], 押し回数H1=pbn,
                          late_ng=rule == 'v1' and (late or late2) and not ctl_based, room_R=rm,
                          R_pips=R * 1e4, R_atr4=R / a4, mfe_R=mfe / R, mae_R=mae / R, mfe_atr4=mfe / a4,
                          first3R=hit3 < hitS, Rm=(ex - en) / R))
