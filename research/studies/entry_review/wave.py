@@ -53,6 +53,12 @@ for s in (1, -1):
         okd = (av_hd <= T) & (ihd >= iD - 250); okl = (av_ld <= T) & (ild >= iD - 250)
         lv = np.r_[d1h[ihd[okd]], d1l[ild[okl]]]; ahead = lv[lv > en + 0.1 * a4]
         room = (ahead.min() - en) if len(ahead) else np.nan
+        # room v2: only levels that existed before this H4 leg began (not the leg's own high), D1 and H4
+        L0t = H4.index.values[last]
+        lv2 = np.r_[d1h[ihd[(D1.index.values[ihd] < L0t) & (ihd >= iD - 250)]], d1l[ild[(D1.index.values[ild] < L0t) & (ild >= iD - 250)]]]
+        lv4 = np.r_[h4h[ih4[(H4.index.values[ih4] < L0t) & (ih4 >= i4 - 180)]], h4l[il4[(H4.index.values[il4] < L0t) & (il4 >= i4 - 180)]]]
+        ah2 = lv2[lv2 > en + 0.1 * a4]; ah4 = lv4[lv4 > en + 0.1 * a4]
+        room2 = (ah2.min() - en) if len(ah2) else np.nan; room4 = (ah4.min() - en) if len(ah4) else np.nan
         # daily direction
         dma = np.sign(f(D1.ma20.values[iD] - D1.ma75.values[iD]))
         HH = d1h[ihd[av_hd <= T]][-2:]; LL = d1l[ild[av_ld <= T]][-2:]
@@ -67,7 +73,7 @@ for s in (1, -1):
         o_tl = any(abs(f(v) - r.c_lo) <= tol for v, k, o, j in TL[s][j4]) if j4 < len(H4) else False
         imp_lo = lo[max(0, r.a - 96):r.a + 1].min(); dep = (hi[r.a] - r.c_lo) / (hi[r.a] - imp_lo) if hi[r.a] > imp_lo else np.nan
         o_fib = bool(0.38 <= dep <= 0.62)
-        rows.append(dict(s=s, t=r.t, te=pd.Timestamp(T), H4番目=nwave, 伸び_H4ATR=ext, 押し回数=npb, 余地_R=room / risk if room == room else np.nan, 余地_D1ATR=room / aD if room == room else np.nan,
+        rows.append(dict(s=s, t=r.t, a=r.a, c_lo=r.c_lo, en=en, L0t=pd.Timestamp(L0t), L0=h4l[last], 余地2_R=room2 / risk if room2 == room2 else np.nan, 余地2_H4ATR=room2 / a4 if room2 == room2 else np.nan, 余地H4_R=room4 / risk if room4 == room4 else np.nan, A4=a4, te=pd.Timestamp(T), H4番目=nwave, 伸び_H4ATR=ext, 押し回数=npb, 余地_R=room / risk if room == room else np.nan, 余地_D1ATR=room / aD if room == room else np.nan,
                          日足MA=dma, 日足ダウ=ddow, H4水平線=o_h4, 日足水平線=o_d1, H4MA=o_ma, H4確立TL=o_tl, フィボ=o_fib, 押しの深さ=dep))
 F = pd.DataFrame(rows)
 A = areas(sym); a0 = min(a['a'] for a in A); b0 = max(a['b'] for a in A)
