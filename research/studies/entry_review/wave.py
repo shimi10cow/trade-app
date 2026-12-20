@@ -12,13 +12,16 @@ from ctl_bt import atr
 from hull_tl import multi_tl3
 from rvlib import areas, server_to_jst_min
 sym = CE.sym; m = CE.m; n = CE.n; T15 = CE.T15
-S = CE.run(); S = S[S.trig == 'E2'].copy()
+import os
+TRG = os.environ.get('TRIG', 'E2')
+S = CE.run(); S = S[S.trig == TRG].copy()
 S['te'] = pd.DatetimeIndex(T15[S.t.values])
 S = S.sort_values('env').drop_duplicates(['s', 't']).assign(env='AB').reset_index(drop=True)   # one row per signal (A or B)
 R = CE.sim(S)
 agg = {'o': 'first', 'h': 'max', 'l': 'min', 'c': 'last'}
 H4 = m.resample('4h').agg(agg).dropna(); H4['atr'] = atr(H4).values
 D1 = m.resample('1D').agg(agg).dropna(); D1 = D1[D1.index.dayofweek < 5]; D1['atr'] = atr(D1).values
+k3 = 3
 for X in (H4, D1): X['ma20'] = X.c.rolling(20).mean(); X['ma75'] = X.c.rolling(75).mean()
 E = pd.read_pickle(f'{sym}_ctl.pkl').query("tf == 'M15'")
 def piv(h, l, k):
@@ -59,6 +62,15 @@ for s in (1, -1):
         lv4 = np.r_[h4h[ih4[(H4.index.values[ih4] < L0t) & (ih4 >= i4 - 180)]], h4l[il4[(H4.index.values[il4] < L0t) & (il4 >= i4 - 180)]]]
         ah2 = lv2[lv2 > en + 0.1 * a4]; ah4 = lv4[lv4 > en + 0.1 * a4]
         room2 = (ah2.min() - en) if len(ah2) else np.nan; room4 = (ah4.min() - en) if len(ah4) else np.nan
+        # daily-level progress: leg start = lowest low since the last D1 close on the other side of D1 SMA20 (max 120 days)
+        dcl = D1.c.values if s > 0 else -D1.c.values; dma20 = D1.ma20.values if s > 0 else -D1.ma20.values
+        oth = np.where(dcl[max(0, iD - 120):iD + 1] < dma20[max(0, iD - 120):iD + 1])[0]; j0 = max(0, iD - 120) + (oth[-1] if len(oth) else 0)
+        jl = j0 + int(np.argmin(d1l[j0:iD + 1])); legT = D1.index.values[jl]
+        d_ext = (en - d1l[jl]) / aD; d_days = iD - jl
+        sl3 = il4[(H4.index.values[il4] > legT) & (av_l4 <= T)]; d_h4w = len(sl3)
+        d_pb = int(((Es > legT) & (Es < T)).sum())
+        # daily-level progress (alt): leg start = last confirmed D1 swing low (3 bars each side)
+        pl3 = np.array([i for i in range(3, iD - 2) if d1l[i] <= d1l[i - 3:i + 4].min()]) if False else None
         # daily direction
         dma = np.sign(f(D1.ma20.values[iD] - D1.ma75.values[iD]))
         HH = d1h[ihd[av_hd <= T]][-2:]; LL = d1l[ild[av_ld <= T]][-2:]
@@ -73,7 +85,7 @@ for s in (1, -1):
         o_tl = any(abs(f(v) - r.c_lo) <= tol for v, k, o, j in TL[s][j4]) if j4 < len(H4) else False
         imp_lo = lo[max(0, r.a - 96):r.a + 1].min(); dep = (hi[r.a] - r.c_lo) / (hi[r.a] - imp_lo) if hi[r.a] > imp_lo else np.nan
         o_fib = bool(0.38 <= dep <= 0.62)
-        rows.append(dict(s=s, t=r.t, a=r.a, c_lo=r.c_lo, en=en, L0t=pd.Timestamp(L0t), L0=h4l[last], 余地2_R=room2 / risk if room2 == room2 else np.nan, 余地2_H4ATR=room2 / a4 if room2 == room2 else np.nan, 余地H4_R=room4 / risk if room4 == room4 else np.nan, A4=a4, te=pd.Timestamp(T), H4番目=nwave, 伸び_H4ATR=ext, 押し回数=npb, 余地_R=room / risk if room == room else np.nan, 余地_D1ATR=room / aD if room == room else np.nan,
+        rows.append(dict(日足_伸び=d_ext, 日足_日数=d_days, 日足_H4押し=d_h4w, 日足_M15押し=d_pb, s=s, t=r.t, a=r.a, c_lo=r.c_lo, en=en, L0t=pd.Timestamp(L0t), L0=h4l[last], 余地2_R=room2 / risk if room2 == room2 else np.nan, 余地2_H4ATR=room2 / a4 if room2 == room2 else np.nan, 余地H4_R=room4 / risk if room4 == room4 else np.nan, A4=a4, te=pd.Timestamp(T), H4番目=nwave, 伸び_H4ATR=ext, 押し回数=npb, 余地_R=room / risk if room == room else np.nan, 余地_D1ATR=room / aD if room == room else np.nan,
                          日足MA=dma, 日足ダウ=ddow, H4水平線=o_h4, 日足水平線=o_d1, H4MA=o_ma, H4確立TL=o_tl, フィボ=o_fib, 押しの深さ=dep))
 F = pd.DataFrame(rows)
 A = areas(sym); a0 = min(a['a'] for a in A); b0 = max(a['b'] for a in A)
@@ -82,4 +94,4 @@ F['ok'] = [any(a['s'] == s and a['a'] - 2880 <= t <= a['b'] for a in A) for s, t
 F['late'] = [(not o) and any(a['s'] == s and a['b'] < t <= a['b'] + 7 * 1440 for a in A) for o, s, t in zip(F.ok, F.s, F.tj)]
 R = R.pivot_table(index=['te', 's'], columns=['stop', 'exit'], values='R'); R.columns = [a + b for a, b in R.columns]; R = R.reset_index()
 F = F.merge(R, on=['te', 's'], how='left'); F['sym'] = sym
-F.to_pickle(f'{sym}_wave.pkl'); print(sym, 'signals', len(F), 'in window', int(F.in_win.sum()), 'ok', int(F[F.in_win].ok.sum()))
+F.to_pickle(f'{sym}_wave.pkl' if TRG == 'E2' else f'{sym}_wave_{TRG}.pkl'); print(sym, 'signals', len(F), 'in window', int(F.in_win.sum()), 'ok', int(F[F.in_win].ok.sum()))
