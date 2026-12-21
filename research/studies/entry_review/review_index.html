@@ -425,7 +425,7 @@ button{cursor:pointer}button.on{background:#0e7490;border-color:var(--acc)}
       <div class="list" id="pairList"></div>
       <div id="pairSel" hidden><div class="st" style="margin-top:8px">数値の比較（方向そろえ済み）</div><div class="kv" id="pairKv" style="overflow-x:auto"></div></div>
     </div>
-    <div class="card" id="selBox"><h2>選んだエリア</h2><div class="empty" id="selEmpty">チャートの「買」「売」でエリアを描くか、エリアを押すとここに根拠が出ます。</div><div id="selBody" hidden>
+    <div class="card" id="selBox"><h2>選んだエリア・入り</h2><div class="empty" id="selEmpty">エリア（買・売）や ▲▼ を描くか押すと、ここに根拠が出ます。</div><div id="selBody" hidden>
       <div id="selHead"></div><div class="kv" id="selKv"></div><div class="kv" id="selAuto" style="color:var(--acc)"></div>
       <div class="chips" id="why"></div>
       <textarea id="note" rows="3" placeholder="エリアにした理由（自由に。線・形・大局など）" maxlength="600"></textarea>
@@ -453,7 +453,10 @@ const WHYG = [['押しの場所', ['推進TL', 'H4 出入口', 'H4 砦', 'H4 2�
   ['押しの終わり', ['H4 調整TLブレイク', 'H1 調整TLブレイク', 'H1 ダウ転換・逆三尊', 'リターンムーブ', '調整TLブレイク']],
   ['M15 のきっかけ', ['M15 調整TLブレイク', 'M15 ダウ転換', 'M15 ダブルボトム']],
   ['場面', ['H4 転換後の初動', 'トレンド途中の押し', 'H1 GC 後 1・2 回目', '持ち合い（三角）ブレイク', 'H4 の調整を取る（逆張り）', '日足レンジ']]];
-const WHY = WHYG.flatMap(g => g[1]);
+// 2026-12-22 (user agreed): for the pinpoint ▲▼ — what set off the entry, and where it was (one tap each, can be left empty)
+const WHYP = [['きっかけ', ['H1 調整TLブレイク', 'M15 調整TLブレイク', 'M15 ダウ転換', 'ダブルボトム・トップ', 'ラインで反発', 'その他']],
+  ['場所', ['推進TL', '水平線', '前の高値・安値', 'MA', 'なし']]];
+const WHY = WHYG.flatMap(g => g[1]).concat(WHYP.flatMap(g => g[1]).filter(w => !WHYG.some(g => g[1].includes(w))));
 const KEEP = ['eb', 'es', 'pb', 'ps', 'x', 'sl'];          // what goes to the sheet
 const SIDE = {eb: '買い', es: '売り', pb: '買い点', ps: '売り点', x: '決済', sl: '損切り'};
 const SYMS = ['USDJPY', 'EURUSD', 'GBPUSD', 'AUDUSD', 'NZDUSD', 'USDCAD', 'USDCHF', 'EURJPY', 'GBPJPY', 'AUDJPY', 'NZDJPY', 'CADJPY', 'CHFJPY', 'EURAUD', 'EURNZD', 'GBPAUD',
@@ -555,16 +558,18 @@ $('goStart').onclick = () => goTo(startM());
 $('goOld').onclick = () => { const d = S.data[S.sym]; if (d && d.old) goTo(Date.parse(d.old + 'T00:00:00Z') / 60000); };
 $('goEnd').onclick = () => { S.focus = null; chart.resetView(); };
 // ---------------------------------------------------------------- selected area: reasons + note
-$('why').innerHTML = WHYG.map(g => `<div class="wg"><span>${esc(g[0])}</span>` + g[1].map(w => `<button class="chip" data-w="${esc(w)}">${esc(w)}</button>`).join('') + '</div>').join('');
+$('why').innerHTML = [['a', WHYG], ['p', WHYP]].map(([k, G]) => G.map(g => `<div class="wg" data-k="${k}"><span>${esc(g[0])}</span>` + g[1].map(w => `<button class="chip" data-w="${esc(w)}">${esc(w)}</button>`).join('') + '</div>').join('')).join('');
 const selObj = () => objs()[S.pick];
 function renderSel() {
   const l = selObj(), on = l && KEEP.includes(l.type); $('selEmpty').hidden = !!on; $('selBody').hidden = !on; if (!on) return;
   const dig = (S.data[S.sym] || {}).dig ?? 3, r = row(l, S.sym);
-  $('selHead').innerHTML = `<span class="${l.type === 'eb' ? 'side-b' : l.type === 'es' ? 'side-s' : ''}">${SIDE[l.type]}</span> ${esc(S.sym)}`;
+  $('selHead').innerHTML = `<span class="${l.type === 'eb' || l.type === 'pb' ? 'side-b' : l.type === 'es' || l.type === 'ps' ? 'side-s' : ''}">${SIDE[l.type]}</span> ${esc(S.sym)}`;
   $('selKv').textContent = l.type === 'eb' || l.type === 'es' ? `中心 ${r[3]} / ${r[4]}　幅 ${r[9]} 時間　${r[8]}〜${r[7]}` : `${r[3]} / ${r[4]}`;
-  $('why').hidden = !(l.type === 'eb' || l.type === 'es');
+  const area = l.type === 'eb' || l.type === 'es', pin = l.type === 'pb' || l.type === 'ps'; $('why').hidden = !(area || pin);
+  document.querySelectorAll('#why .wg').forEach(g => { g.hidden = g.dataset.k !== (pin ? 'p' : 'a'); });
+  $('note').placeholder = pin ? '入った理由（自由に。見ていた線・形など）' : 'エリアにした理由（自由に。線・形・大局など）';
   const au = (S.auto[S.sym] || {})[l.id]; $('selAuto').textContent = au ? `自動判定：${au.type}　（見つけた根拠：${au.all || 'なし'}）　環境：${au.env}` : (l.type === 'eb' || l.type === 'es' ? '自動判定：まだ（Claude に頼むと付きます）' : '');
-  document.querySelectorAll('#why .chip').forEach(b => b.classList.toggle('on', (l.why || []).includes(b.dataset.w)));
+  document.querySelectorAll('#why .wg:not([hidden]) .chip').forEach(b => b.classList.toggle('on', (l.why || []).includes(b.dataset.w)));
   if (document.activeElement !== $('note')) $('note').value = l.note || '';
 }
 $('why').onclick = e => { const b = e.target.closest('button'), l = selObj(); if (!b || !l) return; const w = b.dataset.w, a = l.why || [];
