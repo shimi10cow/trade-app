@@ -20,7 +20,8 @@ button{cursor:pointer}button.on{background:#0e7490;border-color:var(--acc)}
 .side-b{color:var(--buy);font-weight:700}.side-s{color:var(--sell);font-weight:700}
 .kv{font:12px ui-monospace,Menlo,monospace;color:var(--mute);margin:4px 0 8px}
 #note{width:100%;box-sizing:border-box;margin-top:8px;font:inherit;resize:vertical}
-#rpCtl button{touch-action:none;user-select:none;-webkit-user-select:none}#why{flex-direction:column;gap:6px}.wg{display:flex;flex-wrap:wrap;gap:5px;align-items:center}.wg>span{font-size:11px;color:var(--mute);min-width:100%}
+.chk{font-size:12px;line-height:1.6;margin-top:8px;border-top:1px solid var(--line,#1e293b);padding-top:6px}.chk .y{color:var(--ok,#34d399)}.chk .n{color:var(--mute)}.chk b{color:var(--acc)}
+#lookList tr.on{background:#1e293b}#rpCtl button{touch-action:none;user-select:none;-webkit-user-select:none}#why{flex-direction:column;gap:6px}.wg{display:flex;flex-wrap:wrap;gap:5px;align-items:center}.wg>span{font-size:11px;color:var(--mute);min-width:100%}
 .flt{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px}
 .flt select{font-size:12px;padding:3px 6px}
 .list{max-height:46vh;overflow:auto;font-size:12px}
@@ -429,7 +430,14 @@ button{cursor:pointer}button.on{background:#0e7490;border-color:var(--acc)}
       <div id="selHead"></div><div class="kv" id="selKv"></div><div class="kv" id="selAuto" style="color:var(--acc)"></div>
       <div class="chips" id="why"></div>
       <textarea id="note" rows="3" placeholder="エリアにした理由（自由に。線・形・大局など）" maxlength="600"></textarea>
+      <div id="selChk" class="chk" hidden></div>
     </div></div>
+    <div class="card" id="lookBox"><h2>同じ形で ▲▼ がない所（<span id="lookCnt">0</span>）</h2>
+      <div class="help">チェック表が ▲▼ とほぼ同じなのに、印がない所（Claude が作った一覧。結果は出しません）。行を押すとそこへ移動し、紫の縦線が出ます。「なぜ入らない」を一言どうぞ（「分からない」「入ってもよかった」でも OK）。</div>
+      <div class="list" id="lookList"></div>
+      <div id="lookSel" hidden><div class="kv" id="lookTxt"></div><div id="lookChk" class="chk"></div>
+        <textarea id="lookNote" rows="3" placeholder="なぜここは入らない？" maxlength="600"></textarea><span class="st" id="lookSt"></span></div>
+    </div>
     <div class="card" id="listBox"><h2>記録したエリア（<span id="cnt">0</span>）</h2>
       <div class="flt"><select id="fSide"><option value="">売買すべて</option><option value="eb">買い</option><option value="es">売り</option></select>
         <select id="fYear"><option value="">全年</option></select><select id="fWhy"><option value="">根拠すべて</option></select></div>
@@ -481,7 +489,7 @@ const bars = () => { const B = fullBars(); if (!B || !S.rp.on) return B; const n
 const alive = l => S.rp.on ? (l.rt != null && l.rt <= S.rp.t && (l.rend == null || l.rend > S.rp.t)) : l.rend == null;
 const chart = ChartCore.create($('cv'), {
   key: () => S.sym + '|' + S.tf, bars, tf: () => S.tf, lines: objs, hist: () => (S.hist[S.sym] = S.hist[S.sym] || {}),
-  focus: () => S.focus, vis: alive, tap: (t) => rpTap(t), overlay: (x, G) => { drawDow(x, G); drawPick(x, G); if (S.rp.on) return; drawEA(x, G); drawPair(x, G); drawNew(x, G); drawZone(x, G); }, softDelete: () => false, changed: () => { rpStamp(); stamp(); saveSoon(); renderSel(); renderList(); },
+  focus: () => S.focus, vis: alive, tap: (t) => rpTap(t), overlay: (x, G) => { drawDow(x, G); drawPick(x, G); drawLook(x, G); if (S.rp.on) return; drawEA(x, G); drawPair(x, G); drawNew(x, G); drawZone(x, G); }, softDelete: () => false, changed: () => { rpStamp(); stamp(); saveSoon(); renderSel(); renderList(); },
   picked: k => { S.pick = k; renderSel(); renderList(); }, empty: () => S.data[S.sym] ? 'データなし' : 'チャートを読み込み中…'});
 // ---------------------------------------------------------------- replay (2026-12-21, user)
 function rpStamp() { for (const l of objs()) { if (l.rt != null || l.hs) continue; if (S.rp.on) { l.rt = S.rp.t; l.rtf = S.tf; } else l.hs = 1; } }
@@ -504,7 +512,9 @@ function rpPickShow() { $('rpOn').textContent = S.rp.pick ? '× やめる' : '�
 $('rpOn').onclick = () => { if (S.rp.on) { S.rp.on = false; S.rpCache = null; chart.resetView(); rpShow(); return; }
   S.rp.pick = !S.rp.pick; if (!S.rp.pick) { rpShow(); } rpPickShow(); };
 $('rpCont').onclick = () => { const t = rpSaved(); S.rp.pick = false; rpPickShow(); if (t) rpStart(t); };
-function rpTap(t) { if (!S.rp.pick) return false; S.rp.pick = false; rpPickShow(); rpStart(t); return true; }
+const HOLD = [2008, 2015, 2020];     // 2026-12-22 (user agreed): kept back for the final one-time check — no replay there (EURUSD), and GBPUSD as a whole
+function rpTap(t) { if (!S.rp.pick) return false; const y = new Date(t * 60000).getUTCFullYear();
+  if (HOLD.includes(y) || S.sym === 'GBPUSD') { $('rpNow').textContent = (S.sym === 'GBPUSD' ? 'GBPUSD' : y + ' 年') + 'は最後の検証用に残しています。別の所を押してください'; return true; } S.rp.pick = false; rpPickShow(); rpStart(t); return true; }
 function drawPick(x, G) { if (!S.rp.pick) return; const c = chart.cross(); if (!c) return; const i = Math.max(0, Math.min(G.n - 1, Math.round(G.toI(c.x)))), xx = G.tx(G.T[i]);
   x.strokeStyle = '#f59e0b'; x.lineWidth = 2; x.setLineDash([]); x.beginPath(); x.moveTo(xx, 0); x.lineTo(xx, G.H - G.padB); x.stroke(); x.lineWidth = 1;
   x.fillStyle = 'rgba(245,158,11,.10)'; x.fillRect(xx, 0, G.W - G.padR - xx, G.H - G.padB); x.fillStyle = '#f59e0b'; x.font = '11px sans-serif'; x.fillText('ここから先を隠す ' + tstr(G.T[i]).slice(0, 16), xx + 4, 14); }
@@ -544,6 +554,25 @@ function drawDow(x, G) {
     x.beginPath(); x.moveTo(x0, yy); x.lineTo(R, yy); x.stroke(); x.setLineDash([]); x.lineWidth = 1; x.fillStyle = col; x.font = '10px sans-serif';
     x.fillText(DOWN[tf] + ' ' + (st[1] > 0 ? '上昇・押し安値' : '下降・戻り高値') + '（自動）', Math.max(2, R - 160), yy + (st[1] > 0 ? 12 : -4)); lab++; }
 }
+// ---------------------------------------------------------------- checklist (made by Claude when asked) + look-alike places with no mark
+S.chk = {}; S.wn = {}; S.lookSel = null;
+async function loadChk(sym) { if (sym in S.chk) { renderLook(); return; } S.chk[sym] = null;
+  try { const r = await fetch('data/check_' + sym + '.json'); if (r.ok) S.chk[sym] = await r.json(); } catch (e) {}
+  if (S.db && !S.wnLoaded) { S.wnLoaded = true; try { const sn = await S.db.collection('whynot').get(); for (const d of sn.docs) S.wn[d.id] = d.data() || {}; } catch (e) {} }
+  renderLook(); renderSel(); }
+function chkHtml(items) { return items.map(([k, v]) => `<span class="${v ? 'y' : 'n'}">${v ? '✓' : '・'} ${esc(k)}</span>`).join('<br>'); }
+function renderLook() { const C = S.chk[S.sym], xs = C ? C.look : []; $('lookCnt').textContent = xs.length;
+  $('lookList').innerHTML = xs.length ? '<table>' + xs.map(x => { const n = S.wn[x.id]; return `<tr data-id="${x.id}" class="${S.lookSel && S.lookSel.id === x.id ? 'on' : ''}"><td>${x.s > 0 ? '<b class="side-b">買</b>' : '<b class="side-s">売</b>'}</td><td>${tstr(x.t).slice(0, 16)}</td><td>${n && n.note ? '✎ ' + esc(n.note.slice(0, 24)) : '<span class="st">まだ</span>'}</td></tr>`; }).join('') + '</table>' : '<div class="empty">まだありません（▲▼ を入れたら Claude に頼むと作ります）</div>';
+  const x = S.lookSel; $('lookSel').hidden = !x; if (!x) return;
+  $('lookTxt').innerHTML = `<b>${x.s > 0 ? '買' : '売'} ${tstr(x.t).slice(0, 16)}</b>　自動の下書き：${esc(x.text)}`; $('lookChk').innerHTML = chkHtml(x.items);
+  if (document.activeElement !== $('lookNote')) $('lookNote').value = (S.wn[x.id] || {}).note || ''; }
+$('lookList').onclick = e => { const tr = e.target.closest('tr'); if (!tr) return; const C = S.chk[S.sym]; S.lookSel = C.look.find(x => x.id === tr.dataset.id); if (S.rp.on) { S.rp.on = false; S.rpCache = null; rpShow(); } goTo(S.lookSel.t); renderLook(); };
+let wnT = null;
+$('lookNote').oninput = () => { const x = S.lookSel; if (!x) return; S.wn[x.id] = {sym: S.sym, t: x.t, s: x.s, note: $('lookNote').value, at: ChartCore.nowJ()}; $('lookSt').textContent = '未保存…'; clearTimeout(wnT);
+  wnT = setTimeout(async () => { if (!S.db) { $('lookSt').textContent = '保存先に繋がっていません'; return; } try { await S.db.collection('whynot').doc(x.id).set(S.wn[x.id]); $('lookSt').textContent = '保存済み ' + ChartCore.nowJ().slice(11); renderLook(); } catch (e) { $('lookSt').textContent = '保存できませんでした'; } }, 900); };
+function drawLook(x, G) { const L = S.lookSel; if (!L || (S.rp.on && L.t > S.rp.t)) return; const xx = G.tx(L.t); if (xx < 0 || xx > G.W - G.padR) return;
+  x.strokeStyle = '#a855f7'; x.lineWidth = 2; x.setLineDash([5, 4]); x.beginPath(); x.moveTo(xx, 0); x.lineTo(xx, G.H - G.padB); x.stroke(); x.setLineDash([]); x.lineWidth = 1;
+  x.fillStyle = '#a855f7'; x.font = '11px sans-serif'; x.fillText((L.s > 0 ? '買' : '売') + '：▲▼がない所', xx + 4, 28); }
 // ---------------------------------------------------------------- TF / symbol / jump
 $('tfs').innerHTML = ['D1', 'H4', 'H1', 'M15'].map(t => `<button data-tf="${t}">${t === 'D1' ? '日足' : t}</button>`).join('');
 function tfBtns() { document.querySelectorAll('#tfs button').forEach(b => b.classList.toggle('on', b.dataset.tf === S.tf)); }
@@ -561,7 +590,7 @@ async function loadSym(sym) {
   if (S.sym !== sym) return; const d = S.data[sym], f = d.from || {};
   $('goOld').hidden = !d.old; $('range').textContent = (d.old ? `古い年：2003 年からあります（2018-11 までは別データ・Forex Tester、時刻は XM に合わせ済み）　` : '') + `XM（日本時間）振り返り ${d.start} 〜 ${d.to}　前の足：日足 ${f.D1} / H4 ${f.H4} / H1 ${f.H1} / M15 ${f.M15} から`;
   let pos = null; try { pos = +localStorage.getItem('rvpos_' + sym) || null; } catch (e) {}
-  goTo(pos || startM()); renderList(); loadEA(sym); loadAuto(sym); loadPairs(sym); loadNew(sym); loadZone(sym); loadDows(sym); S.rp.pick = false; if (S.rp.on) { S.rp.on = false; rpShow(); } }
+  goTo(pos || startM()); renderList(); loadEA(sym); loadAuto(sym); loadPairs(sym); loadNew(sym); loadZone(sym); loadDows(sym); S.lookSel = null; loadChk(sym); S.rp.pick = false; if (S.rp.on) { S.rp.on = false; rpShow(); } }
 $('goStart').onclick = () => goTo(startM());
 $('goOld').onclick = () => { const d = S.data[S.sym]; if (d && d.old) goTo(Date.parse(d.old + 'T00:00:00Z') / 60000); };
 $('goEnd').onclick = () => { S.focus = null; chart.resetView(); };
@@ -579,6 +608,8 @@ function renderSel() {
   const au = (S.auto[S.sym] || {})[l.id]; $('selAuto').textContent = au ? `自動判定：${au.type}　（見つけた根拠：${au.all || 'なし'}）　環境：${au.env}` : (l.type === 'eb' || l.type === 'es' ? '自動判定：まだ（Claude に頼むと付きます）' : '');
   document.querySelectorAll('#why .wg:not([hidden]) .chip').forEach(b => b.classList.toggle('on', (l.why || []).includes(b.dataset.w)));
   if (document.activeElement !== $('note')) $('note').value = l.note || '';
+  const ck = pin && S.chk[S.sym] && S.chk[S.sym].marks[l.id]; $('selChk').hidden = !pin;
+  if (pin) $('selChk').innerHTML = ck ? `<b>チェック表（自動の下書き）</b><br>${esc(ck.text)}<br>${chkHtml(ck.items)}` : '<span class="st">チェック表：まだ（印を入れ終わったら Claude に頼むと付きます）</span>';
 }
 $('why').onclick = e => { const b = e.target.closest('button'), l = selObj(); if (!b || !l) return; const w = b.dataset.w, a = l.why || [];
   l.why = a.includes(w) ? a.filter(x => x !== w) : a.concat(w); stamp(l); saveSoon(); renderSel(); renderList(); };

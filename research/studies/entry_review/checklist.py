@@ -114,13 +114,37 @@ pd.to_pickle(rows,SP+'/long20/checklist_rows.pkl')
 print('|項目|'+'|'.join(r[0]+r[1][3:8] for r in rows)+'|計|'); print('|---'*(len(rows)+2)+'|')
 for k in keys: print(f'|{k}|'+'|'.join('✓' if r[2][k] else '・' for r in rows)+f'|{sum(r[2][k] for r in rows)}|')
 print('|5日の伸び/逆行(ATR)|'+'|'.join(f'{r[3]:.1f}/{r[4]:.1f}' for r in rows)+'||')
+# draft sentence in the user's words
+def text(s,c):
+    side='上昇' if s>0 else '下降'; out=[]
+    out.append(('H4 '+side+('の転換の初動' if c['H4 転換の初動(押し2回目まで)'] else 'の途中')) if c['H4 同じ向き'] else 'H4 は自動ではまだ逆向き（大局の判断が先）')
+    if c['日足 同じ向き']: out[-1]+='・日足も同じ向き'
+    if c['H4 大きく動いた後(10ATR超)']: out.append('H4 でかなり動いた後')
+    NM={'場所: あなたの支え線':'自分の支え線','場所: H4 出入口':'H4 出入口','場所: H4 2回反発ライン':'H4 2回反発ライン','場所: H4 20MA まで押した':'H4 20MA'}
+    pl=[v for k,v in NM.items() if c[k]]
+    out.append(('押しが' + '・'.join(pl) + 'まで来て') if pl else '押しの場所は自動では見つからず')
+    en=[k[4:].split('(')[0].strip() for k in ('終わり: H4 調整TLブレイク(48h)','終わり: H1 調整TLブレイク(24h)','終わり: H1 ダウ転換(24h)') if c[k]]
+    out.append(('・'.join(en) + 'で押しが終わり') if en else '押しの終わりは自動では見つからず')
+    tr=[k[5:].split('(')[0].strip() for k in ('きっかけ: M15 調整TLブレイク(4h)','きっかけ: M15 ダウ転換(4h)') if c[k]]
+    out.append(('・'.join(tr) + 'で GO') if tr else 'M15 のきっかけは自動では見つからず')
+    if c['入らない: 1:3 の前に日足の山']: out.append('（注意：1:3 の前に日足の山）')
+    return '、'.join(out)
+HOLD=(2008,2015,2020)
+JS={'at':pd.Timestamp.now().strftime('%Y-%m-%d'),'marks':{},'look':[]}
+for o,r in zip(marks,rows):
+    s=1 if o['type']=='pb' else -1; JS['marks'][o['id']]={'items':[[k,bool(v)] for k,v in r[2].items()],'text':text(s,r[2])}
 # look-alikes: H1 bars (close) in the same period, same H4 direction, H1 CTL break within 24h and M15 trigger within 4h, no mark within 24h
 print('\n## 同じ形で▲▼がない所')
 H1=F['H1']; seen=[]; Lall=[l for l in O if l['type'] in('t','b')]
 for s in (1,-1):
     for te in sorted(set(CT['M15'][s])):
-        if te<marks[0]['t1']-10*1440 or te>marks[-1]['t1']+3*1440: continue
         if trend('H4',te)[0]!=s or not recent('H1',s,te,1440): continue
+        if not any(abs(te-o['t1'])<=10*1440 for o in marks): continue      # only around the stretches already replayed
+        if pd.Timestamp(te*60,unit='s').year in HOLD: continue
         if any(abs(te-o['t1'])<=1440 for o in marks) or any(abs(te-x)<=1440 for x in seen): continue
-        seen.append(te); c=check(s,te,Lall); i=H1.J.searchsorted(te,'right'); u,d=mfe(s,te,H1.c.values[i-1])
+        c=check(s,te,Lall)
+        if not any(c[k] for k in ('場所: あなたの支え線','場所: H4 出入口','場所: H4 2回反発ライン','場所: H4 20MA まで押した')): continue
+        seen.append(te); JS['look'].append({'id':f'EURUSD-{int(te)-15}','t':int(te)-15,'s':s,'items':[[k,bool(v)] for k,v in c.items()],'text':text(s,c)}); i=H1.J.searchsorted(te,'right'); u,d=mfe(s,te,H1.c.values[i-1])
         print(('買' if s>0 else '売'),f(te-15),'場所:'+('支え線 ' if c['場所: あなたの支え線'] else '')+('出入口 ' if c['場所: H4 出入口'] else '')+('2回反発 ' if c['場所: H4 2回反発ライン'] else '')+('H4 20MA' if c['場所: H4 20MA まで押した'] else ''),'| 初動' if c['H4 転換の初動(押し2回目まで)'] else '| 途中','| GC1・2回目' if c['H1 GC後 1・2回目の押し'] else '','| 1:3NG' if c['入らない: 1:3 の前に日足の山'] else '',f'| 5日 {u:.1f}/{d:.1f}')
+
+JS['look'].sort(key=lambda x:x['t']); open(SP+'/review/data/check_EURUSD.json','w').write(json.dumps(JS,ensure_ascii=False,separators=(',',':'))); print('look',len(JS['look']))
