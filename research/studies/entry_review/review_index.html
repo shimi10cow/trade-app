@@ -407,7 +407,7 @@ button{cursor:pointer}button.on{background:#0e7490;border-color:var(--acc)}
   </div><div class="row" id="rpBar"><button id="rpOn" title="押してからチャート上の開始位置を押す（縦線）">▶ リプレイ</button><button id="rpCont" hidden title="前回止めた所から再開">続きから</button>
     <span id="rpCtl" hidden><button data-rs="-1" title="1 本戻る（今の時間足）">◀ 1本</button><button data-rs="1" title="1 本進める（今の時間足）">1本 ▶</button><button data-rh="4" title="4 時間進める">H4 ▶</button><button data-rh="24" title="1 日進める">1日 ▶</button>
     <b id="rpNow" style="font-variant-numeric:tabular-nums"></b><button id="rpEnd" title="選んだ線を、この時点で役目が終わった線にする（記録は残る）">選んだ線を終わりに</button></span>
-    <span class="st">ダウ（自動）</span><span id="dowTf"><button data-dtf="D1">日足</button><button data-dtf="H4" class="on">H4</button><button data-dtf="H1">H1</button><button data-dtf="M15">M15</button></span></div>
+    <button id="dowBtn" title="今見ている時間足のダウ（山谷と押し安値・戻り高値）を自動で表示">ダウ（自動）</button></div>
   <canvas id="cv"></canvas><div class="st" id="range"></div></div>
   <div class="side" style="display:flex;flex-direction:column;gap:10px;min-width:0">
     <div class="card" id="zBox" hidden><h2>自動ゾーンの確認（エリア外）</h2>
@@ -524,16 +524,17 @@ addEventListener('keydown', e => { if (!S.rp.on || /INPUT|TEXTAREA|SELECT/.test(
 function say2(t) { $('rpNow').textContent = t; $('rpCtl').hidden = false; setTimeout(rpShow, 1800); }
 // Dow overlay per timeframe (D1 / H4 / H1 / M15 buttons, any chart TF): confirmed swings and the protected low / high, as known at the cursor (or the right edge)
 const DOWC = {D1: '#ef4444', H4: '#22c55e', H1: '#38bdf8', M15: '#f472b6'}, DOWN = {D1: '日足', H4: 'H4', H1: 'H1', M15: 'M15'};
-S.dowOn = (() => { try { const v = JSON.parse(localStorage.getItem('dowOn') || 'null'); if (v) return v; } catch (e) {} return {H4: true}; })();
-function dowBtns() { document.querySelectorAll('#dowTf button').forEach(b => { const on = !!S.dowOn[b.dataset.dtf]; b.classList.toggle('on', on); b.style.borderColor = on ? DOWC[b.dataset.dtf] : ''; b.style.background = on ? DOWC[b.dataset.dtf] + '44' : ''; }); }
+// 2026-12-22 (user): one button; it shows the Dow of the timeframe on screen only
+S.dowOn = (() => { try { return localStorage.getItem('dowOne') !== '0'; } catch (e) { return true; } })();
+function dowBtns() { $('dowBtn').classList.toggle('on', S.dowOn); }
 async function loadDow(sym, tf) { const k = sym + '_' + tf; if (k in S.dow) return; S.dow[k] = null; try { const r = await fetch('data/dow_' + k + '.json'); if (r.ok) S.dow[k] = await r.json(); } catch (e) {} chart.draw(); }
-function loadDows(sym) { for (const tf in S.dowOn) if (S.dowOn[tf]) loadDow(sym, tf); }
-$('dowTf').onclick = e => { const b = e.target.closest('button'); if (!b) return; const tf = b.dataset.dtf; S.dowOn[tf] = !S.dowOn[tf]; try { localStorage.setItem('dowOn', JSON.stringify(S.dowOn)); } catch (er) {} dowBtns(); if (S.dowOn[tf]) loadDow(S.sym, tf); chart.draw(); };
+function loadDows(sym) { if (S.dowOn) loadDow(sym, S.tf); }
+$('dowBtn').onclick = () => { S.dowOn = !S.dowOn; try { localStorage.setItem('dowOne', S.dowOn ? '1' : '0'); } catch (er) {} dowBtns(); loadDows(S.sym); chart.draw(); };
 dowBtns();
 const upTo = (A, k, t) => { let lo = 0, hi = A.length; while (lo < hi) { const m = (lo + hi) >> 1; if (A[m][k] <= t) lo = m + 1; else hi = m; } return lo; };
 function drawDow(x, G) {
   const now = S.rp.on ? S.rp.t : G.T[G.n - 1] + TFM[S.tf], a = G.toT(0), b = G.toT(G.W - G.padR), R = G.W - G.padR; let lab = 0;
-  for (const tf of ['D1', 'H4', 'H1', 'M15']) { const D = S.dow[S.sym + '_' + tf]; if (!S.dowOn[tf] || !D) continue; const col = DOWC[tf], rad = {D1: 4, H4: 3.2, H1: 2.6, M15: 2}[tf];
+  for (const tf of [S.tf]) { const D = S.dow[S.sym + '_' + tf]; if (!S.dowOn || !D) { if (S.dowOn && !(S.sym + '_' + tf in S.dow)) loadDow(S.sym, tf); continue; } const col = DOWC[tf], rad = {D1: 4, H4: 3.2, H1: 2.6, M15: 2}[tf];
     // pivots known by `now`; a later row with the same id relocates it. Only rows known after (a - span) can still be in view.
     const n = upTo(D.piv, 4, now), span = {D1: 120, H4: 30, H1: 10, M15: 4}[tf] * 1440, i0 = Math.max(0, upTo(D.piv, 4, a - span) - 1), pv = new Map();
     for (let i = i0; i < n; i++) pv.set(D.piv[i][0], D.piv[i]);
