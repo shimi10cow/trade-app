@@ -324,6 +324,7 @@ button{cursor:pointer}button.on{background:#0e7490;border-color:var(--acc)}
       if (C.mode === 'pan') {
         if (dr && dr.snapped) { host.changed && host.changed(); toolbar(); select(dr.k, q); draw(); return; }
         if (dr && !moved && !RO()) { select(dr.k, q); draw(); return; }
+        if (!moved && host.tap && host.tap(C.G.T[Math.max(0, Math.min(C.G.n - 1, Math.round(C.G.toI(q.x))))], q)) { draw(); return; }
         if (!moved) { if (C.pick >= 0) select(-1); else if (was.touch) C.cross = C.cross ? null : q; draw(); }
         return;
       }
@@ -359,7 +360,7 @@ button{cursor:pointer}button.on{background:#0e7490;border-color:var(--acc)}
     toolbar();
     return {draw, undo, redo, zoom, home, setMode, select: k => { select(k); draw(); }, get pick() { return C.pick; }, get mode() { return C.mode; },
       resetView: () => { C.views = {}; draw(); },
-      follow: (dn, n0) => { const v = C.views[host.key()]; if (v && v.i0 + v.n >= n0 - 3) v.i0 += dn; draw(); }, setHeight: h => { C.height = h; draw(); }, toolbar, G: () => C.G, eaName, NAME};
+      cross: () => C.cross, follow: (dn, n0) => { const v = C.views[host.key()]; if (v && v.i0 + v.n >= n0 - 3) v.i0 += dn; draw(); }, setHeight: h => { C.height = h; draw(); }, toolbar, G: () => C.G, eaName, NAME};
   }
   // the objects as they were at `at` ('yyyy-MM-dd HH:mm', Japan time) from the line log [{at, id, act, o}] and the current objects.
   // Objects with no log rows (made before the log existed / EA lines nobody touched): their current state when made by then.
@@ -401,10 +402,10 @@ button{cursor:pointer}button.on{background:#0e7490;border-color:var(--acc)}
       <button id="pOut">外（負け）を見る</button><button id="pIn">内（勝ち）を見る</button><span class="vs" id="pVs"></span><span class="st" id="pairSt"></span></div>
     <div class="row"><span class="st">外はなぜ入らない？</span><div class="chips" id="pairWhy"></div></div>
     <input id="pairNote" style="width:100%;box-sizing:border-box" placeholder="外はなぜ入らないか（一言）" maxlength="300">
-  </div><div class="row" id="rpBar"><button id="rpOn" title="右側を隠して 1 本ずつ進める">▶ リプレイ</button><input type="date" id="rpDate" title="リプレイの開始日">
+  </div><div class="row" id="rpBar"><button id="rpOn" title="押してからチャート上の開始位置を押す（縦線）">▶ リプレイ</button><button id="rpCont" hidden title="前回止めた所から再開">続きから</button>
     <span id="rpCtl" hidden><button data-rs="-1" title="1 本戻る（今の時間足）">◀ 1本</button><button data-rs="1" title="1 本進める（今の時間足）">1本 ▶</button><button data-rh="4" title="4 時間進める">H4 ▶</button><button data-rh="24" title="1 日進める">1日 ▶</button>
     <b id="rpNow" style="font-variant-numeric:tabular-nums"></b><button id="rpEnd" title="選んだ線を、この時点で役目が終わった線にする（記録は残る）">選んだ線を終わりに</button></span>
-    <label class="st"><input type="checkbox" id="dowShow" checked> H4 ダウ（自動）</label></div>
+    <span class="st">ダウ（自動）</span><span id="dowTf"><button data-dtf="D1">日足</button><button data-dtf="H4" class="on">H4</button><button data-dtf="H1">H1</button><button data-dtf="M15">M15</button></span></div>
   <canvas id="cv"></canvas><div class="st" id="range"></div></div>
   <div class="side" style="display:flex;flex-direction:column;gap:10px;min-width:0">
     <div class="card" id="zBox" hidden><h2>自動ゾーンの確認（エリア外）</h2>
@@ -475,7 +476,7 @@ const bars = () => { const B = fullBars(); if (!B || !S.rp.on) return B; const n
 const alive = l => S.rp.on ? (l.rt != null && l.rt <= S.rp.t && (l.rend == null || l.rend > S.rp.t)) : l.rend == null;
 const chart = ChartCore.create($('cv'), {
   key: () => S.sym + '|' + S.tf, bars, tf: () => S.tf, lines: objs, hist: () => (S.hist[S.sym] = S.hist[S.sym] || {}),
-  focus: () => S.focus, vis: alive, overlay: (x, G) => { drawDow(x, G); if (S.rp.on) return; drawEA(x, G); drawPair(x, G); drawNew(x, G); drawZone(x, G); }, softDelete: () => false, changed: () => { rpStamp(); stamp(); saveSoon(); renderSel(); renderList(); },
+  focus: () => S.focus, vis: alive, tap: (t) => rpTap(t), overlay: (x, G) => { drawDow(x, G); drawPick(x, G); if (S.rp.on) return; drawEA(x, G); drawPair(x, G); drawNew(x, G); drawZone(x, G); }, softDelete: () => false, changed: () => { rpStamp(); stamp(); saveSoon(); renderSel(); renderList(); },
   picked: k => { S.pick = k; renderSel(); renderList(); }, empty: () => S.data[S.sym] ? 'データなし' : 'チャートを読み込み中…'});
 // ---------------------------------------------------------------- replay (2026-12-21, user)
 function rpStamp() { for (const l of objs()) { if (l.rt != null || l.hs) continue; if (S.rp.on) { l.rt = S.rp.t; l.rtf = S.tf; } else l.hs = 1; } }
@@ -483,28 +484,52 @@ function rpShow() { $('rpCtl').hidden = !S.rp.on; $('rpOn').textContent = S.rp.o
   $('rpNow').textContent = S.rp.on ? '今：' + tstr(S.rp.t).slice(0, 16) + '（日本時間）' : ''; try { localStorage.setItem('rp_' + S.sym, String(S.rp.t)); } catch (e) {} }
 function rpStart(t) { S.rp.on = true; S.rp.t = t; S.rpCache = null; chart.select(-1); S.focus = {a: t - SPAN[S.tf] * 1440, b: t}; chart.resetView(); rpShow(); renderSel(); }
 function rpMove(dt) { const B0 = bars(), n0 = B0 ? B0.T.length : 0; S.rp.t += dt; S.rpCache = null; const B1 = bars(); chart.follow((B1 ? B1.T.length : 0) - n0, n0); rpShow(); }
+// start: press 「▶ リプレイ」, then press the chart — that bar and everything right of it are hidden (a vertical line follows the mouse)
+function rpSaved() { try { return +localStorage.getItem('rp_' + S.sym) || null; } catch (e) { return null; } }
+function rpPickShow() { $('rpOn').textContent = S.rp.pick ? '× やめる' : '▶ リプレイ'; $('rpOn').classList.toggle('on', !!S.rp.pick); $('rpCont').hidden = !(S.rp.pick && rpSaved());
+  if (S.rp.pick) { $('rpNow').textContent = 'チャートの開始位置を押してください（縦線の所から先を隠す）'; $('rpCtl').hidden = false; }
+  document.querySelectorAll('#rpCtl button').forEach(b => { b.hidden = !!S.rp.pick; }); chart.draw(); }
 $('rpOn').onclick = () => { if (S.rp.on) { S.rp.on = false; S.rpCache = null; chart.resetView(); rpShow(); return; }
-  let t = null; const v = $('rpDate').value; if (v) t = Date.parse(v + 'T00:00:00Z') / 60000; else { try { t = +localStorage.getItem('rp_' + S.sym) || null; } catch (e) {} }
-  if (!t) { say2('開始日を選んでください'); return; } rpStart(t); };
-$('rpDate').onchange = () => { const v = $('rpDate').value; if (v && S.rp.on) rpStart(Date.parse(v + 'T00:00:00Z') / 60000); };
+  S.rp.pick = !S.rp.pick; if (!S.rp.pick) { rpShow(); } rpPickShow(); };
+$('rpCont').onclick = () => { const t = rpSaved(); S.rp.pick = false; rpPickShow(); if (t) rpStart(t); };
+function rpTap(t) { if (!S.rp.pick) return false; S.rp.pick = false; rpPickShow(); rpStart(t); return true; }
+function drawPick(x, G) { if (!S.rp.pick) return; const c = chart.cross(); if (!c) return; const i = Math.max(0, Math.min(G.n - 1, Math.round(G.toI(c.x)))), xx = G.tx(G.T[i]);
+  x.strokeStyle = '#f59e0b'; x.lineWidth = 2; x.setLineDash([]); x.beginPath(); x.moveTo(xx, 0); x.lineTo(xx, G.H - G.padB); x.stroke(); x.lineWidth = 1;
+  x.fillStyle = 'rgba(245,158,11,.10)'; x.fillRect(xx, 0, G.W - G.padR - xx, G.H - G.padB); x.fillStyle = '#f59e0b'; x.font = '11px sans-serif'; x.fillText('ここから先を隠す ' + tstr(G.T[i]).slice(0, 16), xx + 4, 14); }
+// step buttons: one step on press, then keep stepping while held
+let rpHold = null;
+function rpStep(b) { if (b.dataset.rs) rpMove(+b.dataset.rs * TFM[S.tf]); else if (b.dataset.rh) rpMove(+b.dataset.rh * 60); }
+function rpStop() { if (rpHold) { clearTimeout(rpHold); rpHold = null; } }
+$('rpCtl').addEventListener('pointerdown', e => { const b = e.target.closest('button[data-rs],button[data-rh]'); if (!b || e.button > 0) return; e.preventDefault(); rpStop(); rpStep(b);
+  const loop = () => { rpStep(b); rpHold = setTimeout(loop, 70); }; rpHold = setTimeout(loop, 400); });
+['pointerup', 'pointerleave', 'pointercancel', 'blur'].forEach(ev => $('rpCtl').addEventListener(ev, rpStop, true)); addEventListener('pointerup', rpStop);
+$('rpCtl').addEventListener('contextmenu', e => { if (e.target.closest('button[data-rs],button[data-rh]')) e.preventDefault(); });
 $('rpCtl').onclick = e => { const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.rs) rpMove(+b.dataset.rs * TFM[S.tf]); else if (b.dataset.rh) rpMove(+b.dataset.rh * 60);
+  if (b.dataset.rs || b.dataset.rh) { if (e.detail === 0) rpStep(b); return; }
   else if (b.id === 'rpEnd') { const l = selObj(); if (!l) { say2('先に線を選んでください'); return; } l.rend = S.rp.t; l.at2 = ChartCore.nowJ(); chart.select(-1); saveSoon(); renderList(); chart.draw(); } };
 addEventListener('keydown', e => { if (!S.rp.on || /INPUT|TEXTAREA|SELECT/.test((e.target || {}).tagName || '')) return;
   if (e.key === 'ArrowRight' && !e.ctrlKey) { e.preventDefault(); rpMove(TFM[S.tf]); } else if (e.key === 'ArrowLeft' && !e.ctrlKey) { e.preventDefault(); rpMove(-TFM[S.tf]); } });
 function say2(t) { $('rpNow').textContent = t; $('rpCtl').hidden = false; setTimeout(rpShow, 1800); }
-// H4 Dow overlay: confirmed swings and the protected low / high, as known at the cursor (or at the right edge of the view)
-async function loadDow(sym) { if (sym in S.dow) return; S.dow[sym] = null; try { const r = await fetch('data/dow_' + sym + '.json'); if (r.ok) S.dow[sym] = await r.json(); } catch (e) {} chart.draw(); }
-$('dowShow').onchange = () => chart.draw();
+// Dow overlay per timeframe (D1 / H4 / H1 / M15 buttons, any chart TF): confirmed swings and the protected low / high, as known at the cursor (or the right edge)
+const DOWC = {D1: '#ef4444', H4: '#22c55e', H1: '#38bdf8', M15: '#f472b6'}, DOWN = {D1: '日足', H4: 'H4', H1: 'H1', M15: 'M15'};
+S.dowOn = (() => { try { const v = JSON.parse(localStorage.getItem('dowOn') || 'null'); if (v) return v; } catch (e) {} return {H4: true}; })();
+function dowBtns() { document.querySelectorAll('#dowTf button').forEach(b => { const on = !!S.dowOn[b.dataset.dtf]; b.classList.toggle('on', on); b.style.borderColor = on ? DOWC[b.dataset.dtf] : ''; b.style.background = on ? DOWC[b.dataset.dtf] + '44' : ''; }); }
+async function loadDow(sym, tf) { const k = sym + '_' + tf; if (k in S.dow) return; S.dow[k] = null; try { const r = await fetch('data/dow_' + k + '.json'); if (r.ok) S.dow[k] = await r.json(); } catch (e) {} chart.draw(); }
+function loadDows(sym) { for (const tf in S.dowOn) if (S.dowOn[tf]) loadDow(sym, tf); }
+$('dowTf').onclick = e => { const b = e.target.closest('button'); if (!b) return; const tf = b.dataset.dtf; S.dowOn[tf] = !S.dowOn[tf]; try { localStorage.setItem('dowOn', JSON.stringify(S.dowOn)); } catch (er) {} dowBtns(); if (S.dowOn[tf]) loadDow(S.sym, tf); chart.draw(); };
+dowBtns();
+const upTo = (A, k, t) => { let lo = 0, hi = A.length; while (lo < hi) { const m = (lo + hi) >> 1; if (A[m][k] <= t) lo = m + 1; else hi = m; } return lo; };
 function drawDow(x, G) {
-  const D = S.dow[S.sym]; if (!D || !$('dowShow').checked) return; const now = S.rp.on ? S.rp.t : G.T[G.n - 1] + TFM[S.tf], a = G.toT(0), b = G.toT(G.W - G.padR);
-  const pv = new Map(); for (const r of D.piv) { if (r[4] > now) break; pv.set(r[0], r); }
-  x.font = '10px sans-serif'; x.setLineDash([]);
-  for (const r of pv.values()) { if (r[2] < a - 2000 || r[2] > b) continue; const xx = G.tx(r[2]), yy = G.Y(r[3]); x.fillStyle = '#22c55e'; x.beginPath(); x.arc(xx, yy + (r[1] > 0 ? -5 : 5), 2.6, 0, 7); x.fill(); }
-  let st = null; for (const r of D.st) { if (r[0] > now) break; st = r; }
-  if (st) { const yy = G.Y(st[2]), x0 = Math.max(0, G.tx(st[3])), R = G.W - G.padR; x.strokeStyle = st[1] > 0 ? '#22c55e' : '#f97316'; x.setLineDash([2, 4]); x.lineWidth = 1.3;
-    x.beginPath(); x.moveTo(x0, yy); x.lineTo(R, yy); x.stroke(); x.setLineDash([]); x.lineWidth = 1; x.fillStyle = x.strokeStyle;
-    x.fillText('H4 ' + (st[1] > 0 ? '上昇・押し安値' : '下降・戻り高値') + '（自動）', Math.max(2, Math.min(R - 150, x0 + 4)), yy + (st[1] > 0 ? 12 : -4)); }
+  const now = S.rp.on ? S.rp.t : G.T[G.n - 1] + TFM[S.tf], a = G.toT(0), b = G.toT(G.W - G.padR), R = G.W - G.padR; let lab = 0;
+  for (const tf of ['D1', 'H4', 'H1', 'M15']) { const D = S.dow[S.sym + '_' + tf]; if (!S.dowOn[tf] || !D) continue; const col = DOWC[tf], rad = {D1: 4, H4: 3.2, H1: 2.6, M15: 2}[tf];
+    // pivots known by `now`; a later row with the same id relocates it. Only rows known after (a - span) can still be in view.
+    const n = upTo(D.piv, 4, now), span = {D1: 120, H4: 30, H1: 10, M15: 4}[tf] * 1440, i0 = Math.max(0, upTo(D.piv, 4, a - span) - 1), pv = new Map();
+    for (let i = i0; i < n; i++) pv.set(D.piv[i][0], D.piv[i]);
+    x.fillStyle = col; for (const r of pv.values()) { if (r[2] < a - 2000 || r[2] > b) continue; const xx = G.tx(r[2]), yy = G.Y(r[3]); x.beginPath(); x.arc(xx, yy + (r[1] > 0 ? -(rad + 3) : rad + 3), rad, 0, 7); x.fill(); }
+    const j = upTo(D.st, 0, now) - 1, st = j >= 0 ? D.st[j] : null; if (!st) continue;
+    const yy = G.Y(st[2]), x0 = Math.max(0, G.tx(st[3])); x.strokeStyle = col; x.setLineDash([2, 4]); x.lineWidth = 1.3;
+    x.beginPath(); x.moveTo(x0, yy); x.lineTo(R, yy); x.stroke(); x.setLineDash([]); x.lineWidth = 1; x.fillStyle = col; x.font = '10px sans-serif';
+    x.fillText(DOWN[tf] + ' ' + (st[1] > 0 ? '上昇・押し安値' : '下降・戻り高値') + '（自動）', Math.max(2, R - 160), yy + (st[1] > 0 ? 12 : -4)); lab++; }
 }
 // ---------------------------------------------------------------- TF / symbol / jump
 $('tfs').innerHTML = ['D1', 'H4', 'H1', 'M15'].map(t => `<button data-tf="${t}">${t === 'D1' ? '日足' : t}</button>`).join('');
@@ -523,7 +548,7 @@ async function loadSym(sym) {
   if (S.sym !== sym) return; const d = S.data[sym], f = d.from || {};
   $('goOld').hidden = !d.old; $('range').textContent = (d.old ? `古い年：2003 年からあります（2018-11 までは別データ・Forex Tester、時刻は XM に合わせ済み）　` : '') + `XM（日本時間）振り返り ${d.start} 〜 ${d.to}　前の足：日足 ${f.D1} / H4 ${f.H4} / H1 ${f.H1} / M15 ${f.M15} から`;
   let pos = null; try { pos = +localStorage.getItem('rvpos_' + sym) || null; } catch (e) {}
-  goTo(pos || startM()); renderList(); loadEA(sym); loadAuto(sym); loadPairs(sym); loadNew(sym); loadZone(sym); loadDow(sym); if (S.rp.on) { S.rp.on = false; rpShow(); } }
+  goTo(pos || startM()); renderList(); loadEA(sym); loadAuto(sym); loadPairs(sym); loadNew(sym); loadZone(sym); loadDows(sym); S.rp.pick = false; if (S.rp.on) { S.rp.on = false; rpShow(); } }
 $('goStart').onclick = () => goTo(startM());
 $('goOld').onclick = () => { const d = S.data[S.sym]; if (d && d.old) goTo(Date.parse(d.old + 'T00:00:00Z') / 60000); };
 $('goEnd').onclick = () => { S.focus = null; chart.resetView(); };
