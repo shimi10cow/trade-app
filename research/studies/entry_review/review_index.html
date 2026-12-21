@@ -465,8 +465,6 @@ const WHYG = [['押しの場所', ['推進TL', 'H4 出入口', 'H4 砦', 'H4 2�
 // 2026-12-22 (user agreed): for the pinpoint ▲▼ — what set off the entry, and where it was (one tap each, can be left empty)
 const WHYP = [['きっかけ', ['H1 調整TLブレイク', 'M15 調整TLブレイク', 'M15 ダウ転換', 'ダブルボトム・トップ', 'ラインで反発', 'その他']],
   ['場所', ['推進TL', '水平線', '前の高値・安値', 'MA', 'なし']]];
-// 2026-12-22: what a drawn line is (so the auto lines can be matched to the user's own)
-const WHYL = [['この線は', ['推進TL', '調整TL', '三角持ち合い', '水平線・レジサポ', 'その他']]];
 const WHY = WHYG.flatMap(g => g[1]).concat(WHYP.flatMap(g => g[1]).filter(w => !WHYG.some(g => g[1].includes(w))));
 const KEEP = ['eb', 'es', 'pb', 'ps', 'x', 'sl'];          // what goes to the sheet
 const SIDE = {eb: '買い', es: '売り', pb: '買い点', ps: '売り点', x: '決済', sl: '損切り'};
@@ -598,14 +596,10 @@ $('goStart').onclick = () => goTo(startM());
 $('goOld').onclick = () => { const d = S.data[S.sym]; if (d && d.old) goTo(Date.parse(d.old + 'T00:00:00Z') / 60000); };
 $('goEnd').onclick = () => { S.focus = null; chart.resetView(); };
 // ---------------------------------------------------------------- selected area: reasons + note
-$('why').innerHTML = [['a', WHYG], ['p', WHYP], ['l', WHYL]].map(([k, G]) => G.map(g => `<div class="wg" data-k="${k}"><span>${esc(g[0])}</span>` + g[1].map(w => `<button class="chip" data-w="${esc(w)}">${esc(w)}</button>`).join('') + '</div>').join('')).join('');
+$('why').innerHTML = [['a', WHYG], ['p', WHYP]].map(([k, G]) => G.map(g => `<div class="wg" data-k="${k}"><span>${esc(g[0])}</span>` + g[1].map(w => `<button class="chip" data-w="${esc(w)}">${esc(w)}</button>`).join('') + '</div>').join('')).join('');
 const selObj = () => objs()[S.pick];
 function renderSel() {
-  const l = selObj(), isLine = l && (l.type === 't' || l.type === 'b'), on = l && (KEEP.includes(l.type) || isLine); $('selEmpty').hidden = !!on; $('selBody').hidden = !on; if (!on) return;
-  if (isLine) { $('selHead').innerHTML = `${esc(ChartCore.NAME[l.type] || '線')}（${esc(l.tf || '')}）`; $('selKv').textContent = '線の種類を押してください（自動の線をあなたの線に合わせるのに使います）'; $('selAuto').textContent = ''; $('selChk').hidden = true;
-    $('why').hidden = false; document.querySelectorAll('#why .wg').forEach(g => { g.hidden = g.dataset.k !== 'l'; });
-    document.querySelectorAll('#why .wg:not([hidden]) .chip').forEach(b => b.classList.toggle('on', (l.why || []).includes(b.dataset.w)));
-    $('note').placeholder = 'この線について（自由に。引き直した理由など）'; if (document.activeElement !== $('note')) $('note').value = l.note || ''; return; }
+  const l = selObj(), on = l && KEEP.includes(l.type); $('selEmpty').hidden = !!on; $('selBody').hidden = !on; if (!on) return;
   const dig = (S.data[S.sym] || {}).dig ?? 3, r = row(l, S.sym);
   $('selHead').innerHTML = `<span class="${l.type === 'eb' || l.type === 'pb' ? 'side-b' : l.type === 'es' || l.type === 'ps' ? 'side-s' : ''}">${SIDE[l.type]}</span> ${esc(S.sym)}`;
   $('selKv').textContent = l.type === 'eb' || l.type === 'es' ? `中心 ${r[3]} / ${r[4]}　幅 ${r[9]} 時間　${r[8]}〜${r[7]}` : `${r[3]} / ${r[4]}`;
