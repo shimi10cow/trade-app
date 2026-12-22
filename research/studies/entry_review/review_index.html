@@ -416,6 +416,12 @@ button{cursor:pointer}button.on{background:#0e7490;border-color:var(--acc)}
     <button id="ptlBtn" title="推進TLを自動で表示：日足・H4 はいつも、H1 は H1・M15 を見ている時、M15 は M15 を見ている時（その時点で生きている線だけ。割れた線は点線で少し残して消す）">推進TL（自動）</button><button id="dowBtn" title="今見ている時間足のダウ（山谷と押し安値・戻り高値）を自動で表示">ダウ（自動）</button></div>
   <canvas id="cv"></canvas><div class="st" id="range"></div></div>
   <div class="side" style="display:flex;flex-direction:column;gap:10px;min-width:0">
+    <div class="card" id="lookBox"><h2>同じ形で ▲▼ がない所（<span id="lookCnt">0</span>）</h2>
+      <div class="help">チェック表が ▲▼ とほぼ同じなのに、印がない所（Claude が作った一覧。結果は出しません）。行を押すとそこへ移動し、紫の縦線が出ます。「なぜ入らない」を一言どうぞ（「分からない」「入ってもよかった」でも OK）。</div>
+      <div id="lookSel" hidden><div class="kv" id="lookTxt"></div>
+        <textarea id="lookNote" rows="3" placeholder="なぜここは入らない？" maxlength="600"></textarea><span class="st" id="lookSt"></span><div id="lookChk" class="chk"></div></div>
+      <div class="list" id="lookList" style="max-height:240px;overflow-y:auto"></div>
+    </div>
     <div class="card" id="zBox" hidden><h2>自動ゾーンの確認（エリア外）</h2>
       <div class="st" id="zSum"></div>
       <div class="help" style="margin-top:4px">価格の動きだけで自動で拾った「後から見て良かった押し目」のうち、あなたのエリアに当たらなかったものから選んだ 24 個です。<b style="color:#22d3ee">水色の帯</b>＝ゾーン（入って、0.5ATR(H4) 逆行する前に 8ATR(H4) 伸びた H1 足が続いた所）、▲＝最初の足、点線＝伸びた先（目標に届いた所）。ここで入ってもいいなら 👍、入りたくないなら 👎 と理由を一言（自動保存）。</div>
@@ -437,12 +443,6 @@ button{cursor:pointer}button.on{background:#0e7490;border-color:var(--acc)}
       <textarea id="note" rows="3" placeholder="エリアにした理由（自由に。線・形・大局など）" maxlength="600"></textarea>
       <div id="selChk" class="chk" hidden></div>
     </div></div>
-    <div class="card" id="lookBox"><h2>同じ形で ▲▼ がない所（<span id="lookCnt">0</span>）</h2>
-      <div class="help">チェック表が ▲▼ とほぼ同じなのに、印がない所（Claude が作った一覧。結果は出しません）。行を押すとそこへ移動し、紫の縦線が出ます。「なぜ入らない」を一言どうぞ（「分からない」「入ってもよかった」でも OK）。</div>
-      <div class="list" id="lookList"></div>
-      <div id="lookSel" hidden><div class="kv" id="lookTxt"></div><div id="lookChk" class="chk"></div>
-        <textarea id="lookNote" rows="3" placeholder="なぜここは入らない？" maxlength="600"></textarea><span class="st" id="lookSt"></span></div>
-    </div>
     <div class="card" id="listBox"><h2>記録したエリア（<span id="cnt">0</span>）</h2>
       <div class="flt"><select id="fSide"><option value="">売買すべて</option><option value="eb">買い</option><option value="es">売り</option></select>
         <select id="fYear"><option value="">全年</option></select><select id="fWhy"><option value="">根拠すべて</option></select></div>
