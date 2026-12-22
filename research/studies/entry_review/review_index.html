@@ -78,10 +78,10 @@ button{cursor:pointer}button.on{background:#0e7490;border-color:var(--acc)}
   const MAS = [[20, '#fbbf24'], [75, '#a78bfa'], [200, '#94a3b8']];
   const FIB = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1, 1.272, 1.618];
   const TOOLS = [['pan', '✋', '動かす'], ['t', '／', 'トレンドライン'], ['h', '―', '水平線'], ['b', '▭', 'ボックス'], 
-                 ['eb', '買', '買いエリア（四角）'], ['es', '売', '売りエリア（四角）'], ['pb', '▲', '買いの入り（ピンポイント）'], ['ps', '▼', '売りの入り（ピンポイント）'], ['tu', '⇡', 'H4 上昇転換（ここで転換と見た）'], ['td', '⇣', 'H4 下降転換（ここで転換と見た）'], ['x', '⇢', '決済ライン（利確したい所）'], ['sl', '✕', '損切りライン'], ['m', '📏', '測る（保存しない）']];
+                 ['eb', '買', '買いエリア（四角）'], ['es', '売', '売りエリア（四角）'], ['pb', '▲', '買いの入り（ピンポイント）'], ['ps', '▼', '売りの入り（ピンポイント）'], ['tu', '⇡', '目線：買い（ここから買いで見る）'], ['td', '⇣', '目線：売り（ここから売りで見る）'], ['tn', '↔', '目線：様子見（買いでも売りでも見ていない）'], ['x', '⇢', '決済ライン（利確したい所）'], ['sl', '✕', '損切りライン'], ['m', '📏', '測る（保存しない）']];
   const XLEN = 150;                                                                           // review page: exit / stop lines are short (px)
   const NEED = {t: 2, b: 2, fib: 2, m: 2, pc: 3, eb: 2, es: 2};                              // points per tool (others: 1)
-  const NAME = {h: '水平線', t: 'トレンドライン', b: 'ボックス', pc: '平行チャネル', fib: 'フィボナッチ', txt: 'テキスト', eb: '買いエリア', es: '売りエリア', pb: '買いの入り', ps: '売りの入り', tu: 'H4 上昇転換', td: 'H4 下降転換', x: '決済ライン', sl: '損切りライン'};
+  const NAME = {h: '水平線', t: 'トレンドライン', b: 'ボックス', pc: '平行チャネル', fib: 'フィボナッチ', txt: 'テキスト', eb: '買いエリア', es: '売りエリア', pb: '買いの入り', ps: '売りの入り', tu: '目線：買い', td: '目線：売り', tn: '目線：様子見', x: '決済ライン', sl: '損切りライン'};
   const nowJ = () => { const d = new Date(Date.now() + 9 * 3600e3); return d.toISOString().slice(0, 16).replace('T', ' '); };
   const tstr = m => { if (m == null) return '—'; const d = new Date(m * 60000); return d.toISOString().slice(0, 16).replace('T', ' '); };
   const eaName = l => l.kind === 'prot' || l.kind === 'fortress' ? TFN[l.tf || 'H4'] + ' 砦' : l.kind === 'gateway' ? TFN[l.tf || 'H4'] + ' 出入口' : l.kind === 'tl' ? TFN[l.tf] + ' トレンドライン' : l.kind === 'cl15' ? 'M15 調整ライン' : (EAK[l.kind] || [''])[0];
@@ -226,7 +226,7 @@ button{cursor:pointer}button.on{background:#0e7490;border-color:var(--acc)}
       ohlc.innerHTML = `${tstr(T[j]).slice(0, 16)}  始 ${f(O[j])}  高 ${f(Hi[j])}  安 ${f(Lo[j])}  終 ${f(Cl[j])}<div style="font-size:10px;opacity:.85">MA ${MAS.map(([p, c]) => sw(c, p)).join(' ')} ｜ 線 ${['D1', 'H4', 'H1', 'M15'].map(k => sw(TFC[k], TFN[k])).join(' ')}</div>`;
       placePop();
     }
-    function col(l) { return l.type === 'ea' ? ((EAK[l.kind] || ['', ''])[1] || TFC[l.tf || 'H4'] || '#e2e8f0') : l.type === 'eb' || l.type === 'pb' || l.type === 'tu' ? '#f43f5e' : l.type === 'es' || l.type === 'ps' || l.type === 'td' ? '#3b82f6' : l.type === 'x' ? '#fbbf24' : l.type === 'sl' ? '#f87171' : (TFC[l.tf] || '#e2e8f0'); }
+    function col(l) { return l.type === 'ea' ? ((EAK[l.kind] || ['', ''])[1] || TFC[l.tf || 'H4'] || '#e2e8f0') : l.type === 'tn' ? '#a3a3a3' : l.type === 'eb' || l.type === 'pb' || l.type === 'tu' ? '#f43f5e' : l.type === 'es' || l.type === 'ps' || l.type === 'td' ? '#3b82f6' : l.type === 'x' ? '#fbbf24' : l.type === 'sl' ? '#f87171' : (TFC[l.tf] || '#e2e8f0'); }
     function pts(l) { const G = C.G; return [[G.tx(l.t1), G.Y(l.p1)], [G.tx(l.t2), G.Y(l.p2)]]; }
     function ray(ax, ay, bx, by) { const R = C.G.W - C.G.padR; if (Math.abs(bx - ax) < 0.5) return [bx, by]; const k = (by - ay) / (bx - ax); return bx >= ax ? [R, ay + k * (R - ax)] : [0, ay - k * ax]; }
     function obj(x, l, sel, pend) {
@@ -252,8 +252,8 @@ button{cursor:pointer}button.on{background:#0e7490;border-color:var(--acc)}
       else if (l.type === 'eb' || l.type === 'es') { const e = ell(l), up = l.type === 'eb'; x.setLineDash([]);       // 2026-12-19 (user): an area, not a point
         x.beginPath(); x.rect(e.cx - e.rx, e.cy - e.ry, 2 * e.rx, 2 * e.ry);  /* 2026-12-20 (user): a box, as it is judged */ x.globalAlpha = 0.18; x.fill(); x.globalAlpha = 1; x.stroke();
         lab((up ? '買い' : '売り') + (l.note ? ' ' + l.note : ''), e.cx - e.rx, up ? e.cy + e.ry + 13 : e.cy - e.ry - 4); }
-      else if (l.type === 'tu' || l.type === 'td') { const xx = tx(l.t1); x.setLineDash([]); x.lineWidth = sel ? 3 : 2;   // 2026-12-22 (user): where they saw the H4 trend turn
-        x.beginPath(); x.moveTo(xx, 0); x.lineTo(xx, C.G.H - C.G.padB); x.stroke(); x.lineWidth = 1; x.font = '11px sans-serif'; x.fillText(l.type === 'tu' ? 'H4 上昇転換' : 'H4 下降転換', xx + 4, 42); x.font = '10px sans-serif'; }
+      else if (l.type === 'tu' || l.type === 'td' || l.type === 'tn') { const xx = tx(l.t1); x.setLineDash([]); x.lineWidth = sel ? 3 : 2;   // 2026-12-22 (user): where they saw the H4 trend turn
+        x.font = '11px sans-serif'; if (l.type === 'tn') x.setLineDash([6, 4]); x.beginPath(); x.moveTo(xx, 0); x.lineTo(xx, C.G.H - C.G.padB); x.stroke(); x.setLineDash([]); x.lineWidth = 1; x.fillText(l.type === 'tu' ? '目線：買い' : l.type === 'td' ? '目線：売り' : '目線：様子見', xx + 4, 42); x.font = '10px sans-serif'; }
       else if (l.type === 'pb' || l.type === 'ps') { const xx = tx(l.t1), yy = Y(l.p1), up = l.type === 'pb', d = up ? 1 : -1; x.setLineDash([]);   // 2026-12-21 (user): pinpoint entry
         x.beginPath(); x.moveTo(xx, yy + d * 2); x.lineTo(xx - 7, yy + d * 14); x.lineTo(xx + 7, yy + d * 14); x.closePath(); x.fill();
         if (sel) { x.strokeStyle = '#fff'; x.stroke(); } if (l.note) lab(l.note, xx + 9, yy + d * 14); }
@@ -279,7 +279,7 @@ button{cursor:pointer}button.on{background:#0e7490;border-color:var(--acc)}
       if (l.type === 'h' || l.type === 'ea') return q.x >= (l.t1 != null ? Math.max(0, tx(l.t1)) : 0) - 8 ? Math.abs(Y(l.p1) - q.y) : Infinity;
       if (l.type === 'eb' || l.type === 'es') { const e = ell(l), dx = Math.abs(q.x - e.cx) - e.rx, dy = Math.abs(q.y - e.cy) - e.ry;       // inside: picked
         return dx <= 0 && dy <= 0 ? Math.min(6, -Math.max(dx, dy)) : Math.hypot(Math.max(dx, 0), Math.max(dy, 0)); }
-      if (l.type === 'tu' || l.type === 'td') return Math.abs(q.x - tx(l.t1)) - 2;
+      if (l.type === 'tu' || l.type === 'td' || l.type === 'tn') return Math.abs(q.x - tx(l.t1)) - 2;
       if (l.type === 'pb' || l.type === 'ps') { const d = l.type === 'pb' ? 1 : -1; return Math.hypot(q.x - tx(l.t1), q.y - (Y(l.p1) + d * 9)) - 4; }
       if (l.type === 'txt') { const xx = tx(l.t1), yy = Y(l.p1); return q.x >= xx - 4 && q.x <= xx + 90 && q.y >= yy - 16 && q.y <= yy + 4 ? 2 : Infinity; }
       if (l.t2 == null) return Infinity;
@@ -345,7 +345,7 @@ button{cursor:pointer}button.on{background:#0e7490;border-color:var(--acc)}
       else if (C.pend._n === 1) { C.pend.t2 = tm; C.pend.p2 = pr; C.pend._n = 2; if (need === 3) { C.pend.d = 0; say('幅の位置を押す'); draw(); return; } }
       else if (C.pend._n === 2 && C.pend.type === 'pc') { const k = (tm - C.pend.t1) / Math.max(1, C.pend.t2 - C.pend.t1); C.pend.d = pr - (C.pend.p1 + (C.pend.p2 - C.pend.p1) * k); }
       const l = C.pend; delete l._n; delete l._live; l.id = newId(); C.pend = null; snap(); L().push(l); host.changed && host.changed();
-      C.mode = 'pan'; say(''); toolbar(); if (l.type === 'tu' || l.type === 'td') { select(-1); draw(); return; }   // turn marks: back to pan, nothing selected
+      C.mode = 'pan'; say(''); toolbar(); if (l.type === 'tu' || l.type === 'td' || l.type === 'tn') { select(-1); draw(); return; }   // turn marks: back to pan, nothing selected
       select(L().length - 1, q); draw();
     });
     cv.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && !p) { C.cross = null; draw(); } });
@@ -472,11 +472,11 @@ const WHYP = [['きっかけ', ['H1 調整TLブレイク', 'M15 調整TLブレ�
 const WHY = WHYG.flatMap(g => g[1]).concat(WHYP.flatMap(g => g[1]).filter(w => !WHYG.some(g => g[1].includes(w))));
 const KEEP = ['eb', 'es', 'pb', 'ps', 'x', 'sl'];          // what goes to the sheet
 const SIDE = {eb: '買い', es: '売り', pb: '買い点', ps: '売り点', x: '決済', sl: '損切り'};
-const SYMS = ['USDJPY', 'EURUSD', 'GBPUSD', 'AUDUSD', 'NZDUSD', 'USDCAD', 'USDCHF', 'EURJPY', 'GBPJPY', 'AUDJPY', 'NZDJPY', 'CADJPY', 'CHFJPY', 'EURAUD', 'EURNZD', 'GBPAUD',
+const SYMS = ['EURUSD', 'USDJPY', 'GBPUSD', 'AUDUSD', 'NZDUSD', 'USDCAD', 'USDCHF', 'EURJPY', 'GBPJPY', 'AUDJPY', 'NZDJPY', 'CADJPY', 'CHFJPY', 'EURAUD', 'EURNZD', 'GBPAUD',
   'AUDCAD', 'AUDCHF', 'CADCHF', 'NZDCAD', 'NZDCHF', 'GOLD', 'SILVER', 'BTCUSD', 'US500', 'US30', 'US100', 'JP225'];
 const SPAN = {D1: 120, H4: 25, H1: 6, M15: 1.5};   // days shown when jumping
 const $ = id => document.getElementById(id);
-const S = {rp: {on: false, t: 0}, dow: {}, sym: 'USDJPY', tf: 'H4', data: {}, dec: {}, objs: {}, hist: {}, focus: null, pick: -1, saved: {}, db: null, mcp: null};
+const S = {rp: {on: false, t: 0}, dow: {}, sym: 'EURUSD', tf: 'H4', data: {}, dec: {}, objs: {}, hist: {}, focus: null, pick: -1, saved: {}, db: null, mcp: null};
 const tstr = ChartCore.tstr;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 function decX(e, dig) { if (!e || !e[0]) return null; const n = e[0].length, k = Math.pow(10, dig), T = new Array(n), O = new Array(n), H = new Array(n), L = new Array(n), C = new Array(n);
