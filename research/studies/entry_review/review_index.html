@@ -345,8 +345,8 @@ button{cursor:pointer}button.on{background:#0e7490;border-color:var(--acc)}
       else if (C.pend._n === 1) { C.pend.t2 = tm; C.pend.p2 = pr; C.pend._n = 2; if (need === 3) { C.pend.d = 0; say('幅の位置を押す'); draw(); return; } }
       else if (C.pend._n === 2 && C.pend.type === 'pc') { const k = (tm - C.pend.t1) / Math.max(1, C.pend.t2 - C.pend.t1); C.pend.d = pr - (C.pend.p1 + (C.pend.p2 - C.pend.p1) * k); }
       const l = C.pend; delete l._n; delete l._live; l.id = newId(); C.pend = null; snap(); L().push(l); host.changed && host.changed();
-      if (l.type === 'tu' || l.type === 'td') { draw(); return; }      // stay in the tool so turns can be placed one after another
-      C.mode = 'pan'; say(''); toolbar(); select(L().length - 1, q); draw();
+      C.mode = 'pan'; say(''); toolbar(); if (l.type === 'tu' || l.type === 'td') { select(-1); draw(); return; }   // turn marks: back to pan, nothing selected
+      select(L().length - 1, q); draw();
     });
     cv.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && !p) { C.cross = null; draw(); } });
     cv.addEventListener('wheel', e => { e.preventDefault(); if (!C.G) return; const q = pos(e); if (e.ctrlKey || Math.abs(e.deltaY) >= Math.abs(e.deltaX)) zoom(e.deltaY > 0 ? 1.12 : 0.89, C.G.toI(q.x) - C.G.i0);
