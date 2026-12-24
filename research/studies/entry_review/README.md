@@ -17,3 +17,10 @@ Scripts read the data folders under REVIEW_SP (xmbars/, bb/, dbdump/). Bars and 
 3. `python3 compare.py SYM` (EA trades by position: in / just before / after 1d / 1-3d / 3-14d / opposite / unrelated, and per area the first EA)
 4. `python3 late_feat.py SYM` (what the EA sees at a too-late entry vs an in-area one)
 Backtests: `btsym.py DIR DAYS SYM` (the symbol's own EAs), `btx.py DIR DAYS TO FROM` (another symbol's rules, research only); `ea_export.py SYM` -> the page's EA trades.
+
+## Rebuilding the scratch data after a new container (2026-12-24)
+Scripts read `SP=/tmp/claude-0/-home-user-trade-app/13978ff6-6519-5f05-b953-f01dd0dd89a9/scratchpad`; point it at the new scratchpad with a symlink.
+- `EURUSD_long_server.pkl` = `/home/user/trade-app/EURUSD_m1_M5.csv.gz` (M5, server time, 2003-05 on) with columns o,h,l,c.
+- `review/` = the artifact's files (read_file with paths): index.html, data/check_EURUSD.json, data/dow_EURUSD_*.json, data/ptl_EURUSD.json.
+- `long20/ptl_H4_1.0_0.json` = the H4 rows of data/ptl_EURUSD.json; `db10/all.json` = the EURUSD docs of the `areas` collection (objs).
+- `page/index.html` = the live page as served (2026-12-24); the older split files (head.html, app.html, chart_core_rv.js) are out of date.
