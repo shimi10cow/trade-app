@@ -6,12 +6,24 @@ The pullback ends at the trigger, when price goes 1 ATR4 through the level, or a
 import collections
 exec(open('/tmp/claude-0/-home-user-trade-app/13978ff6-6519-5f05-b953-f01dd0dd89a9/scratchpad/long20/cand_v1.py').read().split("for src in")[0])
 import sys
-PREV=sys.argv[1] if len(sys.argv)>1 else 'all'
+PREV=sys.argv[1] if len(sys.argv)>1 else 'all'; EXT=float(sys.argv[2]) if len(sys.argv)>2 else 1.0
+SH=DW['H1']['st']
+def h1tr(t): k=SK['H1'].searchsorted(t,'right')-1; return SH[k][1]
 _lv=levels
 def levels(v,t):
     L=_lv(v,t)
     if PREV=='all': return L
     pre=[x for x in L if x[1]=='前の高値']; oth=[x for x in L if x[1]!='前の高値']
+    if PREV=='rm':                       # return move only (12/23 comments): clearly broken, price then went >=EXT ATR4 beyond, and now the H1 Dow is against the view (a real correction)
+        j=HJ.searchsorted(t,'right')-1; ok=[]
+        for p,k in pre:
+            r=[q for q in P4[:PK['H4'].searchsorted(t,'right')] if q[1]==v and abs(q[3]-p)<1e-9][-1]
+            k0=HJ.searchsorted(r[4]); bx=np.nonzero(v*(Hc[k0:j+1]-p)>0)[0]
+            if not len(bx): continue
+            kb=k0+bx[0]; far=(Hh[kb:j+1].max()-p) if v>0 else (p-Hl[kb:j+1].min())
+            if far>=EXT*A4[j] and h1tr(t)==-v: ok.append((p,k))
+        pre=ok[-1:]
+        return oth+pre
     if not pre: return oth
     # only the most recently broken previous high (the one closest to price on the view side)
     j=HJ.searchsorted(t,'right')-1; c=Hc[j]; best=min(pre,key=lambda x:v*(c-x[0]) if v*(c-x[0])>=-0.3*A4[j] else 9e9)
