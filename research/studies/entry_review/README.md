@@ -20,7 +20,7 @@ Backtests: `btsym.py DIR DAYS SYM` (the symbol's own EAs), `btx.py DIR DAYS TO F
 
 ## Rebuilding the scratch data after a new container (2026-12-24)
 Scripts read `SP=/tmp/claude-0/-home-user-trade-app/13978ff6-6519-5f05-b953-f01dd0dd89a9/scratchpad`; point it at the new scratchpad with a symlink.
-- `EURUSD_long_server.pkl` = `/home/user/trade-app/EURUSD_m1_M5.csv.gz` (M5, server time, 2003-05 on) with columns o,h,l,c.
+- `EURUSD_long_server.pkl` = `/home/user/trade-app/EURUSD_m1_M5.csv.gz` (M5, 2003-05 on) with columns o,h,l,c. **The CSV is in UTC: add 2 hours, 3 hours while New York is on daylight time, to get server time** (checked: the page's M15 Dow pivots then match the bars 225/227; without it every time is 2-3 hours off).
 - `review/` = the artifact's files (read_file with paths): index.html, data/check_EURUSD.json, data/dow_EURUSD_*.json, data/ptl_EURUSD.json.
 - `long20/ptl_H4_1.0_0.json` = the H4 rows of data/ptl_EURUSD.json; `db10/all.json` = the EURUSD docs of the `areas` collection (objs).
 - `page/index.html` = the live page as served (2026-12-24); the older split files (head.html, app.html, chart_core_rv.js) are out of date.
