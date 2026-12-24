@@ -611,7 +611,10 @@ function renderLook() { const C = S.chk[S.sym], xs = C ? C.look : []; $('lookCnt
   const x = S.lookSel; $('lookSel').hidden = !x; if (!x) return;
   $('lookTxt').innerHTML = `<b>${x.s > 0 ? '買' : '売'} ${tstr(x.t).slice(0, 16)}</b>　${x.q ? esc(x.q) : '自動の下書き：' + esc(x.text)}`; $('lookChk').innerHTML = chkHtml(x.items);
   $('lookQ').hidden = !x.ln; if (document.activeElement !== $('lookNote')) $('lookNote').value = (S.wn[x.id] || {}).note || ''; }
-$('lookList').onclick = e => { const tr = e.target.closest('tr'); if (!tr) return; const C = S.chk[S.sym]; S.lookSel = C.look.find(x => x.id === tr.dataset.id); if (S.rp.on) { S.rp.on = false; S.rpCache = null; rpShow(); } goTo(S.lookSel.t); renderLook(); };
+$('lookList').onclick = e => { const tr = e.target.closest('tr'); if (!tr) return; const C = S.chk[S.sym]; S.lookSel = C.look.find(x => x.id === tr.dataset.id); const L = S.lookSel;
+  // 2026-12-24 (user): a line check opens in replay at the mark's time, on the line's timeframe, so only what could be seen then is on the chart
+  if (L.ln) { const tf = L.kind.includes('日足') ? 'D1' : 'H4'; if (S.tf !== tf) { S.tf = tf; tfBtns(); } S.rpCache = null; rpStart(L.t); renderLook(); return; }
+  if (S.rp.on) { S.rp.on = false; S.rpCache = null; rpShow(); } goTo(S.lookSel.t); renderLook(); };
 let wnT = null;
 // 2026-12-24 (user): line check items — one tap answers 効いてる / いらない / 直す (then a word on where)
 document.querySelectorAll('#lookQ button').forEach(b => b.onclick = () => { const n = $('lookNote'); n.value = b.dataset.q + (n.value && !/^(効いてる|いらない|直す：)/.test(n.value) ? ' ' + n.value : n.value.replace(/^(効いてる|いらない|直す：)\s*/, '')); n.oninput(); if (b.dataset.q === '直す：') n.focus(); });
