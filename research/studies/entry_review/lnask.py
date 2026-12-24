@@ -40,8 +40,9 @@ for it in items[:15]:
     r=it['r']; tf='日足' if it['tf']=='D1' else 'H4'
     q=(f"{tf} の{it['kd']}（自動）。チャートに紫の太線で出しています（{f(r[2])} と {f(r[4])} を結ぶ線、出ていた間だけ。割れた後は点線）。気になった理由：" + ' ／ '.join(it['why2']) +
        "。「効いてる」「いらない」「直す」のどれか（直すなら、どこを結ぶか一言か、線を引いてください）")
-    L.append(dict(id=f"EURUSD-T{it['kd'][:2]}{it['tf']}{r[2]}",t=int(it['t']),s=it['s'],kind=f"線の確認（{tf} {it['kd']}）",q=q,text=q,items=[[it['kd'],True]],
-                  ln=dict(ta=r[2],pa=r[3],tb=r[4],pb=r[5],t0=r[0],t1=r[1],br=r[7])))
+    pk=('c:' if it['kd']=='調整TL' else '')+f"{it['tf']}:{r[2]}:{r[4]}"
+    L.append(dict(id=f"EURUSD-T{'C' if it['kd']=='調整TL' else 'P'}{it['tf']}{r[2]}x{r[4]}",t=int(it['t']),s=it['s'],kind=f"線の確認（{tf} {it['kd']}）",q=q,text=q,items=[[it['kd'],True]],
+                  ln=dict(ta=r[2],pa=r[3],tb=r[4],pb=r[5],t0=r[0],t1=r[1],br=r[7],pk=pk)))
     print(L[-1]['kind'],f(r[2]),'→',f(r[4]),'|',' ／ '.join(it['why2']))
 Pf=f'{SP}/review/data/check_EURUSD.json'; Jc=json.load(open(Pf)); Jc['look']=L+[x for x in Jc['look'] if not x['id'].startswith('EURUSD-T')]; json.dump(Jc,open(Pf,'w'),ensure_ascii=False)
 print(len(items),'本のうち',len(L),'本')

@@ -495,7 +495,9 @@ const bars = () => { const B = fullBars(); if (!B || !S.rp.on) return B; const n
 // 2026-12-24 (user): hide the lines drawn before a cut-off time (set on the first press) so a new replay starts clean; nothing is deleted
 S.hideOld = (() => { try { return localStorage.getItem('hideOld') === '1'; } catch (e) { return false; } })(); S.hideBefore = (() => { try { return localStorage.getItem('hideBefore') || ''; } catch (e) { return ''; } })();
 const OLDT = ['t', 'b', 'eb', 'es', 'x'];
-const alive = l => l.no ? false : (S.hideOld && S.hideBefore && OLDT.includes(l.type) && String(l.at || '') < S.hideBefore) ? false : S.rp.on ? (l.rt != null && l.rt <= S.rp.t && (l.rend == null || l.rend > S.rp.t)) : l.rend == null;
+// 2026-12-24 (user): while a line check is open, nothing else is drawn but that line (and your own take-over of it)
+const lnOnly = () => S.rp.on && S.lookSel && S.lookSel.ln;
+const alive = l => lnOnly() ? (!l.no && l.pk === S.lookSel.ln.pk) : l.no ? false : (S.hideOld && S.hideBefore && OLDT.includes(l.type) && String(l.at || '') < S.hideBefore) ? false : S.rp.on ? (l.rt != null && l.rt <= S.rp.t && (l.rend == null || l.rend > S.rp.t)) : l.rend == null;
 const chart = ChartCore.create($('cv'), {
   key: () => S.sym + '|' + S.tf, bars, tf: () => S.tf, lines: objs, hist: () => (S.hist[S.sym] = S.hist[S.sym] || {}),
   focus: () => S.focus, vis: alive, tap: (t, q) => rpTap(t) || ptlTap(q), overlay: (x, G) => { drawPtl(x, G); drawDow(x, G); drawPick(x, G); drawLook(x, G); drawTurns(x, G); if (S.rp.on) return; drawEA(x, G); drawPair(x, G); drawNew(x, G); drawZone(x, G); }, softDelete: l => { if (l.src !== 'ptl' && l.src !== 'ctl') return false; l.no = ChartCore.nowJ(); if (S.rp.on) l.not = S.rp.t; return true; }, changed: () => { rpStamp(); stamp(); saveSoon(); renderSel(); renderList(); },
@@ -562,7 +564,7 @@ ptlBtns();
 function oldBtns() { $('oldBtn').classList.toggle('on', S.hideOld); $('oldBtn').textContent = S.hideOld ? '前の線を隠し中（' + S.hideBefore.slice(5) + ' より前）' : '前の線を隠す'; }
 $('oldBtn').onclick = () => { S.hideOld = !S.hideOld; if (S.hideOld && !S.hideBefore) S.hideBefore = ChartCore.nowJ(); try { localStorage.setItem('hideOld', S.hideOld ? '1' : '0'); localStorage.setItem('hideBefore', S.hideBefore); } catch (er) {} oldBtns(); renderList(); chart.draw(); };
 oldBtns();
-function drawPtl(x, G) { if (!S.ptlOn) return; if (!(S.sym in S.ptl)) { loadPtl(S.sym); return; } const D = S.ptl[S.sym]; if (!D) return;
+function drawPtl(x, G) { if (!S.ptlOn || lnOnly()) return; if (!(S.sym in S.ptl)) { loadPtl(S.sym); return; } const D = S.ptl[S.sym]; if (!D) return;
   const now = S.rp.on ? S.rp.t : G.toT(G.W - G.padR), R = G.W - G.padR; S.ptlVis = [];
   const took = new Set(objs().filter(o => o.src === 'ptl' || o.src === 'ctl').map(o => o.pk));       // auto lines the user has taken over, or deleted as not needed (12/24: kept with l.no so they stay hidden and count as 使わなかった)
   for (const kd of ['p', 'c']) for (const tf of ['D1', 'H4', 'H1', 'M15']) { const A = (D[kd] || {})[tf] || [], k = upTo(A, 0, now) - 1, col = DOWC[tf], pre = kd === 'c' ? 'c:' : '';
@@ -580,7 +582,7 @@ function ptlTap(q) { if (!S.ptlOn || !S.ptlVis || !S.ptlVis.length) return false
   if (!best) return false; const r = best.r;
   objs().push({type: 't', tf: best.tf, t1: r[2], p1: r[3], t2: r[4], p2: r[5], at: ChartCore.nowJ(), id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), src: best.kd === 'c' ? 'ctl' : 'ptl', pk: (best.kd === 'c' ? 'c:' : '') + best.tf + ':' + r[2] + ':' + r[4]});
   rpStamp(); stamp(); saveSoon(); renderList(); chart.select(objs().length - 1); renderSel(); return true; }
-function drawDow(x, G) {
+function drawDow(x, G) { if (lnOnly()) return;
   const now = S.rp.on ? S.rp.t : G.T[G.n - 1] + TFM[S.tf], a = G.toT(0), b = G.toT(G.W - G.padR), R = G.W - G.padR; let lab = 0;
   for (const tf of [S.tf]) { const D = S.dow[S.sym + '_' + tf]; if (!S.dowOn || !D) { if (S.dowOn && !(S.sym + '_' + tf in S.dow)) loadDow(S.sym, tf); continue; } const col = DOWC[tf], rad = {D1: 4, H4: 3.2, H1: 2.6, M15: 2}[tf];
     // pivots known by `now`; a later row with the same id relocates it. Only rows known after (a - span) can still be in view.
@@ -601,7 +603,7 @@ async function loadChk(sym) { if (sym in S.chk) { renderLook(); return; } S.chk[
   renderLook(); renderSel(); chart.draw(); }
 // 2026-12-22: where the user saw the H4 trend turn (one vertical line per turn), so the auto H4 turn can be matched to theirs
 S.turns = {};
-function drawTurns(x, G) { for (const [id, v] of Object.entries(S.turns || {})) { if (v.sym !== S.sym || (S.rp.on && v.t > S.rp.t)) continue; const xx = G.tx(v.t); if (xx < 0 || xx > G.W - G.padR) continue;
+function drawTurns(x, G) { if (lnOnly()) return; for (const [id, v] of Object.entries(S.turns || {})) { if (v.sym !== S.sym || (S.rp.on && v.t > S.rp.t)) continue; const xx = G.tx(v.t); if (xx < 0 || xx > G.W - G.padR) continue;
   const c = v.s > 0 ? '#f43f5e' : '#3b82f6'; x.strokeStyle = c; x.lineWidth = 2; x.beginPath(); x.moveTo(xx, 0); x.lineTo(xx, G.H - G.padB); x.stroke(); x.lineWidth = 1;
   x.fillStyle = c; x.font = '11px sans-serif'; x.fillText(v.s > 0 ? 'H4 上昇転換' : 'H4 下降転換', xx + 4, 42); } }
 
