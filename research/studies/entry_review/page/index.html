@@ -414,7 +414,7 @@ button{cursor:pointer}button.on{background:#0e7490;border-color:var(--acc)}
   </div><div class="row" id="rpBar"><button id="rpOn" title="押してからチャート上の開始位置を押す（縦線）">▶ リプレイ</button><button id="rpCont" hidden title="前回止めた所から再開">続きから</button>
     <span id="rpCtl" hidden><button data-rs="-1" title="1 本戻る（今の時間足）">◀ 1本</button><button data-rs="1" title="1 本進める（今の時間足）">1本 ▶</button><button data-rh="4" title="4 時間進める">H4 ▶</button><button data-rh="24" title="1 日進める">1日 ▶</button>
     <b id="rpNow" style="font-variant-numeric:tabular-nums"></b><button id="rpEnd" title="選んだ線を、この時点で役目が終わった線にする（記録は残る）">選んだ線を終わりに</button></span>
-    <button id="ptlBtn" title="推進TLを自動で表示：日足・H4 はいつも、H1 は H1・M15 を見ている時、M15 は M15 を見ている時（その時点で生きている線だけ。割れた線は点線で少し残して消す）">推進TL（自動）</button><button id="dowBtn" title="今見ている時間足のダウ（山谷と押し安値・戻り高値）を自動で表示">ダウ（自動）</button></div>
+    <button id="ptlBtn" title="推進TL と調整TL を自動で表示：日足・H4・H1・M15 を全部いっしょに（その時点で生きている線だけ。割れた線は点線で少し残して消す）。線をタップすると自分の線になり、動かせる">TL（自動）</button><button id="oldBtn" title="最初に押した時より前に引いた線（線・帯・エリア・決済）を隠す。消してはいない（もう一度押すと出る）">前の線を隠す</button><button id="dowBtn" title="今見ている時間足のダウ（山谷と押し安値・戻り高値）を自動で表示">ダウ（自動）</button></div>
   <canvas id="cv"></canvas><div class="st" id="range"></div></div>
   <div class="side" style="display:flex;flex-direction:column;gap:10px;min-width:0">
     <div class="card" id="lookBox"><h2>見てほしい所（<span id="lookCnt">0</span>）</h2>
@@ -492,7 +492,10 @@ const bars = () => { const B = fullBars(); if (!B || !S.rp.on) return B; const n
   if (S.rpCache && S.rpCache.k === k) return S.rpCache.B;
   const R = {T: B.T.slice(0, n), O: B.O.slice(0, n), H: B.H.slice(0, n), L: B.L.slice(0, n), C: B.C.slice(0, n), dig: B.dig}; S.rpCache = {k, B: R}; return R; };
 // lines drawn in replay keep the cursor time when drawn (rt) and when ended (rend); in replay only those alive at the cursor are shown
-const alive = l => S.rp.on ? (l.rt != null && l.rt <= S.rp.t && (l.rend == null || l.rend > S.rp.t)) : l.rend == null;
+// 2026-12-24 (user): hide the lines drawn before a cut-off time (set on the first press) so a new replay starts clean; nothing is deleted
+S.hideOld = (() => { try { return localStorage.getItem('hideOld') === '1'; } catch (e) { return false; } })(); S.hideBefore = (() => { try { return localStorage.getItem('hideBefore') || ''; } catch (e) { return ''; } })();
+const OLDT = ['t', 'b', 'eb', 'es', 'x'];
+const alive = l => (S.hideOld && S.hideBefore && OLDT.includes(l.type) && String(l.at || '') < S.hideBefore) ? false : S.rp.on ? (l.rt != null && l.rt <= S.rp.t && (l.rend == null || l.rend > S.rp.t)) : l.rend == null;
 const chart = ChartCore.create($('cv'), {
   key: () => S.sym + '|' + S.tf, bars, tf: () => S.tf, lines: objs, hist: () => (S.hist[S.sym] = S.hist[S.sym] || {}),
   focus: () => S.focus, vis: alive, tap: (t, q) => rpTap(t) || ptlTap(q), overlay: (x, G) => { drawPtl(x, G); drawDow(x, G); drawPick(x, G); drawLook(x, G); drawTurns(x, G); if (S.rp.on) return; drawEA(x, G); drawPair(x, G); drawNew(x, G); drawZone(x, G); }, softDelete: () => false, changed: () => { rpStamp(); stamp(); saveSoon(); renderSel(); renderList(); },
@@ -550,26 +553,31 @@ dowBtns();
 const upTo = (A, k, t) => { let lo = 0, hi = A.length; while (lo < hi) { const m = (lo + hi) >> 1; if (A[m][k] <= t) lo = m + 1; else hi = m; } return lo; };
 // 2026-12-22 (user): auto propulsion lines, H4 and D1 (made by long20/mkptl.py; rows [from, to, ta, pa, tb, pb, side, broken_at])
 S.ptlOn = (() => { try { return localStorage.getItem('ptlOn') === '1'; } catch (e) { return false; } })(); S.ptl = {};
-async function loadPtl(sym) { if (sym in S.ptl) return; S.ptl[sym] = null; try { const r = await fetch('data/ptl_' + sym + '.json'); if (r.ok) S.ptl[sym] = await r.json(); } catch (e) {} chart.draw(); }
+// 2026-12-24 (user): also the auto correction lines (long20/mkctl.py, same rows), and every timeframe at once, whatever chart is shown
+async function loadPtl(sym) { if (sym in S.ptl) return; S.ptl[sym] = null; const g = async f => { try { const r = await fetch('data/' + f + '_' + sym + '.json'); return r.ok ? await r.json() : {}; } catch (e) { return {}; } };
+  const [p, c] = await Promise.all([g('ptl'), g('ctl')]); S.ptl[sym] = {p, c}; chart.draw(); }
 function ptlBtns() { $('ptlBtn').classList.toggle('on', S.ptlOn); }
 $('ptlBtn').onclick = () => { S.ptlOn = !S.ptlOn; try { localStorage.setItem('ptlOn', S.ptlOn ? '1' : '0'); } catch (er) {} ptlBtns(); chart.draw(); };
 ptlBtns();
+function oldBtns() { $('oldBtn').classList.toggle('on', S.hideOld); $('oldBtn').textContent = S.hideOld ? '前の線を隠し中（' + S.hideBefore.slice(5) + ' より前）' : '前の線を隠す'; }
+$('oldBtn').onclick = () => { S.hideOld = !S.hideOld; if (S.hideOld && !S.hideBefore) S.hideBefore = ChartCore.nowJ(); try { localStorage.setItem('hideOld', S.hideOld ? '1' : '0'); localStorage.setItem('hideBefore', S.hideBefore); } catch (er) {} oldBtns(); renderList(); chart.draw(); };
+oldBtns();
 function drawPtl(x, G) { if (!S.ptlOn) return; if (!(S.sym in S.ptl)) { loadPtl(S.sym); return; } const D = S.ptl[S.sym]; if (!D) return;
   const now = S.rp.on ? S.rp.t : G.toT(G.W - G.padR), R = G.W - G.padR; S.ptlVis = [];
-  const took = new Set(objs().filter(o => o.src === 'ptl' && !o.del).map(o => o.pk));       // auto lines the user has taken over
-  for (const tf of ['D1', 'H4'].concat(S.tf === 'H1' || S.tf === 'M15' ? ['H1'] : [], S.tf === 'M15' ? ['M15'] : [])) { const A = D[tf] || [], k = upTo(A, 0, now) - 1, col = DOWC[tf];
-    for (let i = k; i >= Math.max(0, k - 40); i--) { const r = A[i]; if (!(r[0] <= now && now < r[1]) || took.has(tf + ':' + r[2] + ':' + r[4])) continue;
+  const took = new Set(objs().filter(o => (o.src === 'ptl' || o.src === 'ctl') && !o.del).map(o => o.pk));       // auto lines the user has taken over
+  for (const kd of ['p', 'c']) for (const tf of ['D1', 'H4', 'H1', 'M15']) { const A = (D[kd] || {})[tf] || [], k = upTo(A, 0, now) - 1, col = DOWC[tf], pre = kd === 'c' ? 'c:' : '';
+    for (let i = k; i >= Math.max(0, k - 40); i--) { const r = A[i]; if (!(r[0] <= now && now < r[1]) || took.has(pre + tf + ':' + r[2] + ':' + r[4])) continue;
       const sl = (r[5] - r[3]) / (r[4] - r[2]), t2 = now, x1 = G.tx(r[2]), x2 = Math.min(R, G.tx(t2));
-      S.ptlVis.push({tf, r, x1, y1: G.Y(r[3]), x2, y2: G.Y(r[3] + sl * (t2 - r[2]))});
-      x.strokeStyle = col; x.lineWidth = {D1: 2.2, H4: 1.8, H1: 1.4, M15: 1.1}[tf]; x.setLineDash(r[7] && r[7] <= now ? [6, 5] : []);
-      x.beginPath(); x.moveTo(x1, G.Y(r[3])); x.lineTo(x2, G.Y(r[3] + sl * (t2 - r[2]))); x.stroke(); x.setLineDash([]); x.lineWidth = 1;
-      x.fillStyle = col; x.font = '10px sans-serif'; x.fillText((tf === 'D1' ? '日足' : tf) + ' 推進TL（自動）' + (r[7] && r[7] <= now ? '・割れ' : ''), Math.max(2, x2 - 140), G.Y(r[3] + sl * (t2 - r[2])) + (r[6] > 0 ? 13 : -5)); } } }
+      S.ptlVis.push({tf, r, kd, x1, y1: G.Y(r[3]), x2, y2: G.Y(r[3] + sl * (t2 - r[2]))}); x.globalAlpha = kd === 'c' ? 0.8 : 1;
+      x.strokeStyle = col; x.lineWidth = {D1: 2.2, H4: 1.8, H1: 1.4, M15: 1.1}[tf]; x.setLineDash(r[7] && r[7] <= now ? [3, 4] : []);
+      x.beginPath(); x.moveTo(x1, G.Y(r[3])); x.lineTo(x2, G.Y(r[3] + sl * (t2 - r[2]))); x.stroke(); x.setLineDash([]); x.lineWidth = 1; x.globalAlpha = 1;
+      x.fillStyle = col; x.font = '10px sans-serif'; x.fillText((tf === 'D1' ? '日足' : tf) + (kd === 'c' ? ' 調整TL（自動）' : ' 推進TL（自動）') + (r[7] && r[7] <= now ? '・割れ' : ''), Math.max(2, x2 - 140), G.Y(r[3] + sl * (t2 - r[2])) + (r[6] > 0 ? 13 : -5)); } } }
 // tap an auto line: it becomes the user's own line (same two points), selected, so it can be moved like any other line
 function ptlTap(q) { if (!S.ptlOn || !S.ptlVis || !S.ptlVis.length) return false; let best = null, bd = 8;
   for (const v of S.ptlVis) { const dx = v.x2 - v.x1, dy = v.y2 - v.y1, L2 = dx * dx + dy * dy || 1, u = Math.max(0, Math.min(1, ((q.x - v.x1) * dx + (q.y - v.y1) * dy) / L2));
     const d = Math.hypot(q.x - (v.x1 + u * dx), q.y - (v.y1 + u * dy)); if (d < bd) { bd = d; best = v; } }
   if (!best) return false; const r = best.r;
-  objs().push({type: 't', tf: best.tf, t1: r[2], p1: r[3], t2: r[4], p2: r[5], at: ChartCore.nowJ(), id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), src: 'ptl', pk: best.tf + ':' + r[2] + ':' + r[4]});
+  objs().push({type: 't', tf: best.tf, t1: r[2], p1: r[3], t2: r[4], p2: r[5], at: ChartCore.nowJ(), id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), src: best.kd === 'c' ? 'ctl' : 'ptl', pk: (best.kd === 'c' ? 'c:' : '') + best.tf + ':' + r[2] + ':' + r[4]});
   rpStamp(); stamp(); saveSoon(); renderList(); chart.select(objs().length - 1); renderSel(); return true; }
 function drawDow(x, G) {
   const now = S.rp.on ? S.rp.t : G.T[G.n - 1] + TFM[S.tf], a = G.toT(0), b = G.toT(G.W - G.padR), R = G.W - G.padR; let lab = 0;
