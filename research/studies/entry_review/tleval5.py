@@ -10,6 +10,7 @@ for tf,rule in (('H1','1h'),('H4','4h'),('D1','1D')):
     if tf=='D1': Y=Y[Y.index.dayofweek<5]
     JJ=np.asarray(server_to_jst_min(pd.DatetimeIndex(Y.index))); pc=Y.c.shift(); AA=pd.concat([Y.h-Y.l,(Y.h-pc).abs(),(Y.l-pc).abs()],axis=1).max(axis=1).ewm(alpha=1/14).mean().values
     FR[tf]=(JJ,Y.o.values,Y.h.values,Y.l.values,Y.c.values,AA,{'H1':60,'H4':240,'D1':1440}[tf])
+TFATR=bool(int(__import__('os').environ.get('TFATR','0')))   # 12/25: 0.3 x ATR of the line's own TF (a D1 line is judged with D1 ATR)
 DOW={tf:json.load(open(f'{SP}/review/data/dow_EURUSD_{tf}.json'))['piv'] for tf in ('H1','H4','D1')}
 def brk(o):
     JJ,Op,H,L,Cl,AA,bar=FR[o['tf']]; (ta,pa),(tb,pb)=sorted([(o['t1'],o['p1']),(o['t2'],o['p2'])]); a=JJ.searchsorted(ta,'right')-1; b=JJ.searchsorted(tb,'right')-1
@@ -25,7 +26,7 @@ def brk(o):
     return None
 ok=collections.Counter(); n=collections.Counter(); alive=[]; MISS=[]
 for o in O:
-    Tb=brk(o); T=Tb or max(o['rt'],max(o['t1'],o['t2'])+60); a4=A4[J.searchsorted(T,'right')-1]
+    Tb=brk(o); T=Tb or max(o['rt'],max(o['t1'],o['t2'])+60); a4=A4[J.searchsorted(T,'right')-1] if not TFATR else FR[o['tf']][5][FR[o['tf']][0].searchsorted(T,'right')-1]
     cand=[(tf,r) for tf,r in AU if r[0]<=T<=r[1]+1]; alive.append(len(cand))
     hit=[tf for tf,r in cand if max(abs(val(r[2],r[3],r[4],r[5],o['t1'])-o['p1']),abs(val(r[2],r[3],r[4],r[5],o['t2'])-o['p2']))/a4<=TOL]
     n[o['tf']]+=1; ok[o['tf']]+=bool(hit); ok['same']+=o['tf'] in hit
