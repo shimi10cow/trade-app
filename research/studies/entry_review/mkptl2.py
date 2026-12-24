@@ -34,8 +34,8 @@ for tf,p in P.items():
         while k0>0 and TR[k0-1]==s: k0-=1
         tc=ST[k0]
         if cur:                                                 # state of the line on show
-            line=lambda t: cur[3]+(cur[5]-cur[3])/(cur[4]-cur[2])*(t-cur[2])
-            v=line(J[j])
+            ia,ib=np.searchsorted(J,cur[2]),np.searchsorted(J,cur[4])     # 12/24: linear in bars, as the chart and MT5 draw it (weekends do not count)
+            v=cur[3]+(cur[5]-cur[3])*(j-ia)/max(1,ib-ia)
             if not cur[7] and ((max(o[j],c[j])<v) if s>0 else (min(o[j],c[j])>v)):
                 cur[7]=int(now); ext=(h if s>0 else -l)[np.searchsorted(J,cur[2]):j+1].max(); blocked=ext
             if cur[7] and now-cur[7]>=p['grace']: close(now); continue

@@ -29,7 +29,8 @@ for tf,(rule,bar,look,grace) in P.items():
         tc=int(STK[k0])
         if (s,tc)!=prev: close(now); prev=(s,tc); dirty=True
         if cur:
-            ln=cur[3]+(cur[5]-cur[3])/(cur[4]-cur[2])*(J[j]-cur[2])
+            ia,ib=np.searchsorted(J,cur[2]),np.searchsorted(J,cur[4])     # linear in bars, as the chart and MT5 draw it
+            ln=cur[3]+(cur[5]-cur[3])*(j-ia)/max(1,ib-ia)
             if not cur[7] and s*(min(o[j],c[j]) if s>0 else max(o[j],c[j]))>s*ln: cur[7]=now
             if cur[7] and now-cur[7]>=grace: close(now); key=('done',key); continue
             if s*((h if s>0 else l)[j]-cur[3 if cur[2]==key[2] else 3])>0 and s*((h if s>0 else l)[j])>s*key[1]: close(now); key=None
