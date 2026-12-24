@@ -10,6 +10,7 @@ import sys,json,collections
 SP='/tmp/claude-0/-home-user-trade-app/13978ff6-6519-5f05-b953-f01dd0dd89a9/scratchpad'
 B={'D1':1440,'H4':240,'H1':60,'M15':15}; ORD=['D1','H4','H1','M15']
 GAP={'M15':180,'H1':720,'H4':2*1440,'D1':8*1440}
+MAXSPAN={'M15':2*1440,'H1':7*1440,'H4':40*1440}   # 12/24 (3) user: a wide line is drawn on the next TF up
 FLAT=float(sys.argv[3]) if len(sys.argv)>3 else 0.3
 m=pd.read_pickle(f'{SP}/EURUSD_long_server.pkl'); BJ={}; BA={}
 for tf,rule in (('M15','15min'),('H1','1h'),('H4','4h'),('D1','1D')):
@@ -37,7 +38,9 @@ for tf0 in ORD:
             a=find(tf,r[2],r[3],B[tf0],r[0],kind); b=find(tf,r[4],r[5],B[tf0],r[0],kind) if a is not None else None
             if a is not None and b is not None and b-a>=GAP[tf]: lv=(tf,a,b); break
         if not lv: st[(tf0,'消す')]+=1; continue
-        tf,a,b=lv; ia,ib=BJ[tf].searchsorted(a),BJ[tf].searchsorted(b)
+        tf,a,b=lv
+        while tf in MAXSPAN and b-a>MAXSPAN[tf]: tf=ORD[ORD.index(tf)-1]; st[(tf0,'広いので上へ')]+=1
+        ia,ib=BJ[tf].searchsorted(a),BJ[tf].searchsorted(b)
         if abs(r[5]-r[3])/max(1,ib-ia)/BA[tf][ia]*10<FLAT: st[(tf0,'水平すぎ')]+=1; continue
         key=(tf,r[3],r[5])
         if any(r[0]<t and f<r[1] for f,t in seen[key]): st[(tf0,'重複')]+=1; continue
