@@ -497,7 +497,7 @@ S.hideOld = (() => { try { return localStorage.getItem('hideOld') === '1'; } cat
 const OLDT = ['t', 'b', 'eb', 'es', 'x'];
 // 2026-12-24 (user): while a line check is open, nothing else is drawn but that line (and your own take-over of it)
 const lnOnly = () => S.rp.on && S.lookSel && S.lookSel.ln;
-const alive = l => lnOnly() ? (!l.no && l.pk === S.lookSel.ln.pk) : l.no ? false : (S.hideOld && S.hideBefore && OLDT.includes(l.type) && String(l.at || '') < S.hideBefore) ? false : S.rp.on ? (l.rt != null && l.rt <= S.rp.t && (l.rend == null || l.rend > S.rp.t)) : l.rend == null;
+const alive = l => lnOnly() ? (!l.no && (l.pk === S.lookSel.ln.pk || l.id === S.lookSel.ln.uid)) : l.no ? false : (S.hideOld && S.hideBefore && OLDT.includes(l.type) && String(l.at || '') < S.hideBefore) ? false : S.rp.on ? (l.rt != null && l.rt <= S.rp.t && (l.rend == null || l.rend > S.rp.t)) : l.rend == null;
 const chart = ChartCore.create($('cv'), {
   key: () => S.sym + '|' + S.tf, bars, tf: () => S.tf, lines: objs, hist: () => (S.hist[S.sym] = S.hist[S.sym] || {}),
   focus: () => S.focus, vis: alive, tap: (t, q) => rpTap(t) || ptlTap(q), overlay: (x, G) => { drawPtl(x, G); drawDow(x, G); drawPick(x, G); drawLook(x, G); drawTurns(x, G); if (S.rp.on) return; drawEA(x, G); drawPair(x, G); drawNew(x, G); drawZone(x, G); }, softDelete: l => { if (l.src !== 'ptl' && l.src !== 'ctl') return false; l.no = ChartCore.nowJ(); if (S.rp.on) l.not = S.rp.t; return true; }, changed: () => { rpStamp(); stamp(); saveSoon(); renderSel(); renderList(); },
@@ -612,27 +612,31 @@ function renderLook() { const C = S.chk[S.sym], xs = C ? C.look : []; $('lookCnt
   $('lookList').innerHTML = xs.length ? '<table>' + xs.map(x => { const n = S.wn[x.id]; return `<tr data-id="${x.id}" class="${S.lookSel && S.lookSel.id === x.id ? 'on' : ''}"><td>${x.s > 0 ? '<b class="side-b">買</b>' : '<b class="side-s">売</b>'}</td><td>${tstr(x.t).slice(0, 16)}</td><td class="st">${esc(x.kind || '')}</td><td>${n && n.note ? '✎ ' + esc(n.note.slice(0, 24)) : '<span class="st">まだ</span>'}</td></tr>`; }).join('') + '</table>' : '<div class="empty">まだありません（▲▼ を入れたら Claude に頼むと作ります）</div>';
   const x = S.lookSel; $('lookSel').hidden = !x; if (!x) return;
   $('lookTxt').innerHTML = `<b>${x.s > 0 ? '買' : '売'} ${tstr(x.t).slice(0, 16)}</b>　${x.q ? esc(x.q) : '自動の下書き：' + esc(x.text)}`; $('lookChk').innerHTML = chkHtml(x.items);
-  $('lookQ').hidden = !x.ln; if (document.activeElement !== $('lookNote')) $('lookNote').value = (S.wn[x.id] || {}).note || ''; }
+  lookQ(x); if (document.activeElement !== $('lookNote')) $('lookNote').value = (S.wn[x.id] || {}).note || ''; }
 $('lookList').onclick = e => { const tr = e.target.closest('tr'); if (!tr) return; const C = S.chk[S.sym]; S.lookSel = C.look.find(x => x.id === tr.dataset.id); const L = S.lookSel;
   // 2026-12-24 (user): a line check opens in replay at the mark's time, on the line's timeframe, so only what could be seen then is on the chart
   if (L.ln) { const tf = L.kind.includes('日足') ? 'D1' : 'H4'; if (S.tf !== tf) { S.tf = tf; tfBtns(); } S.rpCache = null; rpStart(L.t); renderLook(); return; }
   if (S.rp.on) { S.rp.on = false; S.rpCache = null; rpShow(); } goTo(S.lookSel.t); renderLook(); };
 let wnT = null;
 // 2026-12-24 (user): line check items — one tap answers 効いてる / いらない / 直す (then a word on where)
-document.querySelectorAll('#lookQ button').forEach(b => b.onclick = () => { const n = $('lookNote'); n.value = b.dataset.q + (n.value && !/^(効いてる|いらない|直す：)/.test(n.value) ? ' ' + n.value : n.value.replace(/^(効いてる|いらない|直す：)\s*/, '')); n.oninput(); if (b.dataset.q === '直す：') n.focus(); });
+const QA = {ln: ['効いてる', 'いらない', '直す：'], u: ['点が違う：', '時間足が違う：', '自動に出ていない：', '自動の方が正しい']};
+function lookQ(x) { const set = x && x.ln ? (x.id.includes('-U') ? QA.u : QA.ln) : null; $('lookQ').hidden = !set; if (!set) return;
+  $('lookQ').innerHTML = set.map(q => '<button data-q="' + q + '">' + q.replace('：', '') + '</button>').join('');
+  $('lookQ').querySelectorAll('button').forEach(b => b.onclick = () => { const n = $('lookNote'), all = QA.ln.concat(QA.u), cut = v => { for (const a of all) if (v.startsWith(a)) return v.slice(a.length).trim(); return v; };
+    n.value = b.dataset.q + (b.dataset.q.endsWith('：') ? '' : ' ') + cut(n.value); n.oninput(); if (b.dataset.q.endsWith('：')) n.focus(); }); }
 $('lookNote').oninput = () => { const x = S.lookSel; if (!x) return; S.wn[x.id] = {sym: S.sym, t: x.t, s: x.s, note: $('lookNote').value, at: ChartCore.nowJ()}; $('lookSt').textContent = '未保存…'; clearTimeout(wnT);
   wnT = setTimeout(async () => { if (!S.db) { $('lookSt').textContent = '保存先に繋がっていません'; return; } try { await S.db.collection('whynot').doc(x.id).set(S.wn[x.id]); $('lookSt').textContent = '保存済み ' + ChartCore.nowJ().slice(11); renderLook(); } catch (e) { $('lookSt').textContent = '保存できませんでした'; } }, 900); };
 function drawLook(x, G) { const L = S.lookSel; if (!L || (S.rp.on && L.t > S.rp.t)) return; const xx = G.tx(L.t); if (xx < 0 || xx > G.W - G.padR) return;
   x.strokeStyle = '#a855f7'; x.lineWidth = 2; x.setLineDash([5, 4]); x.beginPath(); x.moveTo(xx, 0); x.lineTo(xx, G.H - G.padB); x.stroke(); x.setLineDash([]); x.lineWidth = 1;
   x.fillStyle = '#a855f7'; x.font = '11px sans-serif'; x.fillText((L.pts ? 'あなたの印（' + (L.s > 0 ? '買' : '売') + '）' : (L.s > 0 ? '買' : '売') + '：' + (L.kind || '▲▼がない所')), xx + 4, 28);
   // 2026-12-24 (user): line check — the auto line in question, thick purple, only while it was shown (dashed once broken)
-  if (L.ln) { const q = L.ln, R = G.W - G.padR, end = S.rp.on ? Math.min(q.t1, S.rp.t) : q.t1; if (!(S.rp.on && S.rp.t < q.t0)) {
+  if (L.ln && L.ln.pk !== '-') { const q = L.ln, R = G.W - G.padR, end = S.rp.on ? Math.min(q.t1, S.rp.t) : q.t1; if (!(S.rp.on && S.rp.t < q.t0)) {
     const x1 = G.tx(q.ta), y1 = G.Y(q.pa), xb = G.tx(q.tb), yb = G.Y(q.pb), Y = xx => xb - x1 > 0.5 ? y1 + (yb - y1) * (xx - x1) / (xb - x1) : yb;
     const xbr = q.br ? Math.min(R, G.tx(q.br)) : null, xe = Math.min(R, G.tx(end));
     x.strokeStyle = '#a855f7'; x.lineWidth = 3.5; x.beginPath(); x.moveTo(x1, y1); x.lineTo(xbr != null && xbr < xe ? xbr : xe, Y(xbr != null && xbr < xe ? xbr : xe)); x.stroke();
     if (xbr != null && xbr < xe) { x.setLineDash([4, 4]); x.beginPath(); x.moveTo(xbr, Y(xbr)); x.lineTo(xe, Y(xe)); x.stroke(); x.setLineDash([]); }
     x.fillStyle = '#a855f7'; for (const [px, py] of [[x1, y1], [xb, yb]]) { x.beginPath(); x.arc(px, py, 5, 0, 7); x.fill(); } x.lineWidth = 1;
-    x.font = 'bold 12px sans-serif'; x.fillText(L.kind.replace('線の確認（', '').replace('）', '') + '（自動）', Math.min(xe, R - 150) - 150, Y(Math.min(xe, R - 150)) - 8); } }
+    x.font = 'bold 12px sans-serif'; x.fillText(L.id.includes('-U') ? '一番近い自動の線' : L.kind.replace('線の確認（', '').replace('）', '') + '（自動）', Math.min(xe, R - 150) - 150, Y(Math.min(xe, R - 150)) - 8); } }
   // 2026-12-24 (user): the automatic reading drawn on the chart — ● wave start, ▲n start of M15 leg n, × the lower high that ended a leg
   for (const q of (L.pts || [])) { if (S.rp.on && q.t > S.rp.t) continue; const px = G.tx(q.t), py = G.Y(q.p); if (px < 0 || px > G.W - G.padR) continue;
     const col = q.k === 'w' ? '#0ea5e9' : q.k === 'leg' ? '#16a34a' : '#dc2626'; x.fillStyle = col; x.strokeStyle = col; x.lineWidth = 2; x.font = 'bold 12px sans-serif';
