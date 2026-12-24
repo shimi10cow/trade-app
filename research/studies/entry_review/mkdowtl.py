@@ -8,9 +8,12 @@ import sys,json,numpy as np,pandas as pd
 SP='/tmp/claude-0/-home-user-trade-app/13978ff6-6519-5f05-b953-f01dd0dd89a9/scratchpad'; sys.path.insert(0,SP)
 from rvlib import server_to_jst_min
 TOLW,OUT=float(sys.argv[1]),sys.argv[2]
+ONLY=sys.argv[3].split(',') if len(sys.argv)>3 else ['M15','H1','H4','D1']
+SAMEA=int(sys.argv[4]) if len(sys.argv)>4 else 0   # 12/25: 1 = a newer line ends an older one only when it is a redraw from the same 1st point
 P={'M15':('15min',15,2*1440,180,4*1440),'H1':('1h',60,7*1440,720,10*1440),'H4':('4h',240,40*1440,2*1440,40*1440),'D1':('1D',1440,200*1440,7*1440,200*1440)}
 m=pd.read_pickle(f'{SP}/EURUSD_long_server.pkl'); res={'ptl':{},'ctl':{}}
 for tf,(rule,bar,look,grace,life) in P.items():
+    if tf not in ONLY: continue
     Y=m.resample(rule).agg({'o':'first','h':'max','l':'min','c':'last'}).dropna()
     if tf=='D1': Y=Y[Y.index.dayofweek<5]
     J=np.asarray(server_to_jst_min(pd.DatetimeIndex(Y.index))); o,h,l,c=(Y[k].values for k in 'ohlc')
@@ -35,7 +38,7 @@ for tf,(rule,bar,look,grace,life) in P.items():
         nm='ptl' if tr==s else 'ctl'
         lines.append([int(kn),0,int(ta),float(pa),int(tb),float(pb),s,0,nm,a,b])
     for i,L in enumerate(lines):                                 # life: until the next line of the same direction, at most LIFE
-        nx=[q[0] for q in lines[i+1:i+40] if q[6]==L[6] and q[0]>L[0]]
+        nx=[q[0] for q in lines[i+1:i+400] if q[6]==L[6] and q[0]>L[0] and (not SAMEA or q[2]==L[2])]
         end=min([L[0]+life]+nx[:1]); a,b=L[9],L[10]; s=L[6]
         j0=J.searchsorted(L[0],'left'); j1=J.searchsorted(end,'left')
         for j in range(j0,min(j1,len(J))):
