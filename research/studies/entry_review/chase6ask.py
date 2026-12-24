@@ -26,7 +26,7 @@ for o in sorted(M,key=lambda o:o['t1']):
     if cnt.get(k,0)>=3: continue
     cnt[k]=cnt.get(k,0)+1
     tw,W=wave(v,t-8*60,t); T,LH=legs2(v,tw,W,t+15,a4)
-    pts=[dict(t=int(tw),p=float(W),k='w')]+[dict(t=int(x),p=px(x),k='leg',n=n+1) for n,x in enumerate(T)]+[dict(t=int(h[2]),p=float(h[3]),k='lh') for h in LH]
+    pts=[dict(t=int(tw)-15,p=float(W),k='w')]+[dict(t=int(x)-15,p=px(x),k='leg',n=n+1) for n,x in enumerate(T)]   # M15 times here are bar closes; the page draws at bar opens+[dict(t=int(h[2]),p=float(h[3]),k='lh') for h in LH]
     q=(f"あなたの印（{'買い' if v>0 else '売り'}）。チャートに自動の読みを描いています：● 波の始まり、▲ 脚の始まり（番号つき）、× 脚を終わらせた切り下げ。"
        f"自動ではこの印は「{k}」" + (f"（その脚の始まりから {I['遅れ']:.1f} 時間後）" if k!='まだ転換前' else '') +
        "。● ▲ × の場所と、同じエントリー／別エントリーの判定が合っているか見てください。違えば正しい場所を一言")
