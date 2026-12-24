@@ -495,10 +495,10 @@ const bars = () => { const B = fullBars(); if (!B || !S.rp.on) return B; const n
 // 2026-12-24 (user): hide the lines drawn before a cut-off time (set on the first press) so a new replay starts clean; nothing is deleted
 S.hideOld = (() => { try { return localStorage.getItem('hideOld') === '1'; } catch (e) { return false; } })(); S.hideBefore = (() => { try { return localStorage.getItem('hideBefore') || ''; } catch (e) { return ''; } })();
 const OLDT = ['t', 'b', 'eb', 'es', 'x'];
-const alive = l => (S.hideOld && S.hideBefore && OLDT.includes(l.type) && String(l.at || '') < S.hideBefore) ? false : S.rp.on ? (l.rt != null && l.rt <= S.rp.t && (l.rend == null || l.rend > S.rp.t)) : l.rend == null;
+const alive = l => l.no ? false : (S.hideOld && S.hideBefore && OLDT.includes(l.type) && String(l.at || '') < S.hideBefore) ? false : S.rp.on ? (l.rt != null && l.rt <= S.rp.t && (l.rend == null || l.rend > S.rp.t)) : l.rend == null;
 const chart = ChartCore.create($('cv'), {
   key: () => S.sym + '|' + S.tf, bars, tf: () => S.tf, lines: objs, hist: () => (S.hist[S.sym] = S.hist[S.sym] || {}),
-  focus: () => S.focus, vis: alive, tap: (t, q) => rpTap(t) || ptlTap(q), overlay: (x, G) => { drawPtl(x, G); drawDow(x, G); drawPick(x, G); drawLook(x, G); drawTurns(x, G); if (S.rp.on) return; drawEA(x, G); drawPair(x, G); drawNew(x, G); drawZone(x, G); }, softDelete: () => false, changed: () => { rpStamp(); stamp(); saveSoon(); renderSel(); renderList(); },
+  focus: () => S.focus, vis: alive, tap: (t, q) => rpTap(t) || ptlTap(q), overlay: (x, G) => { drawPtl(x, G); drawDow(x, G); drawPick(x, G); drawLook(x, G); drawTurns(x, G); if (S.rp.on) return; drawEA(x, G); drawPair(x, G); drawNew(x, G); drawZone(x, G); }, softDelete: l => { if (l.src !== 'ptl' && l.src !== 'ctl') return false; l.no = ChartCore.nowJ(); if (S.rp.on) l.not = S.rp.t; return true; }, changed: () => { rpStamp(); stamp(); saveSoon(); renderSel(); renderList(); },
   picked: k => { S.pick = k; renderSel(); renderList(); }, empty: () => S.data[S.sym] ? 'データなし' : 'チャートを読み込み中…'});
 // ---------------------------------------------------------------- replay (2026-12-21, user)
 function rpStamp() { for (const l of objs()) { if (l.rt != null || l.hs) continue; if (S.rp.on) { l.rt = S.rp.t; l.rtf = S.tf; } else l.hs = 1; } }
@@ -564,7 +564,7 @@ $('oldBtn').onclick = () => { S.hideOld = !S.hideOld; if (S.hideOld && !S.hideBe
 oldBtns();
 function drawPtl(x, G) { if (!S.ptlOn) return; if (!(S.sym in S.ptl)) { loadPtl(S.sym); return; } const D = S.ptl[S.sym]; if (!D) return;
   const now = S.rp.on ? S.rp.t : G.toT(G.W - G.padR), R = G.W - G.padR; S.ptlVis = [];
-  const took = new Set(objs().filter(o => (o.src === 'ptl' || o.src === 'ctl') && !o.del).map(o => o.pk));       // auto lines the user has taken over
+  const took = new Set(objs().filter(o => o.src === 'ptl' || o.src === 'ctl').map(o => o.pk));       // auto lines the user has taken over, or deleted as not needed (12/24: kept with l.no so they stay hidden and count as 使わなかった)
   for (const kd of ['p', 'c']) for (const tf of ['D1', 'H4', 'H1', 'M15']) { const A = (D[kd] || {})[tf] || [], k = upTo(A, 0, now) - 1, col = DOWC[tf], pre = kd === 'c' ? 'c:' : '';
     for (let i = k; i >= Math.max(0, k - 40); i--) { const r = A[i]; if (!(r[0] <= now && now < r[1]) || took.has(pre + tf + ':' + r[2] + ':' + r[4])) continue;
       // 12/24: drawn straight through the two points on the chart (linear in bars, as your own lines and MT5), so a tapped line stays put
