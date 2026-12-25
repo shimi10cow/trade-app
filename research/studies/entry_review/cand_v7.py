@@ -213,7 +213,7 @@ def trig5(v,t0,tmax,lv,a4):
                     if dbl or not any(r[6]==v and r[2]>=t0-2*1440 and r[7] and r[7]<=t for r in CT['H1']): continue
             return (t,f"M15 {tl}{('ダブルボトム' if v>0 else 'ダブルトップ') if dbl else 'ダウ転換'}")
     return None
-ZZ=float(os.environ.get('ZZ','0.3')); BAND=float(os.environ.get('BAND','0')); HZX=int(os.environ.get('HZX','0')); RUNW=float(os.environ.get('RUNW','0')); IMPX=float(os.environ.get('IMPX','0')); RUNMAX=float(os.environ.get('RUNMAX','0'))
+ZZ=float(os.environ.get('ZZ','0.3')); BAND=float(os.environ.get('BAND','0')); HZX=int(os.environ.get('HZX','0')); RUNW=float(os.environ.get('RUNW','0')); DBPOS=float(os.environ.get('DBPOS','0')); IMPX=float(os.environ.get('IMPX','0')); RUNMAX=float(os.environ.get('RUNMAX','0'))
 if TRIG==7: trig=trig5
 
 _lv=base
@@ -228,6 +228,13 @@ def _accept(e):
             while k>0 and S4[k-1][1]==v: k-=1
             j=MJ.searchsorted(e['t0'],'right')-1
             if v*(Mc[j]-S4[k][2])>=RUNW*e['a4']: return False
+    if DBPOS and 'ダブル' in str(e.get('trig','')) and 'TL抜け' not in str(e.get('trig','')):
+        # 12/25 user rule: a plain M15 double bottom/top is fine at the start of a strong move, not once the H4 wave has run
+        v=e['v']; k=T4.searchsorted(e['t0'],'right')-1; rn=0.0
+        if S4[k][1]==v:
+            while k>0 and S4[k-1][1]==v: k-=1
+            rn=v*(Mc[MJ.searchsorted(e['t0'],'right')-1]-S4[k][2])/e['a4']
+        if npull(v,e['t0'])>=1 or rn>=DBPOS: return False
     if RUNMAX:   # 12/25 2003 #5: price already ran far from the pullback extreme before the turn — too late
         v=e['v']; i0=MJ.searchsorted(e['t0']-4*60); ie=MJ.searchsorted(e['te'],'right')-1; x_=(Ml if v>0 else Mh)[i0:ie+1]
         if v*(Mc[ie]-(x_.min() if v>0 else x_.max()))>RUNMAX*e['a4']: return False
@@ -303,7 +310,7 @@ if FX:
     if FX>=3: ent=[e for e in ent if stage(e['v'],e['t0'])=='初め' or any(g[0]=='hz' for g in e['g'])]
 got=[o for o in M if any(e['v']==(1 if o['type']=='pb' else -1) and e['t0']-4*60<=o['t1']<=e['te']+8*60 for e in ent)]
 print(f"R1={R1} R2={R2} R3={R3}: 候補 {len(ent)/yrs:.0f}/年、印 {len(got)}/{len(M)}")
-if os.environ.get('DUMP'): json.dump([dict(v=e['v'],t0=e['t0'],te=e['te'],line=e['line']) for e in ent],open(os.environ['DUMP'],'w'))
+if os.environ.get('DUMP'): json.dump([dict(v=e['v'],t0=e['t0'],te=e['te'],line=e['line'],trig=str(e.get('trig',''))) for e in ent],open(os.environ['DUMP'],'w'))
 if os.environ.get('TAB'):
     import collections
     T=collections.Counter(); G=collections.Counter()
