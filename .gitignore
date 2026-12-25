@@ -5,3 +5,6 @@ research/dow_strategy/results/*.html
 mt5_ea/mt5_accounts.json
 mt5_ea/mt5_accounts.local.txt
 *.local.*
+# never committed (user rule): private research notes and reports
+research_notes/
+reports/
