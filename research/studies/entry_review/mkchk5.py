@@ -10,7 +10,7 @@ A,B=25220000,25445000
 out=[]
 for e in sorted([e for e in ent if A<=e['t0']<=B],key=lambda e:e['t0']):
     v,t0,te=e['v'],e['t0'],e['te']; i=MJ.searchsorted(t0,'right')-1; x=(Ml if v>0 else Mh)[i-3:i+1]; x=float(x.min() if v>0 else x.max()); a4=e['a4']
-    lns=[];desc=[];n=0; P={'根拠':[],'調整の終わり':[],'きっかけ':[],'H4 の波':[],'懸念':[],'参考':[]}
+    lns=[];desc=[];n=0; P={'水平線':[],'推進トレンドライン':[],'調整トレンドライン':[],'きっかけ':[],'H4 の波':[],'懸念':[],'参考':[]}
     TFJ={'D1':'日足','H4':'H4','H1':'H1','M15':'M15'}
     HZN={'砦':'H4 砦','前の高値':'H4 前回高値' if v>0 else 'H4 前回安値','出入口':'H4 出入口','2回止まった':'H4 2回止まった水平線'}
     for g in e['g']:
@@ -18,11 +18,11 @@ for e in sorted([e for e in ent if A<=e['t0']<=B],key=lambda e:e['t0']):
         if g[0]=='tl':
             tf=k.split()[1]; r=g[3]
             lns.append(dict(n=n,k='ptl',tf=tf,ta=r[2],pa=r[3],tb=r[4],pb=r[5],t0=r[0],t1=max(r[1],te+180),br=r[7])); desc.append(f"({n}) {k} {f(r[2])}→{f(r[4])}")
-            P['根拠'].append(dict(t=f"({n}) {TFJ[tf]} 推進トレンドライン",d=f"{f(r[2])}→{f(r[4])}",s='g'))
+            P['推進トレンドライン'].append(dict(t=f"({n}) {TFJ[tf]} 推進トレンドライン",d=f"{f(r[2])}→{f(r[4])}",s='g'))
         else:
             nm=k if k!='前の高値' else ('前の高値' if v>0 else '前の安値')
             lns.append(dict(n=n,k='hz',tf='H4',ta=t0-3*1440,pa=p,tb=te,pb=p,t0=t0-3*1440,t1=te+180,br=0)); desc.append(f"({n}) {nm} {p:.5f}")
-            P['根拠'].append(dict(t=f"({n}) {HZN.get(k,k)}",d=f"{p:.5f}",s='g'))
+            P['水平線'].append(dict(t=f"({n}) {HZN.get(k,k)}",d=f"{p:.5f}",s='g'))
     used={(g[3][2],g[3][4]) for g in e['g'] if g[0]=='tl'}
     ref=[]
     for tf in ('D1','H4'):     # propulsion TLs on show at the entry, not used as grounds: drawn for reference
@@ -32,11 +32,14 @@ for e in sorted([e for e in ent if A<=e['t0']<=B],key=lambda e:e['t0']):
                 P['参考'].append(dict(t=f"({n}) {TFJ[tf]} 推進トレンドライン",d=f"{f(r[2])}→{f(r[4])}・{('高値' if v>0 else '安値')+'更新前' if tl_conf(r,v)>te else '触れていない'}",s='n'))
     cl=[]
     for tf,bk in (('H4',BACK['H4']),('H1',BACK['H1']),('M15',2*1440)):   # correction TLs the rules looked at
-        for r in CT[tf]:
-            if r[6]==v and r[0]<=te and r[2]>=t0-bk and (r[1]>t0 or (r[7] and r[7]>=t0-240)):
+        RR=[r for r in CT[tf] if r[6]==v and r[0]<=te and r[2]>=t0-bk and (r[1]>t0 or (r[7] and r[7]>=t0-240))]
+        if tf=='M15':   # only the M15 line the trigger used: the first one broken after the touch
+            bb=[r for r in RR if r[7] and t0-240<r[7]<=te]; RR=[min(bb,key=lambda r:r[7])] if bb else []
+        for r in RR:
+            if True:
                 n+=1; lns.append(dict(n=n,k='ctl',tf=tf,ta=r[2],pa=r[3],tb=r[4],pb=r[5],t0=r[0],t1=max(r[1],te+180),br=r[7])); cl.append(f"({n}) 調整TL {tf} {f(r[2])}→{f(r[4])}{'（抜けた '+f(r[7])+'）' if r[7] and r[7]<=te else '（まだ）'}")
                 bk_=r[7] and r[7]<=te
-                P['調整の終わり'].append(dict(t=f"({n}) {tf} 調整トレンドライン {'ブレイク' if bk_ else 'まだ抜けていない'}",d=(f(r[7]) if bk_ else f"{f(r[2])}→{f(r[4])}"),s='g' if bk_ else 'w'))
+                P['調整トレンドライン'].append(dict(t=f"({n}) {tf} 調整トレンドライン {'ブレイク' if bk_ else 'まだ抜けていない'}",d=(f(r[7]) if bk_ else f"{f(r[2])}→{f(r[4])}"),s='g' if bk_ else 'w'))
     desc=['根拠：'+' / '.join(desc)]+(['調整TL：'+' / '.join(cl)] if cl else [])+(['参考（根拠にしていない推進TL）：'+' / '.join(ref)] if ref else [])
     sg=stage(v,t0); h=h1now(v,t0,te)
     tags=[f"H4 の波：{sg}（押し {npull(v,t0)} 回）",f"きっかけ：{e['trig']}"]
@@ -45,8 +48,11 @@ for e in sorted([e for e in ent if A<=e['t0']<=B],key=lambda e:e['t0']):
     P['きっかけ'].append(dict(t='M15 '+('ダブルボトム' if v>0 else 'ダブルトップ') if 'ダブル' in tr else 'M15 ダウ転換',d=f"入る {f(te)}",s='g'))
     P['H4 の波'].append(dict(t=sg,d=f"押し {npull(v,t0)} 回・エリアに触れた {f(t0)}"))
     if h['up']: P['懸念'].append(dict(t='H1 の'+('切り上げ' if v<0 else '切り下げ'),s='w'))
-    if not P['調整の終わり']: P['調整の終わり'].append(dict(t='調整トレンドラインなし',s='n'))
-    pts=[dict(k=k,c=c) for k,c in P.items() if c]
+    for k_,nm_ in (('水平線','水平線なし'),('推進トレンドライン','推進トレンドラインなし'),('調整トレンドライン','調整トレンドラインなし')):
+        if not P[k_]: P[k_].append(dict(t=nm_,s='n'))
+    KN={'推進トレンドライン':'推進線','調整トレンドライン':'調整線'}
+    pts=[dict(k=KN.get(k,k),c=c) for k,c in P.items() if c]
+    for l in lns: l['t1']=max(l['t1'],te+5*1440)
     j=MJ.searchsorted(te,'right')-1
     q=(f"自動はここで{'買い' if v>0 else '売り'}に入る。{'。'.join(desc)}。{'・'.join(tags)}。"
        f"エリアに触れた {f(t0)} → 入る {f(te)}。入る／見送る（理由）を一言。線は押すと動かせます・新しく引いた線も残ります。")

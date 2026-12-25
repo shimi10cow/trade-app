@@ -426,7 +426,7 @@ button{cursor:pointer}button.on{background:#0e7490;border-color:var(--acc)}
   <canvas id="cv"></canvas><div class="st" id="range"></div></div>
   <div class="side" style="display:flex;flex-direction:column;gap:10px;min-width:0">
     <div class="card" id="lookBox"><h2>見てほしい所（<span id="lookCnt">0</span>）</h2>
-      <div class="help">Claude が選んだ、話を聞きたい所です。行を押すとそこへ移動し、紫の縦線が出ます。質問に一言どうぞ（気になる所だけで OK、「分からない」でも OK）。</div>
+      
       <div id="lookSel" hidden><div class="kv" id="lookTxt"></div>
         <div id="lookQ" class="chips" hidden><button data-q="効いてる">効いてる</button><button data-q="いらない">いらない</button><button data-q="直す：">直す</button></div><textarea id="lookNote" rows="3" placeholder="チャートの何が良かった／違った？" maxlength="600"></textarea><span class="st" id="lookSt"></span><div id="lookChk" class="chk"></div></div>
       <div class="list" id="lookList" style="max-height:240px;overflow-y:auto"></div>
