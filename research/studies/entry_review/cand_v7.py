@@ -228,7 +228,7 @@ def trig5(v,t0,tmax,lv,a4):
                     if dbl or not any(r[6]==v and r[2]>=t0-2*1440 and r[7] and r[7]<=t for r in CT['H1']): continue
             return (t,f"M15 {tl}{('ダブルボトム' if v>0 else 'ダブルトップ') if dbl else 'ダウ転換'}")
     return None
-ZZ=float(os.environ.get('ZZ','0.3')); BAND=float(os.environ.get('BAND','0')); HZX=int(os.environ.get('HZX','0')); RUNW=float(os.environ.get('RUNW','0')); DBPOS=float(os.environ.get('DBPOS','0')); LH=int(os.environ.get('LH','0')); OPP=float(os.environ.get('OPP','0')); LHRUN=float(os.environ.get('LHRUN','0')); IMPX=float(os.environ.get('IMPX','0')); RUNMAX=float(os.environ.get('RUNMAX','0'))
+ZZ=float(os.environ.get('ZZ','0.3')); BAND=float(os.environ.get('BAND','0')); HZX=int(os.environ.get('HZX','0')); RUNW=float(os.environ.get('RUNW','0')); DBPOS=float(os.environ.get('DBPOS','0')); LH=int(os.environ.get('LH','0')); OPP=float(os.environ.get('OPP','0')); CTR=float(os.environ.get('CTR','0')); LHRUN=float(os.environ.get('LHRUN','0')); IMPX=float(os.environ.get('IMPX','0')); RUNMAX=float(os.environ.get('RUNMAX','0'))
 if TRIG==7: trig=trig5
 
 _lv=base
@@ -253,6 +253,9 @@ def _accept(e):
             while k>0 and S4[k-1][1]==v: k-=1
             rn=v*(Mc[MJ.searchsorted(e['t0'],'right')-1]-S4[k][2])/e['a4']
         if npull(v,e['t0'])>=1 or rn>=DBPOS: return False
+    if CTR:   # 12/25 抜き打ち #3-#6: against both the H4 and the H1 Dow while that H4 trend has already run CTR ATR4 — the environment is the other way
+        v=e['v']; t=e['t0']; k1=SK['H1'].searchsorted(t,'right')-1; h1=DW['H1']['st'][k1][1] if k1>=0 else 0
+        if h4tr(t)==-v and h1==-v and _run4(-v,t)>=CTR: return False
     if OPP:   # 12/25 懸念 #7: an unbroken opposite H4/D1 propulsion TL just ahead of the entry price (buying into resistance)
         v=e['v']; te=e['te']; px=Mc[MJ.searchsorted(te,'right')-1]
         if any(r[6]==-v and r[0]<=te<r[1] and (not r[7] or r[7]>te) and 0<=v*(lv_at(r,te)-px)<=OPP*e['a4'] for tf in ('H4','D1') for r in PT[tf]): return False
@@ -273,7 +276,7 @@ def episodes(viewf,name,a,b):
         t=int(MJ[i])
         if i%4: continue
         for v in (1,-1):
-            if t<v_end[v] or (VIEW!='any' and viewf(name,t) not in (v,2)): continue   # 12/25: VIEW=any = no view gate, both sides
+            if t<v_end[v] or (VIEW not in('any','rule2') and viewf(name,t) not in (v,2)) or (VIEW=='rule2' and not _ok2(v,t)): continue   # 12/25: VIEW=any = no view gate, both sides
             a4=A4[HJ.searchsorted(t,'right')-1]; x=(Ml if v>0 else Mh)[i-3:i+1]; x=x.min() if v>0 else x.max()
             hit=[(p,k) for p,k in levels(v,t) if -0.3*a4<=v*(x-p)<=0.3*a4]
             if not hit: continue
@@ -299,6 +302,16 @@ if VIEW=='v1':
         p=[e for e in _V1[n] if e[0]<=t]; return p[-1][1] if p else None
 elif VIEW=='h4':
     def _vf(n,t): return h4tr(t)
+elif VIEW=='rule2':
+    # 12/25 抜き打ち #3-#6: a side against the H4 Dow only once the H4 propulsion TL of that H4 trend broke (within RB days); RD1=1 also asks the D1 Dow not against unless the D1 TL broke
+    _RB=float(os.environ.get('RB','10'))*1440
+    def _ctb2(v,t,tf,bk): return any(r[6]==-v and r[7] and t-bk<=r[7]<=t for r in PT[tf])
+    def _vf(n,t):
+        h4=h4tr(t)
+        return 2 if (_ctb2(1,t,'H4',_RB) or _ctb2(-1,t,'H4',_RB)) and False else h4
+    def _ok2(v,t):
+        if h4tr(t)==v: return True
+        return _ctb2(v,t,'H4',_RB) or _ctb2(v,t,'D1',3*_RB)
 elif VIEW=='rule':
     # 12/25 view by conditions (VIEW_PLAN): the H4 Dow side, or the H1 Dow side when the opposite H4 (10 d) / D1 (30 d) propulsion TL broke
     _S1=DW['H1']['st']
