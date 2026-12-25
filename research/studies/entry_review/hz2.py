@@ -16,9 +16,14 @@ def hz_new(v,t):
         br=[k for k in range(k0,j+1) if v*(Hc[k]-r[3])>0]
         if not br: continue
         kb=br[0]; ka=HJ.searchsorted(r[2])
-        seg=(Hl if v>0 else Hh)[ka:kb+1]; s=seg.min() if v>0 else seg.max()
         a=A4[j]
-        if not (v*(Hc[kb:j+1]-s)<0).any(): out.append((float(s),'砦'))
+        if int(os.environ.get('TORI','1'))==2:
+            # 12/25: the stronghold is an H4 Dow low (not an H1-level low): the most extreme H4 low pivot between that high and the break
+            Lw=[q for q in P4[:PK['H4'].searchsorted(t,'right')] if q[1]==-v and r[2]<q[2]<=HJ[kb]]
+            s=(min(q[3] for q in Lw) if v>0 else max(q[3] for q in Lw)) if Lw else None
+        else:
+            seg=(Hl if v>0 else Hh)[ka:kb+1]; s=seg.min() if v>0 else seg.max()
+        if s is not None and not (v*(Hc[kb:j+1]-s)<0).any(): out.append((float(s),'砦'))
         if not (v*(Hc[kb:j+1]-r[3])<-HZTOL*a).any(): out.append((float(r[3]),'前の高値'))
         break
     return out

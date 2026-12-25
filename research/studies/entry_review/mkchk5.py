@@ -2,7 +2,7 @@
 in time order, for you to answer 入る／見送る. Shows the grounds it touched (numbered), the pullback's correction TLs, the stage,
 the trigger type, and the H1 higher-low concern."""
 import os,sys,json,datetime
-os.environ.update(BR='1',TRIG='6',HZ='2',R2='1',R4='1',FX='2',STG='2',DBP='0.3')
+os.environ.update(BR='1',TRIG='6',HZ='2',R2='1',R4='1',FX='2',STG='2',DBP='0.3',TORI='2')
 src=open('long20/cand_v7.py').read()
 exec(src)
 f=lambda t:datetime.datetime.fromtimestamp(t*60,datetime.UTC).strftime('%m-%d %H:%M')
@@ -19,16 +19,23 @@ for e in sorted([e for e in ent if A<=e['t0']<=B],key=lambda e:e['t0']):
         else:
             nm=k if k!='前の高値' else ('前の高値' if v>0 else '前の安値')
             lns.append(dict(n=n,k='hz',tf='H4',ta=t0-3*1440,pa=p,tb=te,pb=p,t0=t0-3*1440,t1=te+180,br=0)); desc.append(f"({n}) {nm} {p:.5f}")
-    for tf in ('H4','H1'):
-        C=[r for r in CT[tf] if r[6]==v and r[0]<=te and r[2]>=t0-BACK[tf]]
-        if C:
-            r=max(C,key=lambda r:r[0]); n+=1
-            lns.append(dict(n=n,k='ctl',tf=tf,ta=r[2],pa=r[3],tb=r[4],pb=r[5],t0=r[0],t1=max(r[1],te+180),br=r[7])); desc.append(f"({n}) 調整TL {tf}{'（抜けた）' if r[7] and r[7]<=te else ''}")
+    used={(g[3][2],g[3][4]) for g in e['g'] if g[0]=='tl'}
+    ref=[]
+    for tf in ('D1','H4'):     # propulsion TLs on show at the entry, not used as grounds: drawn for reference
+        for r in PT[tf]:
+            if r[6]==v and r[0]<=te<r[1] and (not r[7] or r[7]>te) and (r[2],r[4]) not in used:
+                n+=1; lns.append(dict(n=n,k='ptl',tf=tf,ta=r[2],pa=r[3],tb=r[4],pb=r[5],t0=r[0],t1=max(r[1],te+180),br=r[7])); ref.append(f"({n}) 推進TL {tf} {f(r[2])}→{f(r[4])}{'（高値更新前）' if tl_conf(r,v)>te else ('（触れていない）')}")
+    cl=[]
+    for tf,bk in (('H4',BACK['H4']),('H1',BACK['H1']),('M15',2*1440)):   # correction TLs the rules looked at
+        for r in CT[tf]:
+            if r[6]==v and r[0]<=te and r[2]>=t0-bk and (r[1]>t0 or (r[7] and r[7]>=t0-240)):
+                n+=1; lns.append(dict(n=n,k='ctl',tf=tf,ta=r[2],pa=r[3],tb=r[4],pb=r[5],t0=r[0],t1=max(r[1],te+180),br=r[7])); cl.append(f"({n}) 調整TL {tf} {f(r[2])}→{f(r[4])}{'（抜けた '+f(r[7])+'）' if r[7] and r[7]<=te else '（まだ）'}")
+    desc=['根拠：'+' / '.join(desc)]+(['調整TL：'+' / '.join(cl)] if cl else [])+(['参考（根拠にしていない推進TL）：'+' / '.join(ref)] if ref else [])
     sg=stage(v,t0); h=h1now(v,t0,te)
     tags=[f"H4 の波：{sg}（押し {npull(v,t0)} 回）",f"きっかけ：{e['trig']}"]
     if h['up']: tags.append('懸念：H1 の' + ('切り上げ' if v<0 else '切り下げ'))
     j=MJ.searchsorted(te,'right')-1
-    q=(f"自動はここで{'買い' if v>0 else '売り'}に入る。{' / '.join(desc)}。{'・'.join(tags)}。"
+    q=(f"自動はここで{'買い' if v>0 else '売り'}に入る。{'。'.join(desc)}。{'・'.join(tags)}。"
        f"エリアに触れた {f(t0)} → 入る {f(te)}。入る／見送る（理由）を一言。線は押すと動かせます・新しく引いた線も残ります。")
     out.append(dict(id=f"EURUSD-Q{t0}e{te}",t=int(te)+120,s=v,kind=f"2018 の候補（{'買' if v>0 else '売'}）",q=q,text=q,items=[],lns=lns,
         marks=[dict(t=int(t0),p=round(x,5),txt='エリアに触れた'),dict(t=int(te)-15,p=round(float(Mc[j]),5),txt='ここで入る')],
