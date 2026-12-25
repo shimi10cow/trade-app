@@ -1,0 +1,34 @@
+"""12/25 horizontal lines, redone (A1 round 2).
+砦 (buy): the most recent H4 high that price closed above; the lowest H4 low between that high and the close that broke it
+  (= the low the high update came from). Gone once an H4 close is beyond it.
+前の高値 (buy): that same broken high; a return-move level only until an H4 close goes back through it by HZTOL ATR.
+Needs P4, PK, HJ, Hc, Hh, Hl, A4 (exec after cand_v6's set-up). Sell is the mirror."""
+import os
+HZTOL=float(os.environ.get('HZTOL','0.3'))
+def hz_new(v,t):
+    j=HJ.searchsorted(t,'right')-1
+    if j<2: return []
+    H=[r for r in P4[:PK['H4'].searchsorted(t,'right')] if r[1]==v and r[2]>=t-120*1440]
+    out=[]
+    for r in H[::-1]:
+        k0=HJ.searchsorted(r[2],'right')
+        if k0>j: continue
+        br=[k for k in range(k0,j+1) if v*(Hc[k]-r[3])>0]
+        if not br: continue
+        kb=br[0]; ka=HJ.searchsorted(r[2])
+        seg=(Hl if v>0 else Hh)[ka:kb+1]; s=seg.min() if v>0 else seg.max()
+        a=A4[j]
+        if not (v*(Hc[kb:j+1]-s)<0).any(): out.append((float(s),'砦'))
+        if not (v*(Hc[kb:j+1]-r[3])<-HZTOL*a).any(): out.append((float(r[3]),'前の高値'))
+        break
+    return out
+def hz_old(v,t):
+    P=[r for r in P4[:PK['H4'].searchsorted(t,'right')] if r[2]>=t-60*1440]
+    L=[]; lows=[r for r in P if r[1]==-v]
+    if lows: L.append((lows[-1][3],'砦'))
+    j=HJ.searchsorted(t,'right')-1
+    for r in P:
+        if r[1]==v:
+            k0=HJ.searchsorted(r[4])
+            if k0<j and (v*(Hc[k0:j+1]-r[3])>0).any(): L.append((r[3],'前の高値'))
+    return L

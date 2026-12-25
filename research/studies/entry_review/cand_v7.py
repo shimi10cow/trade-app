@@ -27,15 +27,10 @@ def nbreaks(r,t,tf,v):
         if b and not out: n+=1
         out=b
     return n
+HZ=int(os.environ.get('HZ','1'))
+exec(open('/tmp/claude-0/-home-user-trade-app/13978ff6-6519-5f05-b953-f01dd0dd89a9/scratchpad/long20/hz2.py').read())
 def base(v,t):
-    P=[r for r in P4[:PK['H4'].searchsorted(t,'right')] if r[2]>=t-60*1440]
-    L=[]; lows=[r for r in P if r[1]==-v]
-    if lows: L.append((lows[-1][3],'砦'))
-    j=HJ.searchsorted(t,'right')-1
-    for r in P:
-        if r[1]==v:
-            k0=HJ.searchsorted(r[4])
-            if k0<j and (v*(Hc[k0:j+1]-r[3])>0).any(): L.append((r[3],'前の高値'))
+    L=list(hz_new(v,t) if HZ==2 else hz_old(v,t))
     early=None
     for tf in AREA:
         for r in PT[tf]:
