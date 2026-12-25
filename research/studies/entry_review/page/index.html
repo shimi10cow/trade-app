@@ -21,6 +21,14 @@ button{cursor:pointer}button.on{background:#0e7490;border-color:var(--acc)}
 .chip.on{background:#155e75;border-color:var(--acc)}
 .side-b{color:var(--buy);font-weight:700}.side-s{color:var(--sell);font-weight:700}
 .kv{font:12px ui-monospace,Menlo,monospace;color:var(--mute);margin:4px 0 8px}
+.pts{display:grid;gap:8px;margin:8px 0 10px;font:13px/1.5 "Noto Sans JP",system-ui,sans-serif;color:var(--fg)}
+.pts .hd{font-size:14px;font-weight:700}
+.pts .row{display:flex;gap:8px;align-items:flex-start}
+.pts .k{flex:0 0 6.6em;font-size:11px;color:var(--mute);padding-top:4px}
+.pts .cs{display:flex;flex-wrap:wrap;gap:4px;min-width:0}
+.pts .c{padding:2px 8px;border-radius:6px;background:#172033;border:1px solid var(--line);font-weight:600}
+.pts .c small{font-weight:400;color:var(--mute);margin-left:4px}
+.pts .c.g{border-color:var(--ok)}.pts .c.w{border-color:var(--warn)}.pts .c.n{color:var(--mute);font-weight:400}
 #note{width:100%;box-sizing:border-box;margin-top:8px;font:inherit;resize:vertical}
 .chk{font-size:12px;line-height:1.6;margin-top:8px;border-top:1px solid var(--line,#1e293b);padding-top:6px}.chk .y{color:var(--ok,#34d399)}.chk .n{color:var(--mute)}.chk b{color:var(--acc)}
 #lookList tr.on{background:#1e293b}#rpCtl button{touch-action:none;user-select:none;-webkit-user-select:none}#why{flex-direction:column;gap:6px}.wg{display:flex;flex-wrap:wrap;gap:5px;align-items:center}.wg>span{font-size:11px;color:var(--mute);min-width:100%}
@@ -618,7 +626,8 @@ function chkHtml(items) { return items.map(([k, v]) => `<span class="${v ? 'y' :
 function renderLook() { const C = S.chk[S.sym], xs = C ? C.look : []; $('lookCnt').textContent = xs.length;
   $('lookList').innerHTML = xs.length ? '<table>' + xs.map(x => { const n = S.wn[x.id]; return `<tr data-id="${x.id}" class="${S.lookSel && S.lookSel.id === x.id ? 'on' : ''}"><td>${x.s > 0 ? '<b class="side-b">買</b>' : '<b class="side-s">売</b>'}</td><td>${tstr(x.t).slice(0, 16)}</td><td class="st">${esc(x.kind || '')}</td><td>${n && n.note ? '✎ ' + esc(n.note.slice(0, 24)) : '<span class="st">まだ</span>'}</td></tr>`; }).join('') + '</table>' : '<div class="empty">まだありません（▲▼ を入れたら Claude に頼むと作ります）</div>';
   const x = S.lookSel; $('lookSel').hidden = !x; if (!x) return;
-  $('lookTxt').innerHTML = `<b>${x.s > 0 ? '買' : '売'} ${tstr(x.t).slice(0, 16)}</b>　${x.q ? esc(x.q) : '自動の下書き：' + esc(x.text)}`; $('lookChk').innerHTML = chkHtml(x.items);
+  $('lookTxt').innerHTML = x.pts ? `<div class="pts"><div class="hd">${x.s > 0 ? '買い' : '売り'}　${esc(x.when || tstr(x.t).slice(0, 16))}</div>` + x.pts.map(r => `<div class="row"><div class="k">${esc(r.k)}</div><div class="cs">` + r.c.map(c => `<span class="c ${esc(c.s || '')}">${esc(c.t)}${c.d ? '<small>' + esc(c.d) + '</small>' : ''}</span>`).join('') + '</div></div>').join('') + '</div>'
+    : `<b>${x.s > 0 ? '買' : '売'} ${tstr(x.t).slice(0, 16)}</b>　${x.q ? esc(x.q) : '自動の下書き：' + esc(x.text)}`; $('lookChk').innerHTML = chkHtml(x.items);
   lookQ(x); if (document.activeElement !== $('lookNote')) $('lookNote').value = (S.wn[x.id] || {}).note || ''; }
 $('lookList').onclick = e => { const tr = e.target.closest('tr'); if (!tr) return; const C = S.chk[S.sym]; S.lookSel = C.look.find(x => x.id === tr.dataset.id); S.lookOld = new Set(objs()); const L = S.lookSel;
   // 2026-12-24 (user): a line check opens in replay at the mark's time, on the line's timeframe, so only what could be seen then is on the chart
