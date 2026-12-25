@@ -8,7 +8,7 @@ exec(src)
 f=lambda t:datetime.datetime.fromtimestamp(t*60,datetime.UTC).strftime('%m-%d %H:%M')
 A,B=25220000,25445000
 out=[]
-for e in sorted([e for e in ent if A<=e['t0']<=B or 21030000<=e['t0']<21440000],key=lambda e:e['t0']):   # 12/25: 2010 too
+for e in sorted([e for e in ent if 17660000<=e['t0']<17990000],key=lambda e:e['t0']):   # 12/25 night: only what to check next — 2003-04, never answered (2010 / 2018 answers are kept in the snapshots)
     v,t0,te=e['v'],e['t0'],e['te']; i=MJ.searchsorted(t0,'right')-1; x=(Ml if v>0 else Mh)[i-3:i+1]; x=float(x.min() if v>0 else x.max()); a4=e['a4']
     lns=[];desc=[];n=0; P={'転換':[],'水平線':[],'推進トレンドライン':[],'調整トレンドライン':[],'きっかけ':[],'H4 の波':[],'日足の波':[],'懸念':[],'参考':[]}
     TFJ={'D1':'日足','H4':'H4','H1':'H1','M15':'M15'}
@@ -77,7 +77,7 @@ for e in sorted([e for e in ent if A<=e['t0']<=B or 21030000<=e['t0']<21440000],
     j=MJ.searchsorted(te,'right')-1
     q=(f"自動はここで{'買い' if v>0 else '売り'}に入る。{'。'.join(desc)}。{'・'.join(tags)}。"
        f"エリアに触れた {f(t0)} → 入る {f(te)}。入る／見送る（理由）を一言。線は押すと動かせます・新しく引いた線も残ります。")
-    out.append(dict(pts=pts,when=f"入る {f(te)}",id=f"EURUSD-Q{t0}e{te}",t=int(te)+120,s=v,kind=f"{'' if done else '新・'}{'2018' if t0>=A else '2010'} の候補（{'買' if v>0 else '売'}）",q=q,text=q,items=[],lns=lns,
+    out.append(dict(pts=pts,when=f"入る {f(te)}",id=f"EURUSD-Q{t0}e{te}",t=int(te)+120,s=v,kind=f"{'' if done else '新・'}{'2018' if t0>=A else ('2010' if t0>=21030000 else '2003-04')} の候補（{'買' if v>0 else '売'}）",q=q,text=q,items=[],lns=lns,
         marks=[dict(t=int(t0),p=round(x,5),txt='エリアに触れた'),dict(t=int(te)-15,p=round(float(Mc[j]),5),txt='ここで入る')],
         ln=dict(ta=te,pa=0,tb=te,pb=0,t0=te,t1=te,br=0,pk='-',tf='H1',dow=True)))
 p='review/data/check_EURUSD.json'; J=json.load(open(p)); J['look']=out; json.dump(J,open(p,'w'),ensure_ascii=False)
