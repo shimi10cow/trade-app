@@ -658,12 +658,12 @@ function drawLook(x, G) { const L = S.lookSel; if (!L || (S.rp.on && L.t > S.rp.
   S.lkVis = []; S.lkG = G;
   for (const q of (L.lns || [])) { if (S.rp.on && (S.rp.t < q.t0 || S.rp.t > q.t1)) continue; if (objs().some(o => o.pk === 'k:' + L.id + ':' + q.n)) continue; const R = G.W - G.padR, end = S.rp.on ? Math.min(q.t1, S.rp.t) : q.t1;
     const x1 = G.tx(q.ta), y1 = G.Y(q.pa), xb = G.tx(q.tb), yb = G.Y(q.pb), Y = xx => xb - x1 > 0.5 ? y1 + (yb - y1) * (xx - x1) / (xb - x1) : yb;
-    const xbr = q.br ? Math.min(R, G.tx(q.br)) : null, xe = Math.min(R, G.tx(end)), col = q.k === 'alt' ? '#94a3b8' : q.k === 'hz' ? '#14b8a6' : (DOWC[q.tf] || '#a855f7');   // 12/25: trend lines in their timeframe colour
-    S.lkVis.push({q, x1, y1, x2: xe, y2: Y(xe), xb, yb}); if (q.k === 'alt') x.setLineDash([7, 5]);
+    const xbr = q.br ? Math.min(R, G.tx(q.br)) : null, xe = Math.min(R, G.tx(end)), col = q.k === 'alt' || q.k === 'old' ? '#94a3b8' : q.k === 'hz' ? '#14b8a6' : (DOWC[q.tf] || '#a855f7');   // 12/25: trend lines in their timeframe colour
+    S.lkVis.push({q, x1, y1, x2: xe, y2: Y(xe), xb, yb}); if (q.k === 'alt' || q.k === 'old') x.setLineDash([7, 5]);   // 12/25: 'old' = the current auto line in a comparison (grey dashed)
     x.strokeStyle = col; x.lineWidth = q.tf === 'H4' ? 3.5 : 2.2; x.beginPath(); x.moveTo(x1, y1); x.lineTo(xbr != null && xbr < xe ? xbr : xe, Y(xbr != null && xbr < xe ? xbr : xe)); x.stroke(); x.setLineDash([]);
     if (xbr != null && xbr < xe) { x.setLineDash([4, 4]); x.beginPath(); x.moveTo(xbr, Y(xbr)); x.lineTo(xe, Y(xe)); x.stroke(); x.setLineDash([]); }
     x.fillStyle = col; for (const [px, py] of [[x1, y1], [xb, yb]]) { x.beginPath(); x.arc(px, py, 4, 0, 7); x.fill(); } x.lineWidth = 1;
-    const lx = Math.max(4, Math.min(xe, R - 40) - 34); x.font = 'bold 13px sans-serif'; x.fillText(q.k === 'alt' ? '外側で引くと' : '(' + q.n + ')', lx, Y(lx) - 6); }
+    const lx = Math.max(4, Math.min(xe, R - 40) - 34); x.font = 'bold 13px sans-serif'; x.fillText(q.lab || (q.k === 'alt' ? '外側で引くと' : '(' + q.n + ')'), lx, Y(lx) - 6); }
   (L.marks || []).forEach((m, mi) => { if (S.rp.on && m.t > S.rp.t) return; const px = G.tx(m.t), py = G.Y(m.p); if (px < 0 || px > G.W - G.padR) return;
     x.strokeStyle = '#ef4444'; x.lineWidth = 3; x.beginPath(); x.arc(px, py, 13, 0, 7); x.stroke(); x.lineWidth = 1;
     x.font = 'bold 13px sans-serif'; const w = x.measureText(m.txt).width + 10, ty = (mi % 2 ? py + 20 : py - 38) < 4 ? py + 20 : mi % 2 ? py + 20 : py - 38; x.fillStyle = '#ef4444'; x.fillRect(px - w / 2, ty, w, 19); x.fillStyle = '#fff'; x.fillText(m.txt, px - w / 2 + 5, ty + 14); });
