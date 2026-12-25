@@ -53,7 +53,11 @@ def door(v,t):
     H=[r for r in P4[:PK['H4'].searchsorted(tt,'right')] if r[1]==v and r[2]<tt]
     if not H: return []
     p=H[-1][3]; j0=HJ.searchsorted(tt); j=HJ.searchsorted(t,'right')-1; a=A4[j]
-    if (v*(Hc[j0:j+1]-p)<0).any(): return []
+    if os.environ.get('DOORTOL'):   # 12/25 #3: count returns from the first H4 close beyond it, as 前の高値 does
+        br=[k for k in range(HJ.searchsorted(H[-1][2],'right'),j+1) if v*(Hc[k]-p)>0]
+        if not br: return []
+        j0=br[0]
+    if (v*(Hc[j0:j+1]-p)<-float(os.environ.get('DOORTOL','0'))*a).any(): return []   # 12/25 #3: same return tolerance as 前の高値
     near=v*((Hl if v>0 else Hh)[j0:j+1]-p)<=0.3*a; rets=int(((near[1:])&(~near[:-1])).sum())
     return [(float(p),'出入口')] if rets<=2 else []
 def twice(v,t):
