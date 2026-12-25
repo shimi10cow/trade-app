@@ -2,7 +2,7 @@
 in time order, for you to answer 入る／見送る. Shows the grounds it touched (numbered), the pullback's correction TLs, the stage,
 the trigger type, and the H1 higher-low concern."""
 import os,sys,json,datetime
-os.environ.update(BR='1',TRIG='6',HZ='2',R2='1',R4='1',FX='3',STG='2',DBP='0.3',TORI='2',TMG='0.1',NEWEP='1',DOORTOL='0.3')
+os.environ.update(BR='1',TRIG='7',ZZ='0.5',STGN='1',HZ='2',R2='1',R4='1',FX='3',STG='2',DBP='0.3',TORI='2',TMG='0.1',NEWEP='1',DOORTOL='0.3')
 src=open('long20/cand_v7.py').read()
 exec(src)
 f=lambda t:datetime.datetime.fromtimestamp(t*60,datetime.UTC).strftime('%m-%d %H:%M')
@@ -45,12 +45,14 @@ for e in sorted([e for e in ent if A<=e['t0']<=B or 21030000<=e['t0']<21440000],
     tags=[f"H4 の波：{sg}（押し {npull(v,t0)} 回）",f"きっかけ：{e['trig']}"]
     if h['up']: tags.append('懸念：H1 の' + ('切り上げ' if v<0 else '切り下げ'))
     # 12/25 (user): turn — the propulsion TL of the other side (H4 / D1, not H1) broken recently: a check, not a filter
-    for tf,bk in (('H4',10*1440),('D1',30*1440)):
+    for tf,bk in (('H4',10*1440),('D1',30*1440),('H1',3*1440)):   # 12/25 2010 #7・#18: H1 too (H1-level turn)
         for r in PT[tf]:
             if r[6]==-v and r[7] and te-bk<=r[7]<=te:
                 n+=1; lns.append(dict(n=n,k='ptl',tf=tf,ta=r[2],pa=r[3],tb=r[4],pb=r[5],t0=r[0],t1=max(r[1],te+180),br=r[7]))
                 P['転換'].append(dict(t=f"({n}) {TFJ[tf]} {'下降' if v>0 else '上昇'}トレンドライン {'上抜け' if v>0 else '割れ'}",d=f"{f(r[2])}→{f(r[4])}・{f(r[7])}",s='g'))
     if not P['転換']: P['転換'].append(dict(t='逆方向の推進トレンドライン割れなし',s='n'))
+    AL=json.load(open('/home/user/trade-app/research/studies/entry_review/trendline_data/user/answer_labels_20261225.json'))
+    done=any(a['v']==v and abs(a['te']-te)<=15 for a in AL)
     tr=e['trig'].replace('M15 ','').replace('TL抜け→','')
     P['きっかけ'].append(dict(t='M15 '+('ダブルボトム' if v>0 else 'ダブルトップ') if 'ダブル' in tr else 'M15 ダウ転換',d=f"入る {f(te)}",s='g'))
     P['H4 の波'].append(dict(t=sg,d=f"押し {npull(v,t0)} 回・エリアに触れた {f(t0)}"))
@@ -75,7 +77,7 @@ for e in sorted([e for e in ent if A<=e['t0']<=B or 21030000<=e['t0']<21440000],
     j=MJ.searchsorted(te,'right')-1
     q=(f"自動はここで{'買い' if v>0 else '売り'}に入る。{'。'.join(desc)}。{'・'.join(tags)}。"
        f"エリアに触れた {f(t0)} → 入る {f(te)}。入る／見送る（理由）を一言。線は押すと動かせます・新しく引いた線も残ります。")
-    out.append(dict(pts=pts,when=f"入る {f(te)}",id=f"EURUSD-Q{t0}e{te}",t=int(te)+120,s=v,kind=f"{'2018' if t0>=A else '2010'} の候補（{'買' if v>0 else '売'}）",q=q,text=q,items=[],lns=lns,
+    out.append(dict(pts=pts,when=f"入る {f(te)}",id=f"EURUSD-Q{t0}e{te}",t=int(te)+120,s=v,kind=f"{'' if done else '新・'}{'2018' if t0>=A else '2010'} の候補（{'買' if v>0 else '売'}）",q=q,text=q,items=[],lns=lns,
         marks=[dict(t=int(t0),p=round(x,5),txt='エリアに触れた'),dict(t=int(te)-15,p=round(float(Mc[j]),5),txt='ここで入る')],
         ln=dict(ta=te,pa=0,tb=te,pb=0,t0=te,t1=te,br=0,pk='-',tf='H1',dow=True)))
 p='review/data/check_EURUSD.json'; J=json.load(open(p)); J['look']=out; json.dump(J,open(p,'w'),ensure_ascii=False)

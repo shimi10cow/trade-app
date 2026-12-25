@@ -41,7 +41,7 @@ def nbreaks(r,t,tf,v):
     return n
 BR=int(os.environ.get('BR','0'))
 def stage(v,t):
-    n=npull(v,t); return '初め' if n<=2 else ('伸び切り' if n>=4 else '進んだ')
+    n=npull(v,t); return '初め' if n<=int(os.environ.get('STGN','2')) else ('伸び切り' if n>=4 else '進んだ')   # 12/25 2010: good answers all at pull 0-1
 def door(v,t):
     """出入口 (DISCRETIONARY_RULES 14, CHART_READING 4-3): when H4 turned to v, the last H4 high (buy) broken by that turn.
     Valid for 30 days, until an H4 close goes back through it, and for at most 2 returns to it."""
@@ -73,7 +73,7 @@ def twice(v,t):
     return out
 def h4ct_broken(v,t0,te):
     return any((r[5]-r[3])*v<0 and r[2]>=t0-5*1440 and r[7] and r[7]<=te for r in CT['H4'])
-FX=int(os.environ.get('FX','0')); HBR=float(os.environ.get('HBR','0.15')); M15C=int(os.environ.get('M15C','0'))
+FX=int(os.environ.get('FX','0')); TRG2=int(os.environ.get('TRG2','0')); HBR=float(os.environ.get('HBR','0.15')); M15C=int(os.environ.get('M15C','0'))
 _CONF={}
 def tl_conf(r,v):
     """12/25 #3-5: a propulsion TL counts only after price makes a new high (buy) beyond the highest high between its two points"""
@@ -148,6 +148,10 @@ def trig4(v,t0,tmax,lv,a4):
         if not hs: continue
         r=hs[-1]; k=MJ.searchsorted(r[2]+15)
         if k>=i: continue
+        if TRG2==1:   # tried 12/25: break only a lower 戻り高値 / higher 押し安値 — too strict (入る 20 -> 6), not used
+            prev=[q for q in PM[:PMK.searchsorted(r[2],'right')] if q[1]==v and q[2]<r[2]]
+            if prev and v*(r[3]-prev[-1][3])>0: continue
+        if TRG2==2 and (v*(Mc[k:i]-r[3])>float(os.environ.get('TRG2W','0'))*a4).any(): continue   # 12/25 2010 #12-14: the point was already closed through — crossing it again is just a new low, not a turn
         mg=float(os.environ.get('TMG','0'))*a4      # 12/25 #6: the close must clear the high, not just touch it
         if v*Mc[i]>v*r[3]+mg and v*Mc[i-1]<=v*r[3]+mg:
             lows=[q for q in P if q[1]==-v and q[2]<r[2]]; after=(Ml if v>0 else Mh)[k:i]
@@ -158,6 +162,48 @@ def trig4(v,t0,tmax,lv,a4):
             if db and dip>=float(os.environ.get('DBP','0'))*a4: return (t,f'M15 {tl}ダブルボトム')
     return None
 if TRIG in (4,5,6): trig=trig4
+def zigzag(a,b,zz):
+    """M15 swings from bar a to bar b-1 (bars up to now only): a swing is fixed once price moves zz the other way. Returns [(kind,index,price)], kind 1 = high, -1 = low; the last one is still open."""
+    P=[]; d=0; ei=a; eh=Mh[a]; el=Ml[a]; hi_i=a; lo_i=a
+    for k in range(a+1,b):
+        if d>=0 and Mh[k]>=eh: eh,hi_i=Mh[k],k
+        if d<=0 and Ml[k]<=el: el,lo_i=Ml[k],k
+        if d>=0 and eh-Ml[k]>=zz and hi_i<k or (d==0 and eh-Ml[k]>=zz):
+            P.append((1,hi_i,eh)); d=-1; el,lo_i=Ml[k],k
+        elif d<=0 and Mh[k]-el>=zz and lo_i<k or (d==0 and Mh[k]-el>=zz):
+            P.append((-1,lo_i,el)); d=1; eh,hi_i=Mh[k],k
+    return P
+def trig5(v,t0,tmax,lv,a4):
+    """12/25 (2010 answers): M15 Dow turn read from bars up to now only (no late pivots).
+    Buy: in the M15 zigzag (ZZ*ATR4) since 24 h before the touch, the 戻り高値 is the last fixed high before the latest low.
+    Enter when an M15 close goes above it by TMG, the first time since it formed (closes before that within TMG do not count).
+    Two lows within 0.3 ATR4 around it = double bottom. Sell is the mirror. The M15 correction TL wait of TRIG=6 is kept."""
+    i0,i1=MJ.searchsorted(t0,'right'),MJ.searchsorted(tmax,'right'); a=max(0,MJ.searchsorted(t0-24*60))
+    C=[r for r in CT['M15'] if (r[5]-r[3])*v<0 and r[2]>=t0-2*1440 and r[7] and t0-4*60<r[7]<=tmax]
+    tlb=min((r[7] for r in C),default=None)
+    has=[r for r in CT['M15'] if (r[5]-r[3])*v<0 and r[2]>=t0-2*1440 and r[0]<=tmax]
+    zz=ZZ*a4; mg=float(os.environ.get('TMG','0'))*a4
+    for i in range(i0,i1):
+        t=int(MJ[i])
+        if v*((Ml if v>0 else Mh)[i]-lv)<-1.0*a4: return (t,'失敗')
+        if any(r[0]<=t and not (r[7] and r[7]<=t) for r in has) and (tlb is None or t<tlb): continue
+        P=zigzag(a,i,zz)
+        Q=[p for p in P if p[0]==v]                     # buy: fixed highs (戻り高値 candidates)
+        if not Q: continue
+        q=Q[-1]; m=q[1]; L=q[2]
+        lows=[p for p in P if p[0]==-v and p[1]>m]      # a low fixed after it (the pullback bottom)
+        bot=(Ml if v>0 else Mh)[m+1:i]
+        if not len(bot) or v*(L-(bot.min() if v>0 else bot.max()))<PROM*a4: continue
+        if (v*(Mc[m+1:i]-L)>mg).any(): continue         # already closed through it
+        if v*(Mc[i]-L)>mg:
+            tl='TL抜け→' if tlb is not None and tlb<=t else ''
+            b=bot.min() if v>0 else bot.max(); pl=[p for p in P if p[0]==-v and p[1]<m]
+            dbl=bool(pl) and abs(pl[-1][2]-b)<=0.3*a4 and v*(L-pl[-1][2])>=float(os.environ.get('DBP','0'))*a4
+            return (t,f"M15 {tl}{('ダブルボトム' if v>0 else 'ダブルトップ') if dbl else 'ダウ転換'}")
+    return None
+ZZ=float(os.environ.get('ZZ','0.3'))
+if TRIG==7: trig=trig5
+
 _lv=base
 yrs=sum((b-a)/525600 for _,a,b in WIN)
 def _accept(e):
@@ -191,7 +237,8 @@ def episodes(viewf,name,a,b):
             te=r[0] if r else t+2*1440
             e=dict(v=v,t0=t,te=te,trig=(r[1] if r else '時間切れ'),line='・'.join(sorted(set(k for _,k in hit))),a4=a4)
             if e['trig'] not in('失敗','時間切れ') and NEWEP and not _accept(e): continue
-            E.append(e); v_end[v]=te+60
+            E.append(e)
+            if not (TRIG==7 and e['trig']=='時間切れ'): v_end[v]=te+60   # 12/25: a touch that never triggered does not block the next touch for 2 days
     return E
 NEWEP=int(os.environ.get('NEWEP','0'))
 E_=[]; USED.clear()
