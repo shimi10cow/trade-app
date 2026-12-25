@@ -70,6 +70,19 @@ def twice(v,t):
     """a level that stopped price twice (CHART_READING 4-1, 7-21): two or more H4 lows (buy) within 0.3 ATR4 in 120 days, not closed through since"""
     j=HJ.searchsorted(t,'right')-1; a=A4[j]
     L=[r for r in P4[:PK['H4'].searchsorted(t,'right')] if r[1]==-v and r[2]>=t-120*1440]
+    TW=int(os.environ.get('TWICE','1'))
+    if TW==0: return []
+    if TW==3:   # the stops inside the current H4 trend, whichever way it goes (a double top at the end of an up trend counts for a sell)
+        k=T4.searchsorted(t,'right')-1
+        if k<0: return []
+        d=S4[k][1]
+        while k>0 and S4[k-1][1]==d: k-=1
+        L=[r for r in L if r[2]>=(S4[k][3] or S4[k][0])]
+    if TW==2:   # 12/25 抜き打ち 2 #5・#8: only two stops inside the current H4 trend on the v side (since its H4 Dow turn), not any two lows in 120 days
+        k=T4.searchsorted(t,'right')-1
+        if k<0 or S4[k][1]!=v: return []
+        while k>0 and S4[k-1][1]==v: k-=1
+        L=[r for r in L if r[2]>=S4[k][0]-0*1440 or r[2]>=S4[k][3] if S4[k][3] is not None] if False else [r for r in L if r[2]>=(S4[k][3] or S4[k][0])]
     out=[]
     for x in range(len(L)):
         for y in range(x+1,len(L)):

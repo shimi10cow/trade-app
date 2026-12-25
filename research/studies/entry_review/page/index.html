@@ -656,7 +656,7 @@ function drawLook(x, G) { const L = S.lookSel; if (!L || (S.rp.on && L.t > S.rp.
     x.font = 'bold 12px sans-serif'; x.fillText(/-[UV]/.test(L.id) ? '一番近い自動の線' : L.kind.replace('線の確認（', '').replace('）', '') + '（自動）', Math.min(xe, R - 150) - 150, Y(Math.min(xe, R - 150)) - 8); } }
   // 2026-12-25 (user): spot check — every auto line on show at that moment, numbered (trend lines in the timeframe colour, horizontal teal; dashed once broken)
   S.lkVis = []; S.lkG = G;
-  for (const q of (L.lns || [])) { if (S.rp.on && (S.rp.t < q.t0 || S.rp.t > q.t1)) continue; if (objs().some(o => o.pk === 'k:' + L.id + ':' + q.n)) continue; const R = G.W - G.padR, end = S.rp.on ? Math.min(q.t1, S.rp.t) : q.t1;
+  for (const q of (L.lns || [])) { if (S.rp.on && S.rp.t < q.t0) continue; if (objs().some(o => o.pk === 'k:' + L.id + ':' + q.n)) continue; const R = G.W - G.padR, end = S.rp.on ? S.rp.t : G.toT(R);   // 12/25 (user): an item's lines run on to now in every timeframe — never cut at a fixed end
     const x1 = G.tx(q.ta), y1 = G.Y(q.pa), xb = G.tx(q.tb), yb = G.Y(q.pb), Y = xx => xb - x1 > 0.5 ? y1 + (yb - y1) * (xx - x1) / (xb - x1) : yb;
     const xbr = q.br ? Math.min(R, G.tx(q.br)) : null, xe = Math.min(R, G.tx(end)), col = q.k === 'alt' || q.k === 'old' ? '#94a3b8' : q.k === 'hz' ? '#14b8a6' : (DOWC[q.tf] || '#a855f7');   // 12/25: trend lines in their timeframe colour
     S.lkVis.push({q, x1, y1, x2: xe, y2: Y(xe), xb, yb}); if (q.k === 'alt' || q.k === 'old') x.setLineDash([7, 5]);   // 12/25: 'old' = the current auto line in a comparison (grey dashed)
