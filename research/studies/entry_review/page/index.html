@@ -643,9 +643,9 @@ function lookQ(x) { const set = x && x.ln ? (x.id.includes('-Q') ? QA.q : x.id.i
     n.value = b.dataset.q + (b.dataset.q.endsWith('：') ? '' : ' ') + cut(n.value); n.oninput(); if (b.dataset.q.endsWith('：')) n.focus(); }); }
 $('lookNote').oninput = () => { const x = S.lookSel; if (!x) return; S.wn[x.id] = {sym: S.sym, t: x.t, s: x.s, note: $('lookNote').value, at: ChartCore.nowJ()}; $('lookSt').textContent = '未保存…'; clearTimeout(wnT);
   wnT = setTimeout(async () => { if (!S.db) { $('lookSt').textContent = '保存先に繋がっていません'; return; } try { await S.db.collection('whynot').doc(x.id).set(S.wn[x.id]); $('lookSt').textContent = '保存済み ' + ChartCore.nowJ().slice(11); renderLook(); } catch (e) { $('lookSt').textContent = '保存できませんでした'; } }, 900); };
-function drawLook(x, G) { const L = S.lookSel; if (!L || (S.rp.on && L.t > S.rp.t)) return; const xx = G.tx(L.t); if (xx < 0 || xx > G.W - G.padR) return;
-  x.strokeStyle = '#a855f7'; x.lineWidth = 2; x.setLineDash([5, 4]); x.beginPath(); x.moveTo(xx, 0); x.lineTo(xx, G.H - G.padB); x.stroke(); x.setLineDash([]); x.lineWidth = 1;
-  x.fillStyle = '#a855f7'; x.font = '11px sans-serif'; x.fillText((L.pts ? 'あなたの印（' + (L.s > 0 ? '買' : '売') + '）' : (L.s > 0 ? '買' : '売') + '：' + (L.kind || '▲▼がない所')), xx + 4, 28);
+function drawLook(x, G) { const L = S.lookSel; if (!L || (S.rp.on && L.t > S.rp.t)) return; const xx = G.tx(L.t), onX = !(xx < 0 || xx > G.W - G.padR);   // 12/25: the item's lines are drawn even when its time is off the right edge
+  if (onX) { x.strokeStyle = '#a855f7'; x.lineWidth = 2; x.setLineDash([5, 4]); x.beginPath(); x.moveTo(xx, 0); x.lineTo(xx, G.H - G.padB); x.stroke(); x.setLineDash([]); x.lineWidth = 1; }
+  x.fillStyle = '#a855f7'; x.font = '11px sans-serif'; if (onX) x.fillText((L.pts ? 'あなたの印（' + (L.s > 0 ? '買' : '売') + '）' : (L.s > 0 ? '買' : '売') + '：' + (L.kind || '▲▼がない所')), xx + 4, 28);
   // 2026-12-24 (user): line check — the auto line in question, thick purple, only while it was shown (dashed once broken)
   if (L.ln && L.ln.pk !== '-') { const q = L.ln, R = G.W - G.padR, end = S.rp.on ? Math.min(q.t1, S.rp.t) : q.t1; if (!(S.rp.on && S.rp.t < q.t0)) {
     const x1 = G.tx(q.ta), y1 = G.Y(q.pa), xb = G.tx(q.tb), yb = G.Y(q.pb), Y = xx => xb - x1 > 0.5 ? y1 + (yb - y1) * (xx - x1) / (xb - x1) : yb;
