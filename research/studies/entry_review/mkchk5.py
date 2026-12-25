@@ -1,0 +1,38 @@
+"""12/25 step 3 of the rules-first plan: every candidate of 2018 (window 25220000-25445000) from the branch draft (ENTRY_BRANCHES.md),
+in time order, for you to answer 入る／見送る. Shows the grounds it touched (numbered), the pullback's correction TLs, the stage,
+the trigger type, and the H1 higher-low concern."""
+import os,sys,json,datetime
+os.environ.update(BR='1',TRIG='6',HZ='2',R2='1',R4='1')
+src=open('long20/cand_v7.py').read()
+exec(src)
+f=lambda t:datetime.datetime.fromtimestamp(t*60,datetime.UTC).strftime('%m-%d %H:%M')
+A,B=25220000,25445000
+out=[]
+for e in sorted([e for e in ent if A<=e['t0']<=B],key=lambda e:e['t0']):
+    v,t0,te=e['v'],e['t0'],e['te']; i=MJ.searchsorted(t0,'right')-1; x=(Ml if v>0 else Mh)[i-3:i+1]; x=float(x.min() if v>0 else x.max()); a4=e['a4']
+    lns=[];desc=[];n=0
+    for p,k in base(v,t0):
+        if not(-0.3*a4<=v*(x-p)<=0.3*a4): continue
+        n+=1
+        if k.startswith('推進TL'):
+            tf=k.split()[1]; r=min([r for r in PT[tf] if r[6]==v and r[0]<=t0<r[1] and (not r[7] or r[7]>t0)],key=lambda r:abs(lv_at(r,t0)-p))
+            lns.append(dict(n=n,k='ptl',tf=tf,ta=r[2],pa=r[3],tb=r[4],pb=r[5],t0=r[0],t1=max(r[1],te+180),br=r[7])); desc.append(f"({n}) {k} {f(r[2])}→{f(r[4])}")
+        else:
+            nm=k if k!='前の高値' else ('前の高値' if v>0 else '前の安値')
+            lns.append(dict(n=n,k='hz',tf='H4',ta=t0-3*1440,pa=p,tb=te,pb=p,t0=t0-3*1440,t1=te+180,br=0)); desc.append(f"({n}) {nm} {p:.5f}")
+    for tf in ('H4','H1'):
+        C=[r for r in CT[tf] if r[6]==v and r[0]<=te and r[2]>=t0-BACK[tf]]
+        if C:
+            r=max(C,key=lambda r:r[0]); n+=1
+            lns.append(dict(n=n,k='ctl',tf=tf,ta=r[2],pa=r[3],tb=r[4],pb=r[5],t0=r[0],t1=max(r[1],te+180),br=r[7])); desc.append(f"({n}) 調整TL {tf}{'（抜けた）' if r[7] and r[7]<=te else ''}")
+    sg=stage(v,t0); h=h1now(v,t0,te)
+    tags=[f"H4 の波：{sg}（押し {npull(v,t0)} 回）",f"きっかけ：{e['trig']}"]
+    if h['up']: tags.append('懸念：H1 の' + ('切り上げ' if v<0 else '切り下げ'))
+    j=MJ.searchsorted(te,'right')-1
+    q=(f"自動はここで{'買い' if v>0 else '売り'}に入る。{' / '.join(desc)}。{'・'.join(tags)}。"
+       f"エリアに触れた {f(t0)} → 入る {f(te)}。入る／見送る（理由）を一言。線は押すと動かせます・新しく引いた線も残ります。")
+    out.append(dict(id=f"EURUSD-Q{t0}",t=int(te)+120,s=v,kind=f"2018 の候補（{'買' if v>0 else '売'}）",q=q,text=q,items=[],lns=lns,
+        marks=[dict(t=int(t0),p=round(x,5),txt='エリアに触れた'),dict(t=int(te)-15,p=round(float(Mc[j]),5),txt='ここで入る')],
+        ln=dict(ta=te,pa=0,tb=te,pb=0,t0=te,t1=te,br=0,pk='-',tf='H1',dow=True)))
+p='review/data/check_EURUSD.json'; J=json.load(open(p)); J['look']=out; json.dump(J,open(p,'w'),ensure_ascii=False)
+print(len(out)); [print(x['q'][:150]) for x in out[:4]]

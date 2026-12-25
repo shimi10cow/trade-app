@@ -27,10 +27,41 @@ def nbreaks(r,t,tf,v):
         if b and not out: n+=1
         out=b
     return n
+BR=int(os.environ.get('BR','0'))
+def stage(v,t):
+    n=npull(v,t); return '初め' if n<=2 else ('伸び切り' if n>=4 else '進んだ')
+def door(v,t):
+    """出入口 (DISCRETIONARY_RULES 14, CHART_READING 4-3): when H4 turned to v, the last H4 high (buy) broken by that turn.
+    Valid for 30 days, until an H4 close goes back through it, and for at most 2 returns to it."""
+    k=T4.searchsorted(t,'right')-1
+    if k<1 or S4[k][1]!=v: return []
+    while k>0 and S4[k-1][1]==v: k-=1
+    tt=S4[k][0]
+    if t-tt>30*1440: return []
+    H=[r for r in P4[:PK['H4'].searchsorted(tt,'right')] if r[1]==v and r[2]<tt]
+    if not H: return []
+    p=H[-1][3]; j0=HJ.searchsorted(tt); j=HJ.searchsorted(t,'right')-1; a=A4[j]
+    if (v*(Hc[j0:j+1]-p)<0).any(): return []
+    near=v*((Hl if v>0 else Hh)[j0:j+1]-p)<=0.3*a; rets=int(((near[1:])&(~near[:-1])).sum())
+    return [(float(p),'出入口')] if rets<=2 else []
+def twice(v,t):
+    """a level that stopped price twice (CHART_READING 4-1, 7-21): two or more H4 lows (buy) within 0.3 ATR4 in 120 days, not closed through since"""
+    j=HJ.searchsorted(t,'right')-1; a=A4[j]
+    L=[r for r in P4[:PK['H4'].searchsorted(t,'right')] if r[1]==-v and r[2]>=t-120*1440]
+    out=[]
+    for x in range(len(L)):
+        for y in range(x+1,len(L)):
+            if abs(L[x][3]-L[y][3])<=0.3*a:
+                p=(L[x][3]+L[y][3])/2; k0=HJ.searchsorted(L[y][2],'right')
+                if not (v*(Hc[k0:j+1]-p)<-0.3*a).any() and all(abs(p-q)>0.3*a for q,_ in out): out.append((float(p),'2回止まった'))
+    return out
+def h4ct_broken(v,t0,te):
+    return any((r[5]-r[3])*v<0 and r[2]>=t0-5*1440 and r[7] and r[7]<=te for r in CT['H4'])
 HZ=int(os.environ.get('HZ','1'))
 exec(open('/tmp/claude-0/-home-user-trade-app/13978ff6-6519-5f05-b953-f01dd0dd89a9/scratchpad/long20/hz2.py').read())
 def base(v,t):
     L=list(hz_new(v,t) if HZ==2 else hz_old(v,t))
+    if BR: L+=door(v,t)+twice(v,t)
     early=None
     for tf in AREA:
         for r in PT[tf]:
@@ -42,6 +73,9 @@ def base(v,t):
                     if not early: continue
             if R2 and nbreaks(r,t,tf,v)>=2: continue
             L.append((lv_at(r,t),'推進TL '+tf))
+    if BR:
+        sg=stage(v,t); L=[x for x in L if not (x[1]=='推進TL H1' and sg!='初め')]
+        return L
     if R4:
         n=npull(v,t); big=[x for x in L if x[1] in ('推進TL H4','推進TL D1')]; h1=[x for x in L if x[1]=='推進TL H1']; oth=[x for x in L if not x[1].startswith('推進TL')]
         if n<=1: L=oth+h1+([] if R4>=2 else big)
@@ -79,6 +113,7 @@ yrs=sum((b-a)/525600 for _,a,b in WIN)
 E_=[]; USED.clear()
 for name,a,b in WIN: E_+=episodes(lambda n,t:uview(t),name,a,b)
 ent=[e for e in E_ if e['trig'] not in('失敗','時間切れ') and ct_ok(e['v'],e['te'],'H4',e['t0']) and ct_ok(e['v'],e['te'],'H1',e['t0'])]
+if BR: ent=[e for e in ent if stage(e['v'],e['t0'])!='伸び切り' or h4ct_broken(e['v'],e['t0'],e['te'])]
 got=[o for o in M if any(e['v']==(1 if o['type']=='pb' else -1) and e['t0']-4*60<=o['t1']<=e['te']+8*60 for e in ent)]
 print(f"R1={R1} R2={R2} R3={R3}: 候補 {len(ent)/yrs:.0f}/年、印 {len(got)}/{len(M)}")
 if os.environ.get('DUMP'): json.dump([dict(v=e['v'],t0=e['t0'],te=e['te'],line=e['line']) for e in ent],open(os.environ['DUMP'],'w'))
@@ -156,7 +191,7 @@ if os.environ.get('COMBO'):
     import collections
     T=collections.Counter();G=collections.Counter()
     for e in ent:
-        n=npull(e['v'],e['t0']); ph='初め' if n<=1 else '進んだ'
+        n=npull(e['v'],e['t0']); ph=stage(e['v'],e['t0']) if BR else ('初め' if n<=1 else '進んだ')
         ks=set(e['line'].split('・')); ks={'推進TL H4・日足' if k in('推進TL H4','推進TL D1') else k for k in ks}
         k=(ph,' + '.join(sorted(ks)))
         hit=any(e['v']==(1 if o['type']=='pb' else -1) and e['t0']-4*60<=o['t1']<=e['te']+8*60 for o in M)

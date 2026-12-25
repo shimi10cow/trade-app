@@ -626,7 +626,7 @@ $('lookList').onclick = e => { const tr = e.target.closest('tr'); if (!tr) retur
   if (S.rp.on) { S.rp.on = false; S.rpCache = null; rpShow(); } goTo(S.lookSel.t); renderLook(); };
 let wnT = null;
 // 2026-12-24 (user): line check items — one tap answers 効いてる / いらない / 直す (then a word on where)
-const QA = {ln: ['効いてる', 'いらない', '直す：'], u: ['点が違う：', '時間足が違う：', '自動に出ていない：', '自動の方が正しい'], v: ['ダウが点を取っていない：', '点の時間足が違う：', '自動の線が違う：', '自動の方が正しい'], s: ['全部要る', 'いらない：', '足りない線：'], r: ['(2) 要る', '(2) いらない（割れを認める）', '1点目を変える：', '2点目を変える：'], p: ['今の2点目でいい', '外側の点がいい', 'どちらでもいい', '別の所：'], q: ['入ってもいい', 'エリアが違う：', '調整が終わっていない：', 'きっかけが違う：', '目線が違う：', 'その他：']};
+const QA = {ln: ['効いてる', 'いらない', '直す：'], u: ['点が違う：', '時間足が違う：', '自動に出ていない：', '自動の方が正しい'], v: ['ダウが点を取っていない：', '点の時間足が違う：', '自動の線が違う：', '自動の方が正しい'], s: ['全部要る', 'いらない：', '足りない線：'], r: ['(2) 要る', '(2) いらない（割れを認める）', '1点目を変える：', '2点目を変える：'], p: ['今の2点目でいい', '外側の点がいい', 'どちらでもいい', '別の所：'], q: ['入る', '入る（気になる所あり）：', '見送る（エリアが弱い・違う）', '見送る（調整が終わっていない）', '見送る（きっかけが違う）', '見送る（遅い・進みすぎ）', '見送る（目線が違う）', 'その他：']};
 function lookQ(x) { const set = x && x.ln ? (x.id.includes('-Q') ? QA.q : x.id.includes('-R') ? QA.r : x.id.includes('-P') ? QA.p : x.id.includes('-S') ? QA.s : x.id.includes('-V') ? QA.v : x.id.includes('-U') ? QA.u : QA.ln) : null; $('lookQ').hidden = !set; if (!set) return;
   $('lookQ').innerHTML = set.map(q => '<button data-q="' + q + '">' + q.replace('：', '') + '</button>').join('');
   $('lookQ').querySelectorAll('button').forEach(b => b.onclick = () => { const n = $('lookNote'), all = QA.ln.concat(QA.u, QA.v, QA.s, QA.r, QA.p, QA.q), cut = v => { for (const a of all) if (v.startsWith(a)) return v.slice(a.length).trim(); return v; };
