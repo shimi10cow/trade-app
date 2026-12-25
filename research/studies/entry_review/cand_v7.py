@@ -6,6 +6,17 @@ R1=int(os.environ.get('R1','-1')); R2=int(os.environ.get('R2','0')); R3=int(os.e
 os.environ['REC']='1'; sys.argv=['x','D1,H4,H1']
 exec(open('/tmp/claude-0/-home-user-trade-app/13978ff6-6519-5f05-b953-f01dd0dd89a9/scratchpad/long20/cand_v6.py').read().split("yrs=sum((b-a)")[0])
 H1J,_,_,H1c,_=bars('1h',60)
+# 12/25 fix: a line is straight in the bars of its own timeframe (H1 lines were valued on H4 bars)
+_TFJ={'M15':MJ,'H1':H1J,'H4':HJ,'D1':DJ}
+_TFOF={}
+for _tf in PT:
+    for _r in PT[_tf]: _TFOF[id(_r)]=_tf
+for _tf in CT:
+    for _r in CT[_tf]: _TFOF[id(_r)]=_tf
+def lv_at(r,t):
+    J=_TFJ[_TFOF.get(id(r),'H4')]
+    a,b,k=J.searchsorted(r[2],'right')-1,J.searchsorted(r[4],'right')-1,J.searchsorted(t,'right')-1
+    return r[3]+(r[5]-r[3])*(k-a)/max(1,b-a) if b>a else r[5]
 S4=DW['H4']['st']; T4=SK['H4']
 def wstart(v,t):
     """the wave start: the later of the view change to v and the H4 Dow turn to v"""
@@ -58,7 +69,7 @@ def twice(v,t):
     return out
 def h4ct_broken(v,t0,te):
     return any((r[5]-r[3])*v<0 and r[2]>=t0-5*1440 and r[7] and r[7]<=te for r in CT['H4'])
-FX=int(os.environ.get('FX','0'))
+FX=int(os.environ.get('FX','0')); HBR=float(os.environ.get('HBR','0.15')); M15C=int(os.environ.get('M15C','0'))
 _CONF={}
 def tl_conf(r,v):
     """12/25 #3-5: a propulsion TL counts only after price makes a new high (buy) beyond the highest high between its two points"""
@@ -87,6 +98,9 @@ def alive_at(g,v,t0,te):
     """12/25 #2 #9 #10: the ground must still hold when you enter: a TL not broken by te, a level with no H4 close through it"""
     if g[0]=='tl': return not g[3][7] or g[3][7]>te
     j0,j1=HJ.searchsorted(t0,'right'),HJ.searchsorted(te,'right')
+    if FX>=3:
+        k0,k1=H1J.searchsorted(t0-60,'right'),H1J.searchsorted(te-60,'right')     # H1 bars closed between the touch and the entry
+        if (v*(H1c[k0:k1]-g[2])<-HBR*A4[HJ.searchsorted(te,'right')-1]).any(): return False
     return not (v*(Hc[j0:j1]-g[2])<0).any()
 HZ=int(os.environ.get('HZ','1'))
 exec(open('/tmp/claude-0/-home-user-trade-app/13978ff6-6519-5f05-b953-f01dd0dd89a9/scratchpad/long20/hz2.py').read())
@@ -130,7 +144,8 @@ def trig4(v,t0,tmax,lv,a4):
         if not hs: continue
         r=hs[-1]; k=MJ.searchsorted(r[2]+15)
         if k>=i: continue
-        if v*Mc[i]>v*r[3] and v*Mc[i-1]<=v*r[3]:
+        mg=float(os.environ.get('TMG','0'))*a4      # 12/25 #6: the close must clear the high, not just touch it
+        if v*Mc[i]>v*r[3]+mg and v*Mc[i-1]<=v*r[3]+mg:
             lows=[q for q in P if q[1]==-v and q[2]<r[2]]; after=(Ml if v>0 else Mh)[k:i]
             dip=abs(r[3]-(after.min() if v>0 else after.max()))
             db=bool(lows) and abs((after.min() if v>0 else after.max())-lows[-1][3])<=0.3*a4
@@ -141,6 +156,40 @@ def trig4(v,t0,tmax,lv,a4):
 if TRIG in (4,5,6): trig=trig4
 _lv=base
 yrs=sum((b-a)/525600 for _,a,b in WIN)
+def _accept(e):
+    """all the rules that come after the trigger (12/25): the pullback's correction TLs, the stage rules, grounds still holding at the entry"""
+    if not (ct_ok(e['v'],e['te'],'H4',e['t0']) and ct_ok(e['v'],e['te'],'H1',e['t0'])): return False
+    if BR and not (stage(e['v'],e['t0'])!='伸び切り' or h4ct_broken(e['v'],e['t0'],e['te'])): return False
+    if FX:
+        v=e['v']; i=MJ.searchsorted(e['t0'],'right')-1; x=(Ml if v>0 else Mh)[i-3:i+1]; x=float(x.min() if v>0 else x.max())
+        G=grounds(v,e['t0'],x,e['a4']); e['g']=[g for g in G if alive_at(g,v,e['t0'],e['te'])]
+        if not e['g']: return False
+        e['line']='・'.join(sorted(set(g[1] for g in e['g'])))
+        if FX>=3 and not (stage(v,e['t0'])=='初め' or any(g[0]=='hz' for g in e['g'])): return False
+    return True
+def episodes(viewf,name,a,b):
+    """as cand_v2, but a candidate the later rules reject does not end the pullback: the next touch in it is still looked at (12/25 #7)"""
+    E=[]; v_end={1:-1e9,-1:-1e9}
+    for i in range(MJ.searchsorted(a),MJ.searchsorted(b)):
+        t=int(MJ[i])
+        if i%4: continue
+        for v in (1,-1):
+            if t<v_end[v] or viewf(name,t)!=v: continue
+            a4=A4[HJ.searchsorted(t,'right')-1]; x=(Ml if v>0 else Mh)[i-3:i+1]; x=x.min() if v>0 else x.max()
+            hit=[(p,k) for p,k in levels(v,t) if -0.3*a4<=v*(x-p)<=0.3*a4]
+            if not hit: continue
+            hp=[r for r in P4[:PK['H4'].searchsorted(t,'right')] if r[1]==v]; leg=hp[-1][0] if hp else -1
+            hit=[(p,k) for p,k in hit if (v,leg,k,round(p/(0.3*a4))) not in USED]
+            if not hit: continue
+            lv,k=hit[0]
+            for p,kk in hit: USED.add((v,leg,kk,round(p/(0.3*a4))))
+            r=trig(v,t,t+2*1440,lv,a4)
+            te=r[0] if r else t+2*1440
+            e=dict(v=v,t0=t,te=te,trig=(r[1] if r else '時間切れ'),line='・'.join(sorted(set(k for _,k in hit))),a4=a4)
+            if e['trig'] not in('失敗','時間切れ') and NEWEP and not _accept(e): continue
+            E.append(e); v_end[v]=te+60
+    return E
+NEWEP=int(os.environ.get('NEWEP','0'))
 E_=[]; USED.clear()
 for name,a,b in WIN: E_+=episodes(lambda n,t:uview(t),name,a,b)
 ent=[e for e in E_ if e['trig'] not in('失敗','時間切れ') and ct_ok(e['v'],e['te'],'H4',e['t0']) and ct_ok(e['v'],e['te'],'H1',e['t0'])]
@@ -152,6 +201,7 @@ if FX:
         if e['g']: e['line']='・'.join(sorted(set(g[1] for g in e['g'])))
         return bool(e['g'])
     ent=[e for e in ent if _ok(e)]
+    if FX>=3: ent=[e for e in ent if stage(e['v'],e['t0'])=='初め' or any(g[0]=='hz' for g in e['g'])]
 got=[o for o in M if any(e['v']==(1 if o['type']=='pb' else -1) and e['t0']-4*60<=o['t1']<=e['te']+8*60 for e in ent)]
 print(f"R1={R1} R2={R2} R3={R3}: 候補 {len(ent)/yrs:.0f}/年、印 {len(got)}/{len(M)}")
 if os.environ.get('DUMP'): json.dump([dict(v=e['v'],t0=e['t0'],te=e['te'],line=e['line']) for e in ent],open(os.environ['DUMP'],'w'))
@@ -164,6 +214,7 @@ if os.environ.get('TAB'):
         hit=any(e['v']==(1 if o['type']=='pb' else -1) and e['t0']-4*60<=o['t1']<=e['te']+8*60 for o in M)
         T[(ph,k)]+=1; G[(ph,k)]+=hit
     for key in sorted(T): print(key,'候補',round(T[key]/yrs),'/年  取った',G[key],f'（{G[key]/T[key]:.0%}）')
+
 P1=DW['H1']['piv']; K1=PK['H1']
 def h1feat(v,t0,te):
     """the pullback against v: its start = the extreme of v's move in the 10 days before t0. H1 pivots (known by te) after it.

@@ -2,7 +2,7 @@
 in time order, for you to answer 入る／見送る. Shows the grounds it touched (numbered), the pullback's correction TLs, the stage,
 the trigger type, and the H1 higher-low concern."""
 import os,sys,json,datetime
-os.environ.update(BR='1',TRIG='6',HZ='2',R2='1',R4='1',FX='2',STG='2',DBP='0.3',TORI='2')
+os.environ.update(BR='1',TRIG='6',HZ='2',R2='1',R4='1',FX='3',STG='2',DBP='0.3',TORI='2',TMG='0.1',NEWEP='1')
 src=open('long20/cand_v7.py').read()
 exec(src)
 f=lambda t:datetime.datetime.fromtimestamp(t*60,datetime.UTC).strftime('%m-%d %H:%M')
@@ -10,7 +10,7 @@ A,B=25220000,25445000
 out=[]
 for e in sorted([e for e in ent if A<=e['t0']<=B],key=lambda e:e['t0']):
     v,t0,te=e['v'],e['t0'],e['te']; i=MJ.searchsorted(t0,'right')-1; x=(Ml if v>0 else Mh)[i-3:i+1]; x=float(x.min() if v>0 else x.max()); a4=e['a4']
-    lns=[];desc=[];n=0; P={'水平線':[],'推進トレンドライン':[],'調整トレンドライン':[],'きっかけ':[],'H4 の波':[],'懸念':[],'参考':[]}
+    lns=[];desc=[];n=0; P={'転換':[],'水平線':[],'推進トレンドライン':[],'調整トレンドライン':[],'きっかけ':[],'H4 の波':[],'懸念':[],'参考':[]}
     TFJ={'D1':'日足','H4':'H4','H1':'H1','M15':'M15'}
     HZN={'砦':'H4 砦','前の高値':'H4 前回高値' if v>0 else 'H4 前回安値','出入口':'H4 出入口','2回止まった':'H4 2回止まった水平線'}
     for g in e['g']:
@@ -31,7 +31,7 @@ for e in sorted([e for e in ent if A<=e['t0']<=B],key=lambda e:e['t0']):
                 n+=1; lns.append(dict(n=n,k='ptl',tf=tf,ta=r[2],pa=r[3],tb=r[4],pb=r[5],t0=r[0],t1=max(r[1],te+180),br=r[7])); ref.append(f"({n}) 推進TL {tf} {f(r[2])}→{f(r[4])}{'（高値更新前）' if tl_conf(r,v)>te else ('（触れていない）')}")
                 P['参考'].append(dict(t=f"({n}) {TFJ[tf]} 推進トレンドライン",d=f"{f(r[2])}→{f(r[4])}・{('高値' if v>0 else '安値')+'更新前' if tl_conf(r,v)>te else '触れていない'}",s='n'))
     cl=[]
-    for tf,bk in (('H4',BACK['H4']),('H1',BACK['H1']),('M15',2*1440)):   # correction TLs the rules looked at
+    for tf,bk in (('H4',BACK['H4']),('H1',4*1440),('M15',2*1440)):   # correction TLs the rules looked at
         RR=[r for r in CT[tf] if r[6]==v and r[0]<=te and r[2]>=t0-bk and (r[1]>t0 or (r[7] and r[7]>=t0-240))]
         if tf=='M15':   # only the M15 line the trigger used: the first one broken after the touch
             bb=[r for r in RR if r[7] and t0-240<r[7]<=te]; RR=[min(bb,key=lambda r:r[7])] if bb else []
@@ -44,6 +44,13 @@ for e in sorted([e for e in ent if A<=e['t0']<=B],key=lambda e:e['t0']):
     sg=stage(v,t0); h=h1now(v,t0,te)
     tags=[f"H4 の波：{sg}（押し {npull(v,t0)} 回）",f"きっかけ：{e['trig']}"]
     if h['up']: tags.append('懸念：H1 の' + ('切り上げ' if v<0 else '切り下げ'))
+    # 12/25 (user): turn — the propulsion TL of the other side (H4 / D1, not H1) broken recently: a check, not a filter
+    for tf,bk in (('H4',10*1440),('D1',30*1440)):
+        for r in PT[tf]:
+            if r[6]==-v and r[7] and te-bk<=r[7]<=te:
+                n+=1; lns.append(dict(n=n,k='ptl',tf=tf,ta=r[2],pa=r[3],tb=r[4],pb=r[5],t0=r[0],t1=max(r[1],te+180),br=r[7]))
+                P['転換'].append(dict(t=f"({n}) {TFJ[tf]} {'下降' if v>0 else '上昇'}トレンドライン {'上抜け' if v>0 else '割れ'}",d=f"{f(r[2])}→{f(r[4])}・{f(r[7])}",s='g'))
+    if not P['転換']: P['転換'].append(dict(t='逆方向の推進トレンドライン割れなし',s='n'))
     tr=e['trig'].replace('M15 ','').replace('TL抜け→','')
     P['きっかけ'].append(dict(t='M15 '+('ダブルボトム' if v>0 else 'ダブルトップ') if 'ダブル' in tr else 'M15 ダウ転換',d=f"入る {f(te)}",s='g'))
     P['H4 の波'].append(dict(t=sg,d=f"押し {npull(v,t0)} 回・エリアに触れた {f(t0)}"))
