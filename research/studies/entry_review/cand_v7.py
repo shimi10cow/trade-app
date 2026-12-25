@@ -125,3 +125,13 @@ if os.environ.get('H1C'):
         e=min(E_,key=lambda e:abs(e['t0']-t0)) 
         d=h1now(e['v'],e['t0'],e['te']); Q=[r for r in P1[:K1.searchsorted(e['te'],'right')]][-6:]
         print(nm,'t0',fd(e['t0']),'te',fd(e['te']),d,[('高' if r[1]>0 else '安',fd(r[2]),r[3]) for r in Q])
+if os.environ.get('COMBO'):
+    import collections
+    T=collections.Counter();G=collections.Counter()
+    for e in ent:
+        n=npull(e['v'],e['t0']); ph='初め' if n<=1 else '進んだ'
+        ks=set(e['line'].split('・')); ks={'推進TL H4・日足' if k in('推進TL H4','推進TL D1') else k for k in ks}
+        k=(ph,' + '.join(sorted(ks)))
+        hit=any(e['v']==(1 if o['type']=='pb' else -1) and e['t0']-4*60<=o['t1']<=e['te']+8*60 for o in M)
+        T[k]+=1;G[k]+=hit
+    for k in sorted(T): print(f"{k[0]} | {k[1]:<28} 候補 {T[k]/yrs:4.1f}/年 取った {G[k]:2d}/{T[k]:2d}")
