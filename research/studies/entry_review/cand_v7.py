@@ -213,7 +213,7 @@ def trig5(v,t0,tmax,lv,a4):
         if LH and _run4(v,t0)>=LHRUN and not (LH==2 and tlb is not None and tlb<=t):   # 12/25 (gated by LHRUN: only once the H4 wave has run; early in the wave a rough neck is fine)
         # M15 位置 #5: the 'neck' must be a lower high (buy) of an M15 correction, not just the last high of a rising M15 trend
             lw=[p for p in P if p[0]==-v and p[1]<m]
-            if not ((len(Q)>=2 and v*(Q[-2][2]-L)>0) or (len(lw)>=2 and v*(lw[-2][2]-lw[-1][2])>0)): continue
+            if len(Q)>=2 and not ((v*(Q[-2][2]-L)>0) or (len(lw)>=2 and v*(lw[-2][2]-lw[-1][2])>0)): continue
         lows=[p for p in P if p[0]==-v and p[1]>m]      # a low fixed after it (the pullback bottom)
         bot=(Ml if v>0 else Mh)[m+1:i]
         if not len(bot) or v*(L-(bot.min() if v>0 else bot.max()))<PROM*a4: continue
@@ -228,7 +228,7 @@ def trig5(v,t0,tmax,lv,a4):
                     if dbl or not any(r[6]==v and r[2]>=t0-2*1440 and r[7] and r[7]<=t for r in CT['H1']): continue
             return (t,f"M15 {tl}{('ダブルボトム' if v>0 else 'ダブルトップ') if dbl else 'ダウ転換'}")
     return None
-ZZ=float(os.environ.get('ZZ','0.3')); BAND=float(os.environ.get('BAND','0')); HZX=int(os.environ.get('HZX','0')); RUNW=float(os.environ.get('RUNW','0')); DBPOS=float(os.environ.get('DBPOS','0')); LH=int(os.environ.get('LH','0')); LHRUN=float(os.environ.get('LHRUN','0')); IMPX=float(os.environ.get('IMPX','0')); RUNMAX=float(os.environ.get('RUNMAX','0'))
+ZZ=float(os.environ.get('ZZ','0.3')); BAND=float(os.environ.get('BAND','0')); HZX=int(os.environ.get('HZX','0')); RUNW=float(os.environ.get('RUNW','0')); DBPOS=float(os.environ.get('DBPOS','0')); LH=int(os.environ.get('LH','0')); OPP=float(os.environ.get('OPP','0')); LHRUN=float(os.environ.get('LHRUN','0')); IMPX=float(os.environ.get('IMPX','0')); RUNMAX=float(os.environ.get('RUNMAX','0'))
 if TRIG==7: trig=trig5
 
 _lv=base
@@ -253,6 +253,9 @@ def _accept(e):
             while k>0 and S4[k-1][1]==v: k-=1
             rn=v*(Mc[MJ.searchsorted(e['t0'],'right')-1]-S4[k][2])/e['a4']
         if npull(v,e['t0'])>=1 or rn>=DBPOS: return False
+    if OPP:   # 12/25 懸念 #7: an unbroken opposite H4/D1 propulsion TL just ahead of the entry price (buying into resistance)
+        v=e['v']; te=e['te']; px=Mc[MJ.searchsorted(te,'right')-1]
+        if any(r[6]==-v and r[0]<=te<r[1] and (not r[7] or r[7]>te) and 0<=v*(lv_at(r,te)-px)<=OPP*e['a4'] for tf in ('H4','D1') for r in PT[tf]): return False
     if RUNMAX:   # 12/25 2003 #5: price already ran far from the pullback extreme before the turn — too late
         v=e['v']; i0=MJ.searchsorted(e['t0']-4*60); ie=MJ.searchsorted(e['te'],'right')-1; x_=(Ml if v>0 else Mh)[i0:ie+1]
         if v*(Mc[ie]-(x_.min() if v>0 else x_.max()))>RUNMAX*e['a4']: return False

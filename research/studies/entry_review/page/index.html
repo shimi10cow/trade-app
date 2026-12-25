@@ -679,7 +679,8 @@ function drawLook(x, G) { const L = S.lookSel; if (!L || (S.rp.on && L.t > S.rp.
 $('tfs').innerHTML = ['D1', 'H4', 'H1', 'M15'].map(t => `<button data-tf="${t}">${t === 'D1' ? '日足' : t}</button>`).join('');
 function tfBtns() { document.querySelectorAll('#tfs button').forEach(b => b.classList.toggle('on', b.dataset.tf === S.tf)); }
 $('tfs').onclick = e => { const b = e.target.closest('button'); if (!b) return; const G = chart.G(); if (G) S.focus = {a: G.toT(0), b: G.toT(G.W - G.padR), exact: 1};      // keep the same time window, blank space on the right included
-  S.tf = b.dataset.tf; tfBtns(); chart.resetView(); };
+  S.tf = b.dataset.tf; tfBtns(); if (S.rp.on) S.focus = {a: S.rp.t - SPAN[S.tf] * 1440, b: S.rp.t};   // 12/25: in replay, a timeframe change shows that timeframe's usual span
+  chart.resetView(); };
 $('jump').onchange = () => { const v = $('jump').value; if (!v) return; goTo(Date.parse(v + 'T00:00:00Z') / 60000); };
 $('sym').innerHTML = SYMS.map(s => `<option>${s}</option>`).join('');
 const startM = () => Date.parse(((S.data[S.sym] || {}).start || '2021-12-01') + 'T00:00:00Z') / 60000;

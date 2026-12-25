@@ -19,8 +19,8 @@ def neck(v,t0,te,a4,nn):
     ie=MJ.searchsorted(te,'right')-1; P=zigzag(MJ.searchsorted(t0-24*60),ie,0.5*a4)
     Q=[p for p in P if p[0]==v]; out=[]
     if Q:
-        q=Q[-1]; out.append(dict(n=nn,k='hz',lab='自動のネック',tf='M15',ta=int(MJ[q[1]]-15),pa=float(q[2]),tb=int(te+2*60),pb=float(q[2]),t0=int(MJ[q[1]]-15),t1=int(te+2*60),br=0))
-        if len(Q)>=2: q=Q[-2]; out.append(dict(n=nn+1,k='old',lab='その前の高値' if v>0 else 'その前の安値',tf='M15',ta=int(MJ[q[1]]-15),pa=float(q[2]),tb=int(te+2*60),pb=float(q[2]),t0=int(MJ[q[1]]-15),t1=int(te+2*60),br=0))
+        q=Q[-1]; out.append(dict(n=nn,k='hz',lab='自動のネック',tf='M15',ta=int(MJ[q[1]]-15),pa=float(q[2]),tb=int(te+8*60),pb=float(q[2]),t0=int(MJ[q[1]]-15),t1=int(te+8*60),br=0))
+        if len(Q)>=2: q=Q[-2]; out.append(dict(n=nn+1,k='old',lab='その前の高値' if v>0 else 'その前の安値',tf='M15',ta=int(MJ[q[1]]-15),pa=float(q[2]),tb=int(te+8*60),pb=float(q[2]),t0=int(MJ[q[1]]-15),t1=int(te+8*60),br=0))
     return out
 def item(n,grp,s,v=None,t0=None,te=None,q='',miss=False,tf='M15'):
     if not miss: e=find(s); v,t0,te=e['v'],e['t0'],e['te']
