@@ -213,7 +213,7 @@ def trig5(v,t0,tmax,lv,a4):
                     if dbl or not any(r[6]==v and r[2]>=t0-2*1440 and r[7] and r[7]<=t for r in CT['H1']): continue
             return (t,f"M15 {tl}{('ダブルボトム' if v>0 else 'ダブルトップ') if dbl else 'ダウ転換'}")
     return None
-ZZ=float(os.environ.get('ZZ','0.3')); BAND=float(os.environ.get('BAND','0')); HZX=int(os.environ.get('HZX','0')); IMPX=float(os.environ.get('IMPX','0')); RUNMAX=float(os.environ.get('RUNMAX','0'))
+ZZ=float(os.environ.get('ZZ','0.3')); BAND=float(os.environ.get('BAND','0')); HZX=int(os.environ.get('HZX','0')); RUNW=float(os.environ.get('RUNW','0')); IMPX=float(os.environ.get('IMPX','0')); RUNMAX=float(os.environ.get('RUNMAX','0'))
 if TRIG==7: trig=trig5
 
 _lv=base
@@ -222,6 +222,12 @@ def _accept(e):
     """all the rules that come after the trigger (12/25): the pullback's correction TLs, the stage rules, grounds still holding at the entry"""
     if not (ct_ok(e['v'],e['te'],'H4',e['t0']) and ct_ok(e['v'],e['te'],'H1',e['t0'])): return False
     if BR and not (stage(e['v'],e['t0'])!='伸び切り' or h4ct_broken(e['v'],e['t0'],e['te'])): return False
+    if RUNW:   # 12/25 TL comparison #3・#5・#9: the H4 wave already ran far from its origin (in ATR4) — a late chase
+        v=e['v']; k=T4.searchsorted(e['t0'],'right')-1
+        if S4[k][1]==v:
+            while k>0 and S4[k-1][1]==v: k-=1
+            j=MJ.searchsorted(e['t0'],'right')-1
+            if v*(Mc[j]-S4[k][2])>=RUNW*e['a4']: return False
     if RUNMAX:   # 12/25 2003 #5: price already ran far from the pullback extreme before the turn — too late
         v=e['v']; i0=MJ.searchsorted(e['t0']-4*60); ie=MJ.searchsorted(e['te'],'right')-1; x_=(Ml if v>0 else Mh)[i0:ie+1]
         if v*(Mc[ie]-(x_.min() if v>0 else x_.max()))>RUNMAX*e['a4']: return False
@@ -239,7 +245,7 @@ def episodes(viewf,name,a,b):
         t=int(MJ[i])
         if i%4: continue
         for v in (1,-1):
-            if t<v_end[v] or (VIEW!='any' and viewf(name,t)!=v): continue   # 12/25: VIEW=any = no view gate, both sides
+            if t<v_end[v] or (VIEW!='any' and viewf(name,t) not in (v,2)): continue   # 12/25: VIEW=any = no view gate, both sides
             a4=A4[HJ.searchsorted(t,'right')-1]; x=(Ml if v>0 else Mh)[i-3:i+1]; x=x.min() if v>0 else x.max()
             hit=[(p,k) for p,k in levels(v,t) if -0.3*a4<=v*(x-p)<=0.3*a4]
             if not hit: continue
@@ -265,6 +271,15 @@ if VIEW=='v1':
         p=[e for e in _V1[n] if e[0]<=t]; return p[-1][1] if p else None
 elif VIEW=='h4':
     def _vf(n,t): return h4tr(t)
+elif VIEW=='rule':
+    # 12/25 view by conditions (VIEW_PLAN): the H4 Dow side, or the H1 Dow side when the opposite H4 (10 d) / D1 (30 d) propulsion TL broke
+    _S1=DW['H1']['st']
+    def _h1tr(t): k=SK['H1'].searchsorted(t,'right')-1; return _S1[k][1] if k>=0 else 0
+    def _ctb(v,t,tf,bk): return any(r[6]==-v and r[7] and t-bk<=r[7]<=t for r in PT[tf])
+    def _vf(n,t):
+        h4=h4tr(t); h1=_h1tr(t)
+        if h1 and h1!=h4 and (_ctb(h1,t,'H4',10*1440) or _ctb(h1,t,'D1',30*1440)): return 2   # both sides allowed
+        return h4
 elif VIEW=='h4x':
     # 12/25: H4 Dow, but turn early (your 先回り): the H4 trend's own propulsion TL (H4 or D1) broke within XB days and the H1 Dow already turned
     S1=DW['H1']['st']; XB=float(os.environ.get('XB','10'))

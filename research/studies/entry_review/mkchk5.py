@@ -2,7 +2,7 @@
 in time order, for you to answer 入る／見送る. Shows the grounds it touched (numbered), the pullback's correction TLs, the stage,
 the trigger type, and the H1 higher-low concern."""
 import os,sys,json,datetime
-os.environ.update(HZX='10',VIEW='any',BR='1',TRIG='7',ZZ='0.5',STGN='1',IMPX='3',RUNMAX='3.5',HZ='2',R2='1',R4='1',FX='3',STG='2',DBP='0.3',TORI='2',TMG='0.1',NEWEP='1',DOORTOL='0.3')
+os.environ.update(RUNW='9',HZX='10',VIEW='any',BR='1',TRIG='7',ZZ='0.5',STGN='1',IMPX='3',RUNMAX='3.5',HZ='2',R2='1',R4='1',FX='3',STG='2',DBP='0.3',TORI='2',TMG='0.1',NEWEP='1',DOORTOL='0.3')
 src=open('long20/cand_v7.py').read()
 exec(src)
 f=lambda t:datetime.datetime.fromtimestamp(t*60,datetime.UTC).strftime('%m-%d %H:%M')
