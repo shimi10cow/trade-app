@@ -20,6 +20,7 @@ MIDALL=int(sys.argv[12]) if len(sys.argv)>12 else 0   # 12/25 spot check #5 #7 #
 SPANK=float(sys.argv[13]) if len(sys.argv)>13 else 0   # 12/25 spot check #6: a line with close points works only near them: shown at most SPANK x (bars between the points) after it is drawn
 PT2=float(sys.argv[14]) if len(sys.argv)>14 else 0   # 12/25 point check: the 2nd point = the outermost bar of that pullback seen from the 1st point (bars from 3 before the Dow point until the line is drawn), at most PT2 x ATR outside the Dow point's line
 NOSAMEA=int(sys.argv[15]) if len(sys.argv)>15 else 0   # 12/25 point check: once a line broke, no new line from the same 1st point until the trend makes a new high beyond that leg (then the outward redraw takes over)
+FAILHI=int(sys.argv[16]) if len(sys.argv)>16 else 0   # 12/25 user: a line with the trend is not needed while the trend runs. It is drawn when the trend fails to make a new high (low): then from the lows (highs) up to the low (high) before the failed high — the lower (upper) side of a triangle
 KEEPOLD=int(sys.argv[10]) if len(sys.argv)>10 else 0  # 12/25 round 2 (#7): no redraw while an older line of the same direction (another 1st point) still holds the correction
 FLAT=0.3                                                                                     # 12/25 #10: nearly flat lines are no use (ATR per 10 bars)   # 12/25: 1 = a newer line ends an older one only when it is a redraw from the same 1st point
 P={'M15':('15min',15,2*1440,180,4*1440),'H1':('1h',60,7*1440,720,10*1440),'H4':('4h',240,40*1440,2*1440,40*1440),'D1':('1D',1440,200*1440,7*1440,200*1440)}
@@ -33,11 +34,37 @@ for tf,(rule,bar,look,grace,life) in P.items():
     D=json.load(open(f'{SP}/review/data/dow_EURUSD_{tf}.json')); piv=sorted([r for r in D['piv'] if r[4]],key=lambda r:r[4])
     ST=np.array([r[0] for r in D['st']]); TR=np.array([r[1] for r in D['st']])
     lines=[]; seen=[]; best=None
-    for r in piv:
-        kind,tb,pb,kn=r[1],r[2],r[3],r[4]; b=J.searchsorted(tb,'right')-1
+    trend=lambda t:(int(TR[np.searchsorted(ST,t,'right')-1]) if np.searchsorted(ST,t,'right')>0 else 0)
+    EV=[]; lastk={1:None,-1:None}
+    LOW={'H1':'M15','H4':'H1','D1':'H4'}
+    if FAILHI==2 and tf in LOW:                                   # 12/25: the failed high is seen on the timeframe below (a smaller pullback counts)
+        for r in piv: EV.append((r,r[4],'n'))
+        lp=sorted([z for z in json.load(open(f'{SP}/review/data/dow_EURUSD_{LOW[tf]}.json'))['piv'] if z[4]],key=lambda z:z[4]); lk={1:None,-1:None}; used=set()
+        for r in lp:
+            pr=lk[r[1]]
+            if pr is not None and (r[3]<pr[3] if r[1]>0 else r[3]>pr[3]):
+                opp=[z for z in piv if z[1]==-r[1] and z[4]<=r[4] and z[2]<r[2]]
+                if opp:
+                    z=max(opp,key=lambda z:z[2])
+                    if z[2] not in used: used.add(z[2]); EV.append((z,r[4],'f'))
+            lk[r[1]]=r
+        EV.sort(key=lambda e:e[1])
+    for r in (piv if not (FAILHI==2 and tf in LOW) else []):
+        EV.append((r,r[4],'n'))
+        if FAILHI:
+            pr=lastk[r[1]]
+            if pr is not None and (r[3]<pr[3] if r[1]>0 else r[3]>pr[3]):          # a high below the last high (a low above the last low): the trend failed
+                opp=[z for z in piv if z[1]==-r[1] and z[4]<=r[4] and (pr[2]<z[2]<r[2])]
+                if opp: EV.append((max(opp,key=lambda z:z[2]),r[4],'f'))
+        lastk[r[1]]=r
+    for r,kn,mode in EV:
+        kind,tb,pb=r[1],r[2],r[3]; b=J.searchsorted(tb,'right')-1
         s=1 if kind<0 else -1                                   # +1 rising support from lows, -1 falling resistance from highs
+        if FAILHI and (mode=='n')==(trend(kn)==s):              # with the trend: wait for the failure; the failure event draws only lines with the trend
+            if mode=='n': seen.append(r)
+            continue
         prev=[q for q in seen if q[1]==kind and tb-look<=q[2]<tb and s*(pb-q[3])>0]
-        seen.append(r)
+        if mode=='n': seen.append(r)
         y=l if s>0 else -h; yb=np.minimum(o,c) if s>0 else -np.maximum(o,c); jb=J.searchsorted(kn,'left')
         AT=A[jb-1]
         if TCH>=0:
