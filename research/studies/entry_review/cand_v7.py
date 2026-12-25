@@ -15,6 +15,7 @@ def wstart(v,t):
         tv=e[0]
     k=T4.searchsorted(t,'right')-1; th=None
     while k>0 and S4[k][1]==v: th=S4[k][0]; k-=1
+    if int(os.environ.get('STG','1'))==2: return th if th is not None else t
     c=[x for x in (tv,th) if x is not None]; return max(c) if c else t
 def npull(v,t):
     t0=wstart(v,t); return sum(1 for r in P4[:PK['H4'].searchsorted(t,'right')] if r[1]==-v and r[4]>t0)
@@ -57,6 +58,36 @@ def twice(v,t):
     return out
 def h4ct_broken(v,t0,te):
     return any((r[5]-r[3])*v<0 and r[2]>=t0-5*1440 and r[7] and r[7]<=te for r in CT['H4'])
+FX=int(os.environ.get('FX','0'))
+_CONF={}
+def tl_conf(r,v):
+    """12/25 #3-5: a propulsion TL counts only after price makes a new high (buy) beyond the highest high between its two points"""
+    key=(r[2],r[4],v)
+    if key not in _CONF:
+        i0,i1=MJ.searchsorted(r[2]),MJ.searchsorted(r[4],'right')
+        if v>0: hi=Mh[i0:i1].max(); w=np.nonzero(Mc[i1:]>hi)[0]
+        else: hi=Ml[i0:i1].min(); w=np.nonzero(Mc[i1:]<hi)[0]
+        _CONF[key]=int(MJ[i1+w[0]]) if len(w) else 10**12
+    return _CONF[key]
+def grounds(v,t,x,a4):
+    """the grounds touched at t (within 0.3 ATR4 of the pullback extreme x), each with what is needed to check it later"""
+    out=[]
+    for p,k in (hz_new(v,t) if HZ==2 else hz_old(v,t))+(door(v,t)+twice(v,t) if BR else []):
+        if -0.3*a4<=v*(x-p)<=0.3*a4: out.append(('hz',k,p,None))
+    sg=stage(v,t) if BR else None
+    for tf in AREA:
+        if tf=='H1' and BR and sg!='初め': continue
+        for r in PT[tf]:
+            if r[6]==v and r[0]<=t<r[1] and (not r[7] or r[7]>t) and -0.3*a4<=v*(x-lv_at(r,t))<=0.3*a4:
+                if R2 and nbreaks(r,t,tf,v)>=2: continue
+                if FX>=2 and tl_conf(r,v)>t: continue
+                out.append(('tl','推進TL '+tf,None,r))
+    return out
+def alive_at(g,v,t0,te):
+    """12/25 #2 #9 #10: the ground must still hold when you enter: a TL not broken by te, a level with no H4 close through it"""
+    if g[0]=='tl': return not g[3][7] or g[3][7]>te
+    j0,j1=HJ.searchsorted(t0,'right'),HJ.searchsorted(te,'right')
+    return not (v*(Hc[j0:j1]-g[2])<0).any()
 HZ=int(os.environ.get('HZ','1'))
 exec(open('/tmp/claude-0/-home-user-trade-app/13978ff6-6519-5f05-b953-f01dd0dd89a9/scratchpad/long20/hz2.py').read())
 def base(v,t):
@@ -105,7 +136,7 @@ def trig4(v,t0,tmax,lv,a4):
             db=bool(lows) and abs((after.min() if v>0 else after.max())-lows[-1][3])<=0.3*a4
             tl='TL抜け→' if tlb is not None and tlb<=t else ''
             if dip>=PROM*a4: return (t,f'M15 {tl}ダウ転換')
-            if db: return (t,f'M15 {tl}ダブルボトム')
+            if db and dip>=float(os.environ.get('DBP','0'))*a4: return (t,f'M15 {tl}ダブルボトム')
     return None
 if TRIG in (4,5,6): trig=trig4
 _lv=base
@@ -114,6 +145,13 @@ E_=[]; USED.clear()
 for name,a,b in WIN: E_+=episodes(lambda n,t:uview(t),name,a,b)
 ent=[e for e in E_ if e['trig'] not in('失敗','時間切れ') and ct_ok(e['v'],e['te'],'H4',e['t0']) and ct_ok(e['v'],e['te'],'H1',e['t0'])]
 if BR: ent=[e for e in ent if stage(e['v'],e['t0'])!='伸び切り' or h4ct_broken(e['v'],e['t0'],e['te'])]
+if FX:
+    def _ok(e):
+        v=e['v']; i=MJ.searchsorted(e['t0'],'right')-1; x=(Ml if v>0 else Mh)[i-3:i+1]; x=float(x.min() if v>0 else x.max())
+        G=grounds(v,e['t0'],x,e['a4']); e['g']=[g for g in G if alive_at(g,v,e['t0'],e['te'])]
+        if e['g']: e['line']='・'.join(sorted(set(g[1] for g in e['g'])))
+        return bool(e['g'])
+    ent=[e for e in ent if _ok(e)]
 got=[o for o in M if any(e['v']==(1 if o['type']=='pb' else -1) and e['t0']-4*60<=o['t1']<=e['te']+8*60 for e in ent)]
 print(f"R1={R1} R2={R2} R3={R3}: 候補 {len(ent)/yrs:.0f}/年、印 {len(got)}/{len(M)}")
 if os.environ.get('DUMP'): json.dump([dict(v=e['v'],t0=e['t0'],te=e['te'],line=e['line']) for e in ent],open(os.environ['DUMP'],'w'))

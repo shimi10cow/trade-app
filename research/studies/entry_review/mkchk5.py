@@ -2,7 +2,7 @@
 in time order, for you to answer 入る／見送る. Shows the grounds it touched (numbered), the pullback's correction TLs, the stage,
 the trigger type, and the H1 higher-low concern."""
 import os,sys,json,datetime
-os.environ.update(BR='1',TRIG='6',HZ='2',R2='1',R4='1')
+os.environ.update(BR='1',TRIG='6',HZ='2',R2='1',R4='1',FX='2',STG='2',DBP='0.3')
 src=open('long20/cand_v7.py').read()
 exec(src)
 f=lambda t:datetime.datetime.fromtimestamp(t*60,datetime.UTC).strftime('%m-%d %H:%M')
@@ -11,11 +11,10 @@ out=[]
 for e in sorted([e for e in ent if A<=e['t0']<=B],key=lambda e:e['t0']):
     v,t0,te=e['v'],e['t0'],e['te']; i=MJ.searchsorted(t0,'right')-1; x=(Ml if v>0 else Mh)[i-3:i+1]; x=float(x.min() if v>0 else x.max()); a4=e['a4']
     lns=[];desc=[];n=0
-    for p,k in base(v,t0):
-        if not(-0.3*a4<=v*(x-p)<=0.3*a4): continue
-        n+=1
-        if k.startswith('推進TL'):
-            tf=k.split()[1]; r=min([r for r in PT[tf] if r[6]==v and r[0]<=t0<r[1] and (not r[7] or r[7]>t0)],key=lambda r:abs(lv_at(r,t0)-p))
+    for g in e['g']:
+        k=g[1]; p=g[2]; n+=1
+        if g[0]=='tl':
+            tf=k.split()[1]; r=g[3]
             lns.append(dict(n=n,k='ptl',tf=tf,ta=r[2],pa=r[3],tb=r[4],pb=r[5],t0=r[0],t1=max(r[1],te+180),br=r[7])); desc.append(f"({n}) {k} {f(r[2])}→{f(r[4])}")
         else:
             nm=k if k!='前の高値' else ('前の高値' if v>0 else '前の安値')
@@ -31,7 +30,7 @@ for e in sorted([e for e in ent if A<=e['t0']<=B],key=lambda e:e['t0']):
     j=MJ.searchsorted(te,'right')-1
     q=(f"自動はここで{'買い' if v>0 else '売り'}に入る。{' / '.join(desc)}。{'・'.join(tags)}。"
        f"エリアに触れた {f(t0)} → 入る {f(te)}。入る／見送る（理由）を一言。線は押すと動かせます・新しく引いた線も残ります。")
-    out.append(dict(id=f"EURUSD-Q{t0}",t=int(te)+120,s=v,kind=f"2018 の候補（{'買' if v>0 else '売'}）",q=q,text=q,items=[],lns=lns,
+    out.append(dict(id=f"EURUSD-Q{t0}e{te}",t=int(te)+120,s=v,kind=f"2018 の候補（{'買' if v>0 else '売'}）",q=q,text=q,items=[],lns=lns,
         marks=[dict(t=int(t0),p=round(x,5),txt='エリアに触れた'),dict(t=int(te)-15,p=round(float(Mc[j]),5),txt='ここで入る')],
         ln=dict(ta=te,pa=0,tb=te,pb=0,t0=te,t1=te,br=0,pk='-',tf='H1',dow=True)))
 p='review/data/check_EURUSD.json'; J=json.load(open(p)); J['look']=out; json.dump(J,open(p,'w'),ensure_ascii=False)
