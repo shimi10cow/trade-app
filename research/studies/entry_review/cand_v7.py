@@ -64,3 +64,64 @@ if os.environ.get('TAB'):
         hit=any(e['v']==(1 if o['type']=='pb' else -1) and e['t0']-4*60<=o['t1']<=e['te']+8*60 for o in M)
         T[(ph,k)]+=1; G[(ph,k)]+=hit
     for key in sorted(T): print(key,'候補',round(T[key]/yrs),'/年  取った',G[key],f'（{G[key]/T[key]:.0%}）')
+P1=DW['H1']['piv']; K1=PK['H1']
+def h1feat(v,t0,te):
+    """the pullback against v: its start = the extreme of v's move in the 10 days before t0. H1 pivots (known by te) after it.
+    hh = higher highs against v (for a sell: H1 highs above the previous H1 high), hl = higher lows, depth/speed in ATR4."""
+    i0=MJ.searchsorted(t0-10*1440); i1=MJ.searchsorted(t0,'right')
+    seg=(Mh if v>0 else Ml)[i0:i1]; k=int(seg.argmax() if v>0 else seg.argmin()); ts=int(MJ[i0+k]); ex=float(seg[k])
+    Q=[r for r in P1[:K1.searchsorted(te,'right')] if r[2]>=ts]
+    hi=[r[3] for r in Q if r[1]==-v]; lo=[r[3] for r in Q if r[1]==v]   # against v: for a sell (v=-1) 'hi' = H1 highs
+    hh=sum(1 for a,b in zip(hi,hi[1:]) if -v*(b-a)>0); hl=sum(1 for a,b in zip(lo,lo[1:]) if -v*(b-a)>0)
+    j=MJ.searchsorted(te,'right')-1; a4=A4[HJ.searchsorted(te,'right')-1]
+    pull=(Ml if v>0 else Mh)[i0+k:j+1]; pe=float(pull.min() if v>0 else pull.max())
+    depth=abs(ex-pe)/a4; hrs=max(1,(te-ts)/60)
+    return dict(hh=hh,hl=hl,depth=depth,speed=depth/hrs*24)
+if os.environ.get('H1F'):
+    import collections
+    rows=[]
+    for e in ent:
+        hit=any(e['v']==(1 if o['type']=='pb' else -1) and e['t0']-4*60<=o['t1']<=e['te']+8*60 for o in M)
+        rows.append((h1feat(e['v'],e['t0'],e['te']),hit,e))
+    def tab(name,key):
+        T=collections.Counter();G=collections.Counter()
+        for d,h,e in rows: k=key(d); T[k]+=1; G[k]+=h
+        print(name); [print('   ',k,'候補',round(T[k]/yrs),'/年 取った',G[k],f'({G[k]/T[k]:.0%})') for k in sorted(T)]
+    tab('H1 の高値の切り上げ（押し・戻りの中）',lambda d:min(d['hh'],3))
+    tab('H1 の安値の切り上げ',lambda d:min(d['hl'],3))
+    tab('切り上げ（高値と安値の両方）',lambda d:(d['hh']>=1 and d['hl']>=1))
+    tab('戻りの深さ ATR4',lambda d:min(int(d['depth']*2)/2,4))
+    tab('戻りの勢い ATR4/日',lambda d:min(int(d['speed']*2)/2,3))
+def h1now(v,t0,te):
+    """at the entry te: the last two H1 lows and highs against v (for a sell: are H1 lows and highs still rising?), whether the last
+    H1 low (for a sell) was broken by an H1 close before te, and the last leg into the area (last H1 pivot of v's side -> the extreme) in ATR4 per day"""
+    Q=[r for r in P1[:K1.searchsorted(te,'right')]][-8:]
+    lo=[r for r in Q if r[1]==v]; hi=[r for r in Q if r[1]==-v]   # sell v=-1: lo = H1 lows (r[1]==-1)... 
+    up_lo=len(lo)>=2 and -v*(lo[-1][3]-lo[-2][3])>0; up_hi=len(hi)>=2 and -v*(hi[-1][3]-hi[-2][3])>0
+    j=H1J.searchsorted(te,'right')-1; brk=False
+    if lo:
+        k0=H1J.searchsorted(lo[-1][2],'right'); brk=bool((v*(H1c[k0:j+1]-lo[-1][3])>0).any())
+    a4=A4[HJ.searchsorted(te,'right')-1]; i=MJ.searchsorted(t0,'right')-1; x=(Ml if v>0 else Mh)[i-3:i+1]; x=float(x.min() if v>0 else x.max())
+    leg=None
+    if lo:
+        leg=abs(x-lo[-1][3])/a4/max(1,(t0-lo[-1][2])/60)*24
+    return dict(up=(up_lo and up_hi),up_lo=up_lo,up_hi=up_hi,brk=brk,leg=leg)
+if os.environ.get('H1N'):
+    import collections
+    rows=[(h1now(e['v'],e['t0'],e['te']),any(e['v']==(1 if o['type']=='pb' else -1) and e['t0']-4*60<=o['t1']<=e['te']+8*60 for o in M),e) for e in ent]
+    def tab(name,key):
+        T=collections.Counter();G=collections.Counter()
+        for d,h,e in rows: k=key(d,e); T[k]+=1; G[k]+=h
+        print(name); [print('   ',k,'候補',round(T[k]/yrs),'/年 取った',G[k],f'({G[k]/T[k]:.0%})') for k in sorted(T,key=str)]
+    hz=lambda e:'H4の場所' if any(x in e['line'] for x in ('砦','前の高値','推進TL H4','推進TL D1')) else 'H1の線だけ'
+    tab('入る時に H1 がまだ逆向きの切り上げの形（高値と安値）',lambda d,e:(d['up'],hz(e)))
+    tab('H1 の安値だけ切り上げ',lambda d,e:(d['up_lo'],hz(e)))
+    tab('最後の H1 の山谷を、入る前に H1 終値で抜けたか',lambda d,e:(d['brk'],hz(e)))
+    tab('最後の上げの勢い ATR4/日',lambda d,e:(None if d['leg'] is None else min(int(d['leg']),4),hz(e)))
+if os.environ.get('H1C'):
+    fd=lambda t:datetime.datetime.fromtimestamp(t*60,datetime.UTC).strftime('%m-%d %H:%M')
+    import datetime
+    for t0,te,nm in ((21123825,None,'#1 10-03-01 入ってもいい（懸念）'),(21239025,None,'#3 10-05-20 入らない'),(21113685,None,'前回#8 10-02-22 警戒')):
+        e=min(E_,key=lambda e:abs(e['t0']-t0)) 
+        d=h1now(e['v'],e['t0'],e['te']); Q=[r for r in P1[:K1.searchsorted(e['te'],'right')]][-6:]
+        print(nm,'t0',fd(e['t0']),'te',fd(e['te']),d,[('高' if r[1]>0 else '安',fd(r[2]),r[3]) for r in Q])
