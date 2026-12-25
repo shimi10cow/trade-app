@@ -503,7 +503,7 @@ const chart = ChartCore.create($('cv'), {
   focus: () => S.focus, vis: alive, tap: (t, q) => rpTap(t) || lkTap(q) || ptlTap(q), overlay: (x, G) => { drawPtl(x, G); drawDow(x, G); drawPick(x, G); drawLook(x, G); drawTurns(x, G); if (S.rp.on) return; drawEA(x, G); drawPair(x, G); drawNew(x, G); drawZone(x, G); }, softDelete: l => { if (l.src !== 'ptl' && l.src !== 'ctl') return false; l.no = ChartCore.nowJ(); if (S.rp.on) l.not = S.rp.t; return true; }, changed: () => { rpStamp(); stamp(); saveSoon(); renderSel(); renderList(); },
   picked: k => { S.pick = k; renderSel(); renderList(); }, empty: () => S.data[S.sym] ? 'データなし' : 'チャートを読み込み中…'});
 // ---------------------------------------------------------------- replay (2026-12-21, user)
-function rpStamp() { for (const l of objs()) { if (l.rt != null || l.hs) continue; if (S.rp.on) { l.rt = S.rp.t; l.rtf = S.tf; if (lnOnly() && !l.chk) l.chk = S.lookSel.id; } else l.hs = 1; } }
+function rpStamp() { for (const l of objs()) { if (l.rt != null || l.hs) continue; if (S.rp.on) { l.rt = S.rp.t; l.rtf = S.tf; if (lnOnly() && !l.chk && !l.at) l.chk = S.lookSel.id; } else l.hs = 1; } }
 function rpShow() { $('rpCtl').hidden = !S.rp.on; $('rpOn').textContent = S.rp.on ? '■ リプレイ終了' : '▶ リプレイ'; $('rpOn').classList.toggle('on', S.rp.on);
   $('rpNow').textContent = S.rp.on ? '今：' + tstr(S.rp.t).slice(0, 16) + '（日本時間）' : ''; try { localStorage.setItem('rp_' + S.sym, String(S.rp.t)); } catch (e) {} }
 function rpStart(t) { S.rp.on = true; S.rp.t = t; S.rpCache = null; chart.select(-1); S.focus = {a: t - SPAN[S.tf] * 1440, b: t}; chart.resetView(); rpShow(); renderSel(); }

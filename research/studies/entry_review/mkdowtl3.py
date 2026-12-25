@@ -18,6 +18,8 @@ TIE=float(sys.argv[9]) if len(sys.argv)>9 else 0.02   # 12/25 round 2 (#2 #4 #5)
 NODOW=int(sys.argv[11]) if len(sys.argv)>11 else 0   # 12/25 round 2 (#2 #4 #5): if the correction has a Dow point of the same kind, the normal rule already draws through it: no redraw
 MIDALL=int(sys.argv[12]) if len(sys.argv)>12 else 0   # 12/25 spot check #5 #7 #8 #9: the NEAR check covers every same-kind Dow point between the 2 points (it skipped the ones outside b's level)
 SPANK=float(sys.argv[13]) if len(sys.argv)>13 else 0   # 12/25 spot check #6: a line with close points works only near them: shown at most SPANK x (bars between the points) after it is drawn
+PT2=float(sys.argv[14]) if len(sys.argv)>14 else 0   # 12/25 point check: the 2nd point = the outermost bar of that pullback seen from the 1st point (bars from 3 before the Dow point until the line is drawn), at most PT2 x ATR outside the Dow point's line
+NOSAMEA=int(sys.argv[15]) if len(sys.argv)>15 else 0   # 12/25 point check: once a line broke, no new line from the same 1st point until the trend makes a new high beyond that leg (then the outward redraw takes over)
 KEEPOLD=int(sys.argv[10]) if len(sys.argv)>10 else 0  # 12/25 round 2 (#7): no redraw while an older line of the same direction (another 1st point) still holds the correction
 FLAT=0.3                                                                                     # 12/25 #10: nearly flat lines are no use (ATR per 10 bars)   # 12/25: 1 = a newer line ends an older one only when it is a redraw from the same 1st point
 P={'M15':('15min',15,2*1440,180,4*1440),'H1':('1h',60,7*1440,720,10*1440),'H4':('4h',240,40*1440,2*1440,40*1440),'D1':('1D',1440,200*1440,7*1440,200*1440)}
@@ -41,9 +43,22 @@ for tf,(rule,bar,look,grace,life) in P.items():
         if TCH>=0:
             live=[L for L in lines if L[6]==s and L[0]<=kn and (not L[7] or L[7]>kn) and L[1]>kn]
             if any(abs(L[3]+(L[5]-L[3])*(b-L[9])/(L[10]-L[9])-y[b]*s)<=TCH*AT for L in live): continue
+        hy=h if s>0 else -l
         for q in sorted(prev,key=lambda q:q[2]):
             a=J.searchsorted(q[2],'right')-1
             if b-a<3: continue
+            if NOSAMEA:
+                bad=False
+                for L0 in lines:
+                    if L0[2]==q[2] and L0[6]==s and L0[7] and L0[7]<=kn:
+                        jbr=J.searchsorted(L0[7]-bar,'left')
+                        if J[jbr]>=tb: continue                          # the break is the bar that made this pivot (or later): not a redraw after a break
+                        if hy[jbr:jb+1].max(initial=-1e9)<=hy[a:jbr+1].max():
+                            a0,b0=L0[9],L0[10]; tch=0; last=-9                 # the broken line had NOSAMEA touches or more: it was the line, its break starts a correction
+                            for j0 in range(a0,jbr):
+                                if abs(y[j0]-(y[a0]+(y[b0]-y[a0])*(j0-a0)/(b0-a0)))<=0.25*A[j0] and j0-last>3: tch+=1; last=j0
+                            if tch>=NOSAMEA: bad=True; break
+                if bad: continue
             if abs(y[b]-y[a])/(b-a)*10<FLAT*AT: continue
             idx=np.arange(a,b+1); v=y[a]+(y[b]-y[a])*(idx-a)/(b-a)
             if not ((v-y[idx]).max()<=TOLW*AT and (yb[idx]>=v-0.02*AT).all()): continue
@@ -58,6 +73,12 @@ for tf,(rule,bar,look,grace,life) in P.items():
         else:
             if not PICK or best is None: best=None; continue
             q=best[1]; ta=q[2]; pa=q[3]; a=J.searchsorted(q[2],'right')-1; best=None
+        if PT2:                                                  # move the 2nd point out to the pullback's outermost bar (known by now)
+            sl0=(y[b]-y[a])/(b-a); ii=np.arange(max(a+3,b-3),jb); ii=ii[ii!=b]
+            ii=ii[(y[a]+sl0*(ii-a)-y[ii]>0)&(y[a]+sl0*(ii-a)-y[ii]<=PT2*AT)]
+            for i2 in ii[np.argsort((y[ii]-y[a])/(ii-a))]:
+                idx=np.arange(a,i2+1); v2=y[a]+(y[i2]-y[a])*(idx-a)/(i2-a)
+                if (v2-y[idx]).max()<=TOLW*AT and (yb[idx]>=v2-0.02*AT).all(): b=int(i2); tb=int(J[b]); pb=float(l[b] if s>0 else h[b]); break
         k=np.searchsorted(ST,kn,'right')-1; tr=int(TR[k]) if k>=0 else 0
         nm='ptl' if tr==s else 'ctl'
         L=[int(kn),int(kn)+(min(life,int(SPANK*(b-a)*bar)) if SPANK else life),int(ta),float(pa),int(tb),float(pb),s,0,nm,a,b]

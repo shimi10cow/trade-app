@@ -11,7 +11,7 @@ for tf,(hi,w) in UP.items():
             i=bisect.bisect_left(K,r[2]-w); dup=False
             while i<len(H) and H[i][2]<=r[2]+w:
                 q=H[i]; i+=1
-                if (q[5]-q[3])*(r[5]-r[3])>0 and abs(q[4]-r[4])<=w: dup=True; break
+                if (q[5]-q[3])*(r[5]-r[3])>0 and abs(q[4]-r[4])<=2*w and abs(q[2]-r[2])<=w: dup=True; break
             if not dup: keep.append(r)
         print(tf,nm,len(R),'→',len(keep)); D[nm][tf]=keep
 for nm in D: json.dump(D[nm],open(sys.argv[2].format(nm),'w'))
