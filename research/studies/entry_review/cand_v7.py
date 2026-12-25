@@ -199,6 +199,9 @@ def trig5(v,t0,tmax,lv,a4):
         Q=[p for p in P if p[0]==v]                     # buy: fixed highs (戻り高値 candidates)
         if not Q: continue
         q=Q[-1]; m=q[1]; L=q[2]
+        if LH:   # 12/25 M15 位置 #5: the 'neck' must be a lower high (buy) of an M15 correction, not just the last high of a rising M15 trend
+            lw=[p for p in P if p[0]==-v and p[1]<m]
+            if not ((len(Q)>=2 and v*(Q[-2][2]-L)>0) or (len(lw)>=2 and v*(lw[-2][2]-lw[-1][2])>0)): continue
         lows=[p for p in P if p[0]==-v and p[1]>m]      # a low fixed after it (the pullback bottom)
         bot=(Ml if v>0 else Mh)[m+1:i]
         if not len(bot) or v*(L-(bot.min() if v>0 else bot.max()))<PROM*a4: continue
@@ -213,7 +216,7 @@ def trig5(v,t0,tmax,lv,a4):
                     if dbl or not any(r[6]==v and r[2]>=t0-2*1440 and r[7] and r[7]<=t for r in CT['H1']): continue
             return (t,f"M15 {tl}{('ダブルボトム' if v>0 else 'ダブルトップ') if dbl else 'ダウ転換'}")
     return None
-ZZ=float(os.environ.get('ZZ','0.3')); BAND=float(os.environ.get('BAND','0')); HZX=int(os.environ.get('HZX','0')); RUNW=float(os.environ.get('RUNW','0')); DBPOS=float(os.environ.get('DBPOS','0')); IMPX=float(os.environ.get('IMPX','0')); RUNMAX=float(os.environ.get('RUNMAX','0'))
+ZZ=float(os.environ.get('ZZ','0.3')); BAND=float(os.environ.get('BAND','0')); HZX=int(os.environ.get('HZX','0')); RUNW=float(os.environ.get('RUNW','0')); DBPOS=float(os.environ.get('DBPOS','0')); LH=int(os.environ.get('LH','0')); IMPX=float(os.environ.get('IMPX','0')); RUNMAX=float(os.environ.get('RUNMAX','0'))
 if TRIG==7: trig=trig5
 
 _lv=base
