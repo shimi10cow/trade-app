@@ -14,14 +14,26 @@ for o in O:
     seen.add(k); U.append(o)
 def side(o,J,h,l):   # +1 = line under price (support, connects lows), -1 = over price
     i1=J.searchsorted(o['t1']+1); i2=J.searchsorted(o['t2']+1)
-    mid=(h[i1:i2+1]+l[i1:i2+1])/2; ln=o['p1']+(o['p2']-o['p1'])*((J[i1:i2+1]-BAR[o['tf']][5])-o['t1'])/(o['t2']-o['t1'])
+    mid=(h[i1:i2+1]+l[i1:i2+1])/2; ln=np.array([LV(o['tf'],o['t1'],o['p1'],o['t2'],o['p2'],t) for t in (J[i1:i2+1]-BAR[o['tf']][5])])
     return 1 if (mid>ln).mean()>0.5 else -1
+# 12/25 fix: the chart (and mkptl3 / lv_at) draw lines straight in BAR INDEX — weekends do not count. Value lines that way.
+def _mkix(tf):
+    J=BAR[tf][0]; O=J-BAR[tf][5]
+    def ix(t):
+        k=O.searchsorted(t,'right')-1
+        if k<0: return (t-O[0])/BAR[tf][5]
+        if k>=len(O)-1: return k+(t-O[k])/BAR[tf][5]
+        return k+min(1.0,(t-O[k])/max(1,O[k+1]-O[k]))
+    return ix
+IX={tf:_mkix(tf) for tf in BAR}
+def LV(tf,ta,pa,tb,pb,t):
+    ix=IX[tf]; a,b=ix(ta),ix(tb); return pa+(pb-pa)*(ix(t)-a)/(b-a) if b!=a else pb
+def BODYOUT(tf,k,line,v,tol=0.0):   # a whole candle body beyond the line (open ~ previous close), as mkptl3
+    c=BAR[tf][3]; A=BAR[tf][4]; return (max(c[k-1],c[k])<line-tol*A[k]) if v>0 else (min(c[k-1],c[k])>line+tol*A[k])
 def brk(tf,t1,p1,t2,p2,v,tol=0.0,n=1,frm=None):
-    J,h,l,c,A,L=BAR[tf]; i=J.searchsorted((frm or t2)+L)
-    run=0
+    J,h,l,c,A,L=BAR[tf]; i=J.searchsorted((frm or t2)+L); run=0
     for k in range(i,min(len(J),i+600)):
-        ln=p1+(p2-p1)*((J[k]-L)-t1)/(t2-t1)
-        if v*(c[k]-ln)< -tol*A[k]: run+=1
+        if BODYOUT(tf,k,LV(tf,t1,p1,t2,p2,J[k]-L),v,tol): run+=1
         else: run=0
         if run>=n: return int(J[k])
     return None

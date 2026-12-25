@@ -15,14 +15,14 @@ def gen(tf):
             if (tr>0 and x[i]==seg.min()) or (tr<0 and x[i]==seg.max()):
                 tb,pb=int(J[i]-L),float(x[i])
                 if tr*(pb-pa)>0:
-                    ln=lambda t:pa+(pb-pa)*(t-ta)/(tb-ta)
+                    ln=lambda t:LV(tf,ta,pa,tb,pb,t)
                     ok=all(tr*(c[k]-ln(J[k]-L))>=0 for k in range(ia+1,i+1))
                     if ok:
                         # break after confirmation
                         run=0; br=None
                         for k in range(i+K,min(len(J),i+K+400)):
                             # a newer pullback low supersedes this line: stop scanning (handled by the next line)
-                            if tr*(c[k]-ln(J[k]-L))< -TOL*A[k]: run+=1
+                            if BODYOUT(tf,k,ln(J[k]-L),tr,TOL): run+=1
                             else: run=0
                             if run>=NB: br=int(J[k]); break
                         out.append((ta,pa,tb,pb,tr,br,int(J[i+K])))

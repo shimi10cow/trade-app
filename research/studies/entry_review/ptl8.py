@@ -17,13 +17,13 @@ def gen(tf):
             if state=='live':
                 if j>ia and frac(X,j,tr) and tr*(X[j]-pa)>0:
                     tb,pb=int(J[j]-L),float(X[j])
-                    ln=lambda t,pa=pa,ta=ta,pb=pb,tb=tb:pa+(pb-pa)*(t-ta)/(tb-ta)
+                    ln=lambda t,pa=pa,ta=ta,pb=pb,tb=tb:LV(tf,ta,pa,tb,pb,t)
                     if all(tr*(c[k]-ln(J[k]-L))>=0 for k in range(ia+1,i+1)):
                         if cur: out.append(cur+(None,))
                         cur=(ta,pa,tb,pb,tr,int(J[i]))
                 if cur:
-                    ln=lambda t,q=cur:q[1]+(q[3]-q[1])*(t-q[0])/(q[2]-q[0])
-                    if tr*(c[i]-ln(J[i]-L))< -TOL*A[i]:
+                    ln=lambda t,q=cur:LV(tf,q[0],q[1],q[2],q[3],t)
+                    if BODYOUT(tf,i,ln(J[i]-L),tr,TOL):
                         out.append(cur+(int(J[i]),)); cur=None; state='broken'
                         ext=(h if tr>0 else l)[ia:i+1]; ext=ext.max() if tr>0 else ext.min(); clow=X[i]; ci=i
             else:
