@@ -62,11 +62,15 @@ for tf,(rule,bar,look,grace,life) in P.items():
         for L in lines:
             if not L[7] or L[8]=='x': continue
             s=L[6]; a,b=L[9],L[10]; y=l if s>0 else -h; hy=h if s>0 else -l; yb=np.minimum(o,c) if s>0 else -np.maximum(o,c)
-            j=J.searchsorted(L[7]-bar,'left'); top=hy[b:j+1].max(); kmax=min(len(J),j+int(look/bar/4))
+            j=J.searchsorted(L[7]-bar,'left'); top=hy[a:j+1].max();   # 12/25 #7: the trend goes on = a new high above the high before the 2nd point
+            kmax=min(len(J),j+int(look/bar/4))
             for k in range(j+1,kmax):
                 if y[k]<y[b] - 0*A[k]: break                         # the correction goes past the last Dow low: a real break
                 if hy[k]>top:                                        # the trend goes on: redraw outside through the correction's low
-                    mm=b+1+int(np.argmin(y[b+1:k+1])); va=y[a]+(y[b]-y[a])*(mm-a)/(b-a)   # the correction's low: lowest point after the 2nd point (it may poke the line before the body break)
+                    ii=np.arange(b+3,k+1); ii=ii[(y[a]+(y[b]-y[a])*(ii-a)/(b-a))-y[ii]<=OUTW*A[k]]
+                    if len(ii)==0: break
+                    sl=(y[ii]-y[a])/(ii-a); mm=int(ii[np.nonzero(sl<=sl.min()+0.02*abs(sl.min()))[0][0]]);   # nearly the same line: take the earlier point   # 12/25 #7: the outermost point seen from the 1st point, so every bar of the correction sits inside the line
+                    va=y[a]+(y[b]-y[a])*(mm-a)/(b-a)   # the correction's low: lowest point after the 2nd point (it may poke the line before the body break)
                     if y[mm]<=y[a] or va-y[mm]>OUTW*A[k] or (mm-a)<3 or (mm-b)<3: break   # 12/25: the correction's low must be its own swing, not the bar next to the 2nd point
                     idx=np.arange(a,mm+1); v=y[a]+(y[mm]-y[a])*(idx-a)/(mm-a)
                     if (v-y[idx]).max()>TOLW*A[k] or not (yb[idx]>=v-0.02*A[k]).all(): break
