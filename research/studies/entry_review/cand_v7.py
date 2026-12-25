@@ -47,6 +47,33 @@ def base(v,t):
         if n<=1: L=oth+h1+([] if R4>=2 else big)
         else: L=oth+big
     return L
+TRIG=int(os.environ.get('TRIG','3'))
+def trig4(v,t0,tmax,lv,a4):
+    """12/25 (your words): the M15 correction TL of this pullback breaks first, then the M15 Dow turns: a close beyond the M15 戻り高値
+    (the last M15 high of the pullback), or beyond the neck of an M15 double bottom (two lows within 0.3 ATR4, the high between them)."""
+    i0,i1=MJ.searchsorted(t0,'right'),MJ.searchsorted(tmax,'right')
+    C=[r for r in CT['M15'] if (r[5]-r[3])*v<0 and r[2]>=t0-2*1440 and r[7] and t0-4*60<r[7]<=tmax]
+    tlb=min((r[7] for r in C),default=None)
+    has=[r for r in CT['M15'] if (r[5]-r[3])*v<0 and r[2]>=t0-2*1440 and r[0]<=tmax]
+    for i in range(i0,i1):
+        t=int(MJ[i])
+        if v*((Ml if v>0 else Mh)[i]-lv)<-1.0*a4: return (t,'失敗')
+        if TRIG==4 and (tlb is None or t<tlb): continue
+        if TRIG==6 and any(r[0]<=t and not (r[7] and r[7]<=t) for r in has) and (tlb is None or t<tlb): continue
+        P=[r for r in PM[:PMK.searchsorted(t,'right')] if r[2]>=t0-12*60]
+        hs=[r for r in P if r[1]==v]
+        if not hs: continue
+        r=hs[-1]; k=MJ.searchsorted(r[2]+15)
+        if k>=i: continue
+        if v*Mc[i]>v*r[3] and v*Mc[i-1]<=v*r[3]:
+            lows=[q for q in P if q[1]==-v and q[2]<r[2]]; after=(Ml if v>0 else Mh)[k:i]
+            dip=abs(r[3]-(after.min() if v>0 else after.max()))
+            db=bool(lows) and abs((after.min() if v>0 else after.max())-lows[-1][3])<=0.3*a4
+            tl='TL抜け→' if tlb is not None and tlb<=t else ''
+            if dip>=PROM*a4: return (t,f'M15 {tl}ダウ転換')
+            if db: return (t,f'M15 {tl}ダブルボトム')
+    return None
+if TRIG in (4,5,6): trig=trig4
 _lv=base
 yrs=sum((b-a)/525600 for _,a,b in WIN)
 E_=[]; USED.clear()
@@ -135,3 +162,17 @@ if os.environ.get('COMBO'):
         hit=any(e['v']==(1 if o['type']=='pb' else -1) and e['t0']-4*60<=o['t1']<=e['te']+8*60 for o in M)
         T[k]+=1;G[k]+=hit
     for k in sorted(T): print(f"{k[0]} | {k[1]:<28} 候補 {T[k]/yrs:4.1f}/年 取った {G[k]:2d}/{T[k]:2d}")
+if os.environ.get('TDIAG'):
+    import collections
+    lost=[]
+    for o in M:
+        s=1 if o['type']=='pb' else -1
+        m=[e for e in E_ if e['v']==s and e['t0']-4*60<=o['t1']<=e['te']+8*60]
+        if not m: continue
+        e=min(m,key=lambda e:abs(e['t0']-o['t1']))
+        ok=e['trig'] not in('失敗','時間切れ') and ct_ok(e['v'],e['te'],'H4',e['t0']) and ct_ok(e['v'],e['te'],'H1',e['t0'])
+        if ok: continue
+        C=[r for r in CT['M15'] if (r[5]-r[3])*s<0 and r[2]>=e['t0']-2*1440 and r[7] and e['t0']-4*60<r[7]<=e['t0']+2*1440]
+        C2=[r for r in CT['M15'] if (r[5]-r[3])*s<0 and r[7] and e['t0']-4*60<r[7]<=e['t0']+2*1440]
+        lost.append((e['trig'],'今の押しのTLあり' if C else ('古いTLならあり' if C2 else 'M15 TL なし'), round((o['t1']-e['t0'])/60,1)))
+    print(collections.Counter((a,b) for a,b,c in lost)); print('印は押しに触れてから何時間後か',sorted(c for a,b,c in lost))
