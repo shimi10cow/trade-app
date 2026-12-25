@@ -21,7 +21,10 @@ for e in sorted([e for e in ent if 17660000<=e['t0']<17990000],key=lambda e:e['t
             P['推進トレンドライン'].append(dict(t=f"({n}) {TFJ[tf]} 推進トレンドライン",d=f"{f(r[2])}→{f(r[4])}",s='g'))
         else:
             nm=k if k!='前の高値' else ('前の高値' if v>0 else '前の安値')
-            lns.append(dict(n=n,k='hz',tf='H4',ta=t0-3*1440,pa=p,tb=te,pb=p,t0=t0-3*1440,t1=te+180,br=0)); desc.append(f"({n}) {nm} {p:.5f}")
+            # 12/25 (user): draw a level from the H4 high / low that made it (2回止まった: from the first of the two)
+            a4_=e['a4']; PP=[r for r in P4[:PK['H4'].searchsorted(t0,'right')] if r[2]>=t0-120*1440 and abs(r[3]-p)<=(0.3*a4_ if k=='2回止まった' else 1e-6)]
+            ta_=(PP[0][2] if k=='2回止まった' else PP[-1][2]) if PP else t0-3*1440
+            lns.append(dict(n=n,k='hz',tf='H4',ta=ta_,pa=p,tb=te,pb=p,t0=ta_,t1=te+180,br=0)); desc.append(f"({n}) {nm} {p:.5f}")
             P['水平線'].append(dict(t=f"({n}) {HZN.get(k,k)}",d=f"{p:.5f}",s='g'))
     used={(g[3][2],g[3][4]) for g in e['g'] if g[0]=='tl'}
     ref=[]
