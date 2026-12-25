@@ -26,8 +26,14 @@ def wstart(v,t):
         tv=e[0]
     k=T4.searchsorted(t,'right')-1; th=None
     while k>0 and S4[k][1]==v: th=S4[k][0]; k-=1
-    if int(os.environ.get('STG','1'))==2: return th if th is not None else t
+    if int(os.environ.get('STG','1'))==2:
+        th=th if th is not None else t
+        if int(os.environ.get('WPT','0'))==1 or _WPT_ON[0]:   # 12/25 H4 の波 #7: while an H4 propulsion TL on the v side is unbroken, the wave started at its first point
+            o=[r[2] for r in PT['H4'] if r[6]==v and r[0]<=t and r[2]>=t-120*1440 and (not r[7] or r[7]>t)]
+            if o: th=min(th,min(o))
+        return th
     c=[x for x in (tv,th) if x is not None]; return max(c) if c else t
+_WPT_ON=[False]
 def npull(v,t):
     t0=wstart(v,t); return sum(1 for r in P4[:PK['H4'].searchsorted(t,'right')] if r[1]==-v and r[4]>t0)
 def nbreaks(r,t,tf,v):
@@ -231,6 +237,9 @@ def _accept(e):
     """all the rules that come after the trigger (12/25): the pullback's correction TLs, the stage rules, grounds still holding at the entry"""
     if not (ct_ok(e['v'],e['te'],'H4',e['t0']) and ct_ok(e['v'],e['te'],'H1',e['t0'])): return False
     if BR and not (stage(e['v'],e['t0'])!='伸び切り' or h4ct_broken(e['v'],e['t0'],e['te'])): return False
+    if int(os.environ.get('WPT','0'))==2:   # 12/25 H4 の波 #7: count the waves from the first point of the unbroken H4 propulsion TL; 5th wave or later (WPN pullbacks) = too late
+        _WPT_ON[0]=True; n2=npull(e['v'],e['t0']); _WPT_ON[0]=False
+        if n2>=int(os.environ.get('WPN','4')) and not h4ct_broken(e['v'],e['t0'],e['te']): return False
     if RUNW:   # 12/25 TL comparison #3・#5・#9: the H4 wave already ran far from its origin (in ATR4) — a late chase
         v=e['v']; k=T4.searchsorted(e['t0'],'right')-1
         if S4[k][1]==v:
