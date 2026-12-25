@@ -5,7 +5,7 @@ import sys,os
 R1=int(os.environ.get('R1','-1')); R2=int(os.environ.get('R2','0')); R3=int(os.environ.get('R3','0')); R4=float(os.environ.get('R4','0'))
 os.environ['REC']='1'; sys.argv=['x','D1,H4,H1']
 exec(open('/tmp/claude-0/-home-user-trade-app/13978ff6-6519-5f05-b953-f01dd0dd89a9/scratchpad/long20/cand_v6.py').read().split("yrs=sum((b-a)")[0])
-H1J,_,_,H1c,_=bars('1h',60)
+H1J,_,_,H1c,_=bars('1h',60); _DJ2,Dh,Dl,Dc,AD=bars('1D',1440); print('D1 same',len(_DJ2)==len(DJ) and bool((_DJ2==DJ).all()),file=sys.stderr)
 if os.environ.get('WINS'):   # 12/25: other periods, e.g. WINS=2006:2007,2012:2013 (years, Jan 1 to Jan 1 UTC)
     import calendar as _cal
     WIN=[(w,_cal.timegm((int(w.split(':')[0]),1,1,0,0,0))//60,_cal.timegm((int(w.split(':')[1]),1,1,0,0,0))//60) for w in os.environ['WINS'].split(',')]
@@ -262,6 +262,7 @@ def trig5(v,t0,tmax,lv,a4):
             return (t,f"M15 {tl}{('ダブルボトム' if v>0 else 'ダブルトップ') if dbl else 'ダウ転換'}")
     return None
 ZZ=float(os.environ.get('ZZ','0.3')); BAND=float(os.environ.get('BAND','0')); HZX=int(os.environ.get('HZX','0')); RUNW=float(os.environ.get('RUNW','0')); DBPOS=float(os.environ.get('DBPOS','0')); LH=int(os.environ.get('LH','0')); OPP=float(os.environ.get('OPP','0')); CTR=float(os.environ.get('CTR','0')); LHRUN=float(os.environ.get('LHRUN','0')); IMPX=float(os.environ.get('IMPX','0')); RUNMAX=float(os.environ.get('RUNMAX','0'))
+H1ONLY=int(os.environ.get('H1ONLY','0')); D1RUN=float(os.environ.get('D1RUN','0')); D1RNG=int(os.environ.get('D1RNG','0')); RMV=float(os.environ.get('RMV','0'))
 if TRIG==7: trig=trig5
 
 _lv=base
@@ -301,6 +302,20 @@ def _accept(e):
         if not e['g']: return False
         e['line']='・'.join(sorted(set(g[1] for g in e['g'])))
         if FX>=3 and not (stage(v,e['t0'])=='初め' or any(g[0]=='hz' for g in e['g'])): return False
+        if H1ONLY and all(g[1]=='推進TL H1' for g in e['g']): return False   # 12/25 7b C4・D4: an H1 propulsion TL alone is too weak
+    v=e['v']; t=e['t0']; te=e['te']; px=Mc[MJ.searchsorted(te,'right')-1]
+    if D1RUN or D1RNG:
+        SDd=DW['D1']['st']; kd=SK['D1'].searchsorted(t,'right')-1; ad=AD[_DJ2.searchsorted(t,'right')-1]
+    if D1RUN and kd>=0 and SDd[kd][1]==v:   # 12/25 7b A1 (2018 #15: 6 daily ATR from the daily origin = 'ran far'): the daily trend has already run far
+        k=kd
+        while k>0 and SDd[k-1][1]==v: k-=1
+        if v*(px-SDd[k][2])>=D1RUN*ad: return False
+    if D1RNG and kd>=0:   # 12/25 7b A2 (1-5): daily range = the daily Dow flips often (>=2 in 60 days) and MA20 is flat (moved < 1 daily ATR in 10 days)
+        fl=sum(1 for i in range(1,kd+1) if SDd[i][0]>=t-60*1440 and SDd[i][1]!=SDd[i-1][1])
+        j=_DJ2.searchsorted(t,'right')-1; ma=lambda q:Dc[max(0,q-19):q+1].mean()
+        if fl>=2 and abs(ma(j)-ma(j-10))<ad: return False
+    if RMV:   # 12/25 7b B2 (2-4): at the return move to a broken H4 propulsion TL of our side (for a buy: under a broken up line, within RMV ATR4)
+        if any(r[6]==v and r[7] and te-10*1440<=r[7]<=te and 0<=v*(lv_at(r,te)-px)<=RMV*e['a4'] for r in PT['H4']): return False
     return True
 def episodes(viewf,name,a,b):
     """as cand_v2, but a candidate the later rules reject does not end the pullback: the next touch in it is still looked at (12/25 #7)"""
