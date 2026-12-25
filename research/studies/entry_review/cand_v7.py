@@ -238,7 +238,7 @@ def episodes(viewf,name,a,b):
         t=int(MJ[i])
         if i%4: continue
         for v in (1,-1):
-            if t<v_end[v] or viewf(name,t)!=v: continue
+            if t<v_end[v] or (VIEW!='any' and viewf(name,t)!=v): continue   # 12/25: VIEW=any = no view gate, both sides
             a4=A4[HJ.searchsorted(t,'right')-1]; x=(Ml if v>0 else Mh)[i-3:i+1]; x=x.min() if v>0 else x.max()
             hit=[(p,k) for p,k in levels(v,t) if -0.3*a4<=v*(x-p)<=0.3*a4]
             if not hit: continue
@@ -256,7 +256,8 @@ def episodes(viewf,name,a,b):
     return E
 NEWEP=int(os.environ.get('NEWEP','0'))
 E_=[]; USED.clear()
-VIEW=os.environ.get('VIEW','u')   # 12/25: u = your view (from marks), h4 = the H4 Dow, v1 = view_v1.json (H4 Dow + waits)
+VIEW=os.environ.get('VIEW','u')
+if VIEW=='any': pass   # 12/25: u = your view (from marks), h4 = the H4 Dow, v1 = view_v1.json (H4 Dow + waits)
 if VIEW=='v1':
     _V1=json.load(open(f'{SP}/long20/view_v1.json'))
     def _vf(n,t):
