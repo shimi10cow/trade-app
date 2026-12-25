@@ -2,13 +2,18 @@
 in time order, for you to answer 入る／見送る. Shows the grounds it touched (numbered), the pullback's correction TLs, the stage,
 the trigger type, and the H1 higher-low concern."""
 import os,sys,json,datetime
-os.environ.update(BR='1',TRIG='7',ZZ='0.5',STGN='1',IMPX='3',RUNMAX='3.5',HZ='2',R2='1',R4='1',FX='3',STG='2',DBP='0.3',TORI='2',TMG='0.1',NEWEP='1',DOORTOL='0.3')
+os.environ.update(VIEW='any',BR='1',TRIG='7',ZZ='0.5',STGN='1',IMPX='3',RUNMAX='3.5',HZ='2',R2='1',R4='1',FX='3',STG='2',DBP='0.3',TORI='2',TMG='0.1',NEWEP='1',DOORTOL='0.3')
 src=open('long20/cand_v7.py').read()
 exec(src)
 f=lambda t:datetime.datetime.fromtimestamp(t*60,datetime.UTC).strftime('%m-%d %H:%M')
 A,B=25220000,25445000
 out=[]
-for e in sorted([e for e in ent if 17660000<=e['t0']<17990000],key=lambda e:e['t0']):   # 12/25 night: only what to check next — 2003-04, never answered (2010 / 2018 answers are kept in the snapshots)
+def _tr(tf,t): k=SK[tf].searchsorted(t,'right')-1; return DW[tf]['st'][k][1] if k>=0 else 0
+def _ctb(v,t,tf,bk): return any(r[6]==-v and r[7] and t-bk<=r[7]<=t for r in PT[tf])
+def _rule(e):   # 12/25 view by conditions: H4 Dow, or H1 Dow + the opposite H4 / D1 propulsion TL broken
+    v,t=e['v'],e['t0']; return _tr('H4',t)==v or (_tr('H1',t)==v and (_ctb(v,t,'H4',10*1440) or _ctb(v,t,'D1',30*1440)))
+SEL=[e for e in ent if _rule(e) and uview(e['t0'])==-e['v']]
+for e in sorted(SEL,key=lambda e:e['t0']):   # 12/25: the candidates the conditions give against your view (15)
     v,t0,te=e['v'],e['t0'],e['te']; i=MJ.searchsorted(t0,'right')-1; x=(Ml if v>0 else Mh)[i-3:i+1]; x=float(x.min() if v>0 else x.max()); a4=e['a4']
     lns=[];desc=[];n=0; P={'転換':[],'水平線':[],'推進トレンドライン':[],'調整トレンドライン':[],'きっかけ':[],'H4 の波':[],'日足の波':[],'懸念':[],'参考':[]}
     TFJ={'D1':'日足','H4':'H4','H1':'H1','M15':'M15'}
@@ -80,7 +85,7 @@ for e in sorted([e for e in ent if 17660000<=e['t0']<17990000],key=lambda e:e['t
     j=MJ.searchsorted(te,'right')-1
     q=(f"自動はここで{'買い' if v>0 else '売り'}に入る。{'。'.join(desc)}。{'・'.join(tags)}。"
        f"エリアに触れた {f(t0)} → 入る {f(te)}。入る／見送る（理由）を一言。線は押すと動かせます・新しく引いた線も残ります。")
-    out.append(dict(pts=pts,when=f"入る {f(te)}",id=f"EURUSD-Q{t0}e{te}",t=int(te)+120,s=v,kind=f"{'' if done else '新・'}{'2018' if t0>=A else ('2010' if t0>=21030000 else '2003-04')} の候補（{'買' if v>0 else '売'}）",q=q,text=q,items=[],lns=lns,
+    out.append(dict(pts=pts,when=f"入る {f(te)}",id=f"EURUSD-Q{t0}e{te}",t=int(te)+120,s=v,kind=f"目線と逆・{'2018' if t0>=A else ('2010' if t0>=21030000 else '2003-04')}（{'買' if v>0 else '売'}）",q=q,text=q,items=[],lns=lns,
         marks=[dict(t=int(t0),p=round(x,5),txt='エリアに触れた'),dict(t=int(te)-15,p=round(float(Mc[j]),5),txt='ここで入る')],
         ln=dict(ta=te,pa=0,tb=te,pb=0,t0=te,t1=te,br=0,pk='-',tf='H1',dow=True)))
 p='review/data/check_EURUSD.json'; J=json.load(open(p)); J['look']=out; json.dump(J,open(p,'w'),ensure_ascii=False)
