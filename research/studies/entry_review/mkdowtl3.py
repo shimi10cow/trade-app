@@ -14,6 +14,9 @@ NEAR=float(sys.argv[5]) if len(sys.argv)>5 else 99   # 12/25 #10: skip to a late
 TCH=float(sys.argv[6]) if len(sys.argv)>6 else -1    # 12/25 #15: a new pivot within TCH x ATR of a line still on show is a touch of it: no new line
 OUTW=float(sys.argv[7]) if len(sys.argv)>7 else -1   # 12/25 #8: a line broken by a sideways correction while the trend goes on is redrawn a little outside (from its 1st point through the correction's low), if it moves by at most OUTW x ATR
 PICK=int(sys.argv[8]) if len(sys.argv)>8 else 0      # 12/25 #3/#4: among the 1st points that pass, take the line most pivots touch (0: the oldest)
+TIE=float(sys.argv[9]) if len(sys.argv)>9 else 0.02   # 12/25 round 2 (#2 #4 #5): the outermost point wins unless another is within TIE of the same slope (then the earlier one)
+NODOW=int(sys.argv[11]) if len(sys.argv)>11 else 0   # 12/25 round 2 (#2 #4 #5): if the correction has a Dow point of the same kind, the normal rule already draws through it: no redraw
+KEEPOLD=int(sys.argv[10]) if len(sys.argv)>10 else 0  # 12/25 round 2 (#7): no redraw while an older line of the same direction (another 1st point) still holds the correction
 FLAT=0.3                                                                                     # 12/25 #10: nearly flat lines are no use (ATR per 10 bars)   # 12/25: 1 = a newer line ends an older one only when it is a redraw from the same 1st point
 P={'M15':('15min',15,2*1440,180,4*1440),'H1':('1h',60,7*1440,720,10*1440),'H4':('4h',240,40*1440,2*1440,40*1440),'D1':('1D',1440,200*1440,7*1440,200*1440)}
 m=pd.read_pickle(f'{SP}/EURUSD_long_server.pkl'); res={'ptl':{},'ctl':{}}
@@ -69,11 +72,16 @@ for tf,(rule,bar,look,grace,life) in P.items():
                 if hy[k]>top:                                        # the trend goes on: redraw outside through the correction's low
                     ii=np.arange(b+3,k+1); ii=ii[(y[a]+(y[b]-y[a])*(ii-a)/(b-a))-y[ii]<=OUTW*A[k]]
                     if len(ii)==0: break
-                    sl=(y[ii]-y[a])/(ii-a); mm=int(ii[np.nonzero(sl<=sl.min()+0.02*abs(sl.min()))[0][0]]);   # nearly the same line: take the earlier point   # 12/25 #7: the outermost point seen from the 1st point, so every bar of the correction sits inside the line
+                    sl=(y[ii]-y[a])/(ii-a); mm=int(ii[np.nonzero(sl<=sl.min()+TIE*abs(sl.min()))[0][0]]);   # nearly the same line: take the earlier point   # 12/25 #7: the outermost point seen from the 1st point, so every bar of the correction sits inside the line
                     va=y[a]+(y[b]-y[a])*(mm-a)/(b-a)   # the correction's low: lowest point after the 2nd point (it may poke the line before the body break)
                     if y[mm]<=y[a] or va-y[mm]>OUTW*A[k] or (mm-a)<3 or (mm-b)<3: break   # 12/25: the correction's low must be its own swing, not the bar next to the 2nd point
                     idx=np.arange(a,mm+1); v=y[a]+(y[mm]-y[a])*(idx-a)/(mm-a)
                     if (v-y[idx]).max()>TOLW*A[k] or not (yb[idx]>=v-0.02*A[k]).all(): break
+                    if NODOW:                                         # a Dow point of the same kind just after mm (within NODOW bars) and further out: the normal line covers it
+                        slm=(y[mm]-y[a])/(mm-a); nd=[J.searchsorted(r[2],'right')-1 for r in piv if r[1]==(-1 if s>0 else 1) and J[mm]<r[2]<=J[min(len(J)-1,mm+NODOW)]]
+                        if any((y[n]-y[a])/(n-a)<=slm for n in nd): break
+                    if KEEPOLD and any(Lo is not L and Lo[6]==s and Lo[2]!=L[2] and Lo[0]<=J[k] and (not Lo[7] or Lo[7]>J[k]) and Lo[1]>J[k]
+                                       and y[mm]>=(Lo[3]+(Lo[5]-Lo[3])*(mm-Lo[9])/(Lo[10]-Lo[9]))*s-0.2*A[k] for Lo in lines): break
                     pm=float(l[mm] if s>0 else h[mm]); kn2=int(J[k])+bar
                     N=[kn2,kn2+life,L[2],L[3],int(J[mm]),pm,s,0,L[8],a,mm]
                     for jj in range(k+1,min(J.searchsorted(kn2+life),len(J))):

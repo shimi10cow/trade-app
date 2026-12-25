@@ -10,5 +10,4 @@ print(' 同時：'+' ・'.join(out))
 P
 }
 run(){ name=$1; shift; python3 -W ignore long20/mkdowtl3.py 0.6 $name H1,H4,D1 1 "$@" | grep 外側 | tr "\n" " "; python3 -W ignore long20/$RT "$PWD/${name}_{}.json" "$PWD/${name}r_{}.json" 0.15 5 >/dev/null; echo "$name $RT $*: $(SNAP=1 python3 -W ignore long20/tleval5.py ${name}r_ptl.json ${name}r_ctl.json)$(cnt $name)"; }
-RT=tlretest2.py run wB 2.0 0.2 1.0 0
-RT=tlretest2.py run wB5 2.0 0.2 0.5 0
+RT=tlretest2.py run fq 2.0 0.2 1.2 0 0.003 1 3
