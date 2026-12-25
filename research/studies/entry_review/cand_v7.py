@@ -256,7 +256,24 @@ def episodes(viewf,name,a,b):
     return E
 NEWEP=int(os.environ.get('NEWEP','0'))
 E_=[]; USED.clear()
-for name,a,b in WIN: E_+=episodes(lambda n,t:uview(t),name,a,b)
+VIEW=os.environ.get('VIEW','u')   # 12/25: u = your view (from marks), h4 = the H4 Dow, v1 = view_v1.json (H4 Dow + waits)
+if VIEW=='v1':
+    _V1=json.load(open(f'{SP}/long20/view_v1.json'))
+    def _vf(n,t):
+        p=[e for e in _V1[n] if e[0]<=t]; return p[-1][1] if p else None
+elif VIEW=='h4':
+    def _vf(n,t): return h4tr(t)
+elif VIEW=='h4x':
+    # 12/25: H4 Dow, but turn early (your 先回り): the H4 trend's own propulsion TL (H4 or D1) broke within XB days and the H1 Dow already turned
+    S1=DW['H1']['st']; XB=float(os.environ.get('XB','10'))
+    def h1tr(t): k=SK['H1'].searchsorted(t,'right')-1; return S1[k][1] if k>=0 else 0
+    def _vf(n,t):
+        tr=h4tr(t)
+        if tr and h1tr(t)==-tr and any(r[6]==tr and r[7] and t-XB*1440<=r[7]<=t for tf in os.environ.get('XTF','H4,D1').split(',') for r in PT[tf]): return -tr
+        return tr
+else:
+    def _vf(n,t): return uview(t)
+for name,a,b in WIN: E_+=episodes(_vf,name,a,b)
 ent=[e for e in E_ if e['trig'] not in('失敗','時間切れ') and ct_ok(e['v'],e['te'],'H4',e['t0']) and ct_ok(e['v'],e['te'],'H1',e['t0'])]
 if BR: ent=[e for e in ent if stage(e['v'],e['t0'])!='伸び切り' or h4ct_broken(e['v'],e['t0'],e['te'])]
 if FX:
