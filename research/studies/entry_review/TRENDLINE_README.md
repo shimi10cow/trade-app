@@ -66,12 +66,11 @@
 | `tlask2.py`・`tlask.py` | ページの「見てほしい所」の一覧を作る |
 | `runv.sh` | 決まりを変えて何通りも測る時の手順 |
 | `tldiag*.py`・`tleval3/4.py`・`tlkeep.py`・`mktl3.py` など | 途中で使った調べ用（うまくいかなかった案も含む。下の 5 を参照） |
-| `trendline_data/user/` | ページのデータの写し（12/25）：あなたが引いた線（`areas_…`）、コメント（`whynot_…`） |
+| 振り返りページ（アーティファクト、あなただけが見られる）の `notes/` | あなたが引いた線（`areas_snapshot_20261225.json`）、コメント（`whynot_snapshot_20261225.json`）、1 本ずつのコメントのメモ（`line_comments_1225.md`）。このリポジトリは公開なので、ここには置かない |
 | `trendline_data/dow/` | 各時間足のダウの点（`[id, 種類(1 高値/-1 安値), 時刻, 値段, 確定時刻]`） |
 | `trendline_data/lines/` | 自動の線（行 `[出す, 消す, 1 点目の時刻, 値段, 2 点目の時刻, 値段, 向き, 割れた時刻]`、時刻は日本時間の分）。0：始め、1：ダウの点から作った 52/72 の版（M15 なし）、2：今のページ |
 | `trendline_data/check/` | 最後に出した確認の一覧 |
 | `page/index.html` | 振り返りページ（アーティファクト）の写し |
-| `../../../research_notes/` | 1 本ずつのコメントのメモ |
 | `../../../docs/REDESIGN_PLAN.md` | 毎回の結果の記録 |
 
 スクリプトの中の作業場所のパス（`/tmp/claude-0/...scratchpad`）は、その時のもの。作り直す時は、`review/data/` にダウの点を置き、`EURUSD_long_server.pkl` を作ってから動かす。
