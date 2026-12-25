@@ -187,6 +187,13 @@ def trig5(v,t0,tmax,lv,a4):
         t=int(MJ[i])
         if v*((Ml if v>0 else Mh)[i]-lv)<-1.0*a4: return (t,'失敗')
         if any(r[0]<=t and not (r[7] and r[7]<=t) for r in has) and (tlb is None or t<tlb): continue
+        if BAND:   # 12/25 2003 #1・#8: a small M15 resistance band — two highs (buy) since the touch within BAND ATR4 — broken by a close: enter earlier
+            P3=zigzag(a,i,0.3*a4); Q3=[p for p in P3 if p[0]==v and p[1]>=i0-8]
+            if len(Q3)>=2 and abs(Q3[-1][2]-Q3[-2][2])<=BAND*a4:
+                Lb=max(Q3[-1][2],Q3[-2][2]) if v>0 else min(Q3[-1][2],Q3[-2][2]); mb=Q3[-1][1]
+                if not (v*(Mc[mb+1:i]-Lb)>mg).any() and v*(Mc[i]-Lb)>mg:
+                    tl='TL抜け→' if tlb is not None and tlb<=t else ''
+                    return (t,f"M15 {tl}抵抗帯ブレイク" if v>0 else f"M15 {tl}支持帯ブレイク")
         P=zigzag(a,i,zz)
         Q=[p for p in P if p[0]==v]                     # buy: fixed highs (戻り高値 candidates)
         if not Q: continue
@@ -199,9 +206,13 @@ def trig5(v,t0,tmax,lv,a4):
             tl='TL抜け→' if tlb is not None and tlb<=t else ''
             b=bot.min() if v>0 else bot.max(); pl=[p for p in P if p[0]==-v and p[1]<m]
             dbl=bool(pl) and abs(pl[-1][2]-b)<=0.3*a4 and v*(L-pl[-1][2])>=float(os.environ.get('DBP','0'))*a4
+            if IMPX:   # 12/25 2003 #11, 2010 #1: after a strong push into the area (12 h move >= IMPX ATR4), no M15 double bottom — wait for the next turn
+                k1=MJ.searchsorted(t0-12*60); s2=(Mh if v>0 else Ml)[k1:i0+1]
+                if v*((s2.max() if v>0 else s2.min())-b)>=IMPX*a4:   # strong push: wait for this pullback's H1 correction TL to break (your △ at 02-20 08:15)
+                    if dbl or not any(r[6]==v and r[2]>=t0-2*1440 and r[7] and r[7]<=t for r in CT['H1']): continue
             return (t,f"M15 {tl}{('ダブルボトム' if v>0 else 'ダブルトップ') if dbl else 'ダウ転換'}")
     return None
-ZZ=float(os.environ.get('ZZ','0.3'))
+ZZ=float(os.environ.get('ZZ','0.3')); BAND=float(os.environ.get('BAND','0')); IMPX=float(os.environ.get('IMPX','0')); RUNMAX=float(os.environ.get('RUNMAX','0'))
 if TRIG==7: trig=trig5
 
 _lv=base
@@ -210,6 +221,9 @@ def _accept(e):
     """all the rules that come after the trigger (12/25): the pullback's correction TLs, the stage rules, grounds still holding at the entry"""
     if not (ct_ok(e['v'],e['te'],'H4',e['t0']) and ct_ok(e['v'],e['te'],'H1',e['t0'])): return False
     if BR and not (stage(e['v'],e['t0'])!='伸び切り' or h4ct_broken(e['v'],e['t0'],e['te'])): return False
+    if RUNMAX:   # 12/25 2003 #5: price already ran far from the pullback extreme before the turn — too late
+        v=e['v']; i0=MJ.searchsorted(e['t0']-4*60); ie=MJ.searchsorted(e['te'],'right')-1; x_=(Ml if v>0 else Mh)[i0:ie+1]
+        if v*(Mc[ie]-(x_.min() if v>0 else x_.max()))>RUNMAX*e['a4']: return False
     if FX:
         v=e['v']; i=MJ.searchsorted(e['t0'],'right')-1; x=(Ml if v>0 else Mh)[i-3:i+1]; x=float(x.min() if v>0 else x.max())
         G=grounds(v,e['t0'],x,e['a4']); e['g']=[g for g in G if alive_at(g,v,e['t0'],e['te'])]
