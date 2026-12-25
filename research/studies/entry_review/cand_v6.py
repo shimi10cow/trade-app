@@ -4,7 +4,7 @@ Value of a line at t: straight in bars (trading time), like the chart. argv: TFs
 import sys
 AREA=(sys.argv[1] if len(sys.argv)>1 else 'H4').split(',')
 exec(open('/tmp/claude-0/-home-user-trade-app/13978ff6-6519-5f05-b953-f01dd0dd89a9/scratchpad/long20/cand_v4.py').read().split("\nyrs=sum(")[0].replace('MODE=sys.argv[1] if len(sys.argv)>1 else "last2"','MODE="last2"'))
-PT=json.load(open(__import__('os').environ.get('PTF',f'{SP}/review/data/ptl_EURUSD.json'))); CT=json.load(open(f'{SP}/review/data/ctl_EURUSD.json'))
+PT=json.load(open(__import__('os').environ.get('PTF',f'{SP}/review/data/ptl_EURUSD.json'))); CT=json.load(open(__import__('os').environ.get('CTF',f'{SP}/review/data/ctl_EURUSD.json')))
 def lv_at(r,t):
     a,b,k=HJ.searchsorted(r[2],'right')-1,HJ.searchsorted(r[4],'right')-1,HJ.searchsorted(t,'right')-1
     return r[3]+(r[5]-r[3])*(k-a)/max(1,b-a) if b>a else r[5]
