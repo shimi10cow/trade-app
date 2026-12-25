@@ -69,7 +69,8 @@ def twice(v,t):
         for y in range(x+1,len(L)):
             if abs(L[x][3]-L[y][3])<=0.3*a:
                 p=(L[x][3]+L[y][3])/2; k0=HJ.searchsorted(L[y][2],'right')
-                if not (v*(Hc[k0:j+1]-p)<-0.3*a).any() and all(abs(p-q)>0.3*a for q,_ in out): out.append((float(p),'2回止まった'))
+                _xc=int((np.diff(np.sign(Hc[max(0,j-180):j-2]-p))!=0).sum()) if HZX else 0   # 12/25 viewopp #6・#7: a level crossed many times (H4 closes, 30 days) is not working
+                if not (v*(Hc[k0:j+1]-p)<-0.3*a).any() and all(abs(p-q)>0.3*a for q,_ in out) and not (HZX and _xc>=HZX): out.append((float(p),'2回止まった'))
     return out
 def h4ct_broken(v,t0,te):
     return any((r[5]-r[3])*v<0 and r[2]>=t0-5*1440 and r[7] and r[7]<=te for r in CT['H4'])
@@ -212,7 +213,7 @@ def trig5(v,t0,tmax,lv,a4):
                     if dbl or not any(r[6]==v and r[2]>=t0-2*1440 and r[7] and r[7]<=t for r in CT['H1']): continue
             return (t,f"M15 {tl}{('ダブルボトム' if v>0 else 'ダブルトップ') if dbl else 'ダウ転換'}")
     return None
-ZZ=float(os.environ.get('ZZ','0.3')); BAND=float(os.environ.get('BAND','0')); IMPX=float(os.environ.get('IMPX','0')); RUNMAX=float(os.environ.get('RUNMAX','0'))
+ZZ=float(os.environ.get('ZZ','0.3')); BAND=float(os.environ.get('BAND','0')); HZX=int(os.environ.get('HZX','0')); IMPX=float(os.environ.get('IMPX','0')); RUNMAX=float(os.environ.get('RUNMAX','0'))
 if TRIG==7: trig=trig5
 
 _lv=base
