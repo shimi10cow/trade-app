@@ -6,6 +6,9 @@ R1=int(os.environ.get('R1','-1')); R2=int(os.environ.get('R2','0')); R3=int(os.e
 os.environ['REC']='1'; sys.argv=['x','D1,H4,H1']
 exec(open('/tmp/claude-0/-home-user-trade-app/13978ff6-6519-5f05-b953-f01dd0dd89a9/scratchpad/long20/cand_v6.py').read().split("yrs=sum((b-a)")[0])
 H1J,_,_,H1c,_=bars('1h',60)
+if os.environ.get('WINS'):   # 12/25: other periods, e.g. WINS=2006:2007,2012:2013 (years, Jan 1 to Jan 1 UTC)
+    import calendar as _cal
+    WIN=[(w,_cal.timegm((int(w.split(':')[0]),1,1,0,0,0))//60,_cal.timegm((int(w.split(':')[1]),1,1,0,0,0))//60) for w in os.environ['WINS'].split(',')]
 # 12/25 fix: a line is straight in the bars of its own timeframe (H1 lines were valued on H4 bars)
 _TFJ={'M15':MJ,'H1':H1J,'H4':HJ,'D1':DJ}
 _TFOF={}
@@ -72,6 +75,21 @@ def twice(v,t):
     L=[r for r in P4[:PK['H4'].searchsorted(t,'right')] if r[1]==-v and r[2]>=t-120*1440]
     TW=int(os.environ.get('TWICE','1'))
     if TW==0: return []
+    if TW==4:   # 12/25 (user): two stops inside the current H4 trend or the one before it, and the level never clearly crossed (H4 close beyond by TWX ATR4) from the first stop to now
+        k=T4.searchsorted(t,'right')-1
+        if k<0: return []
+        for _ in range(2):
+            d=S4[k][1]
+            while k>0 and S4[k-1][1]==d: k-=1
+            if _==0 and k>0: k-=1
+        st=S4[k][3] or S4[k][0]; TWX=float(os.environ.get('TWX','0.3'))
+        L=[r for r in L if r[2]>=st]; out=[]
+        for x in range(len(L)):
+            for y in range(x+1,len(L)):
+                if abs(L[x][3]-L[y][3])<=0.3*a:
+                    p=(L[x][3]+L[y][3])/2; k0=HJ.searchsorted(L[x][2],'right')
+                    if not (v*(Hc[k0:j+1]-p)<-TWX*a).any() and all(abs(p-q)>0.3*a for q,_ in out): out.append((float(p),'2回止まった'))
+        return out
     if TW==3:   # the stops inside the current H4 trend, whichever way it goes (a double top at the end of an up trend counts for a sell)
         k=T4.searchsorted(t,'right')-1
         if k<0: return []
@@ -357,7 +375,17 @@ if FX:
     if FX>=3: ent=[e for e in ent if stage(e['v'],e['t0'])=='初め' or any(g[0]=='hz' for g in e['g'])]
 got=[o for o in M if any(e['v']==(1 if o['type']=='pb' else -1) and e['t0']-4*60<=o['t1']<=e['te']+8*60 for e in ent)]
 print(f"R1={R1} R2={R2} R3={R3}: 候補 {len(ent)/yrs:.0f}/年、印 {len(got)}/{len(M)}")
-if os.environ.get('DUMP'): json.dump([dict(v=e['v'],t0=e['t0'],te=e['te'],line=e['line'],trig=str(e.get('trig',''))) for e in ent],open(os.environ['DUMP'],'w'))
+def _outcome(e,BUF=0.1,DAYS=30):
+    # 12/25 (user): stop only, no exit rule. Stop = beyond the pullback extreme (M15, t0-4h..te) by BUF ATR4. Then follow M15 bars up to DAYS days:
+    # mfe = the furthest move in R before the stop is hit (a bar that touches both counts as stopped first).
+    v=e['v']; ie=MJ.searchsorted(e['te'],'right')-1; a4=A4[HJ.searchsorted(e['t0'],'right')-1]; px=float(Mc[ie])
+    i0=MJ.searchsorted(e['t0']-4*60); ex=float(Ml[i0:ie+1].min() if v>0 else Mh[i0:ie+1].max()); sl=ex-v*BUF*a4; R=v*(px-sl)
+    end=MJ.searchsorted(e['te']+DAYS*1440,'right'); mfe=0.0; hit=None
+    for i in range(ie+1,min(end,len(MJ))):
+        if v*((Ml[i] if v>0 else Mh[i])-sl)<=0: hit=int(MJ[i]); break
+        mfe=max(mfe,v*((Mh[i] if v>0 else Ml[i])-px)/R)
+    return dict(px=px,sl=float(sl),R=float(R),Ra4=float(R/a4),mfe=float(mfe),stop=hit)
+if os.environ.get('DUMP'): json.dump([dict(v=e['v'],t0=e['t0'],te=e['te'],line=e['line'],trig=str(e.get('trig','')),**_outcome(e)) for e in ent],open(os.environ['DUMP'],'w'))
 if os.environ.get('TAB'):
     import collections
     T=collections.Counter(); G=collections.Counter()
