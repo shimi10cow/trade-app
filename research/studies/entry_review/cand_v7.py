@@ -216,6 +216,7 @@ def _run4(v,t):
     if S4[k][1]!=v: return 0.0
     while k>0 and S4[k-1][1]==v: k-=1
     return v*(Mc[MJ.searchsorted(t,'right')-1]-S4[k][2])/A4[HJ.searchsorted(t,'right')-1]
+_ORIG={}
 def trig5(v,t0,tmax,lv,a4):
     """12/25 (2010 answers): M15 Dow turn read from bars up to now only (no late pivots).
     Buy: in the M15 zigzag (ZZ*ATR4) since 24 h before the touch, the 戻り高値 is the last fixed high before the latest low.
@@ -257,6 +258,7 @@ def trig5(v,t0,tmax,lv,a4):
                 k1=MJ.searchsorted(t0-12*60); s2=(Mh if v>0 else Ml)[k1:i0+1]
                 if v*((s2.max() if v>0 else s2.min())-b)>=IMPX*a4:   # strong push: wait for this pullback's H1 correction TL to break (your △ at 02-20 08:15)
                     if dbl or not any(r[6]==v and r[2]>=t0-2*1440 and r[7] and r[7]<=t for r in CT['H1']): continue
+            _ORIG[(v,int(t0),t)]=float(b)   # 12/25: the turn's origin (last M15 low before the neck break) = the stop
             return (t,f"M15 {tl}{('ダブルボトム' if v>0 else 'ダブルトップ') if dbl else 'ダウ転換'}")
     return None
 ZZ=float(os.environ.get('ZZ','0.3')); BAND=float(os.environ.get('BAND','0')); HZX=int(os.environ.get('HZX','0')); RUNW=float(os.environ.get('RUNW','0')); DBPOS=float(os.environ.get('DBPOS','0')); LH=int(os.environ.get('LH','0')); OPP=float(os.environ.get('OPP','0')); CTR=float(os.environ.get('CTR','0')); LHRUN=float(os.environ.get('LHRUN','0')); IMPX=float(os.environ.get('IMPX','0')); RUNMAX=float(os.environ.get('RUNMAX','0'))
@@ -379,12 +381,14 @@ def _outcome(e,BUF=0.1,DAYS=30):
     # 12/25 (user): stop only, no exit rule. Stop = beyond the pullback extreme (M15, t0-4h..te) by BUF ATR4. Then follow M15 bars up to DAYS days:
     # mfe = the furthest move in R before the stop is hit (a bar that touches both counts as stopped first).
     v=e['v']; ie=MJ.searchsorted(e['te'],'right')-1; a4=A4[HJ.searchsorted(e['t0'],'right')-1]; px=float(Mc[ie])
-    i0=MJ.searchsorted(e['t0']-4*60); ex=float(Ml[i0:ie+1].min() if v>0 else Mh[i0:ie+1].max()); sl=ex-v*BUF*a4; R=v*(px-sl)
+    i0=MJ.searchsorted(e['t0']-4*60); ex=float(Ml[i0:ie+1].min() if v>0 else Mh[i0:ie+1].max())
+    if os.environ.get('SLM','turn')=='turn' and (v,int(e['t0']),int(e['te'])) in _ORIG: ex=_ORIG[(v,int(e['t0']),int(e['te']))]
+    sl=ex-v*BUF*a4; R=v*(px-sl)
     end=MJ.searchsorted(e['te']+DAYS*1440,'right'); mfe=0.0; hit=None
     for i in range(ie+1,min(end,len(MJ))):
         if v*((Ml[i] if v>0 else Mh[i])-sl)<=0: hit=int(MJ[i]); break
         mfe=max(mfe,v*((Mh[i] if v>0 else Ml[i])-px)/R)
-    return dict(px=px,sl=float(sl),R=float(R),Ra4=float(R/a4),mfe=float(mfe),stop=hit)
+    return dict(px=px,sl=float(sl),R=float(R),Ra4=float(R/a4),mfe=float(mfe),stop=hit,orig=(v,int(e['t0']),int(e['te'])) in _ORIG)
 if os.environ.get('DUMP'): json.dump([dict(v=e['v'],t0=e['t0'],te=e['te'],line=e['line'],trig=str(e.get('trig','')),**_outcome(e)) for e in ent],open(os.environ['DUMP'],'w'))
 if os.environ.get('TAB'):
     import collections
