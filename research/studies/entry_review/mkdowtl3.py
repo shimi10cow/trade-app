@@ -16,6 +16,8 @@ OUTW=float(sys.argv[7]) if len(sys.argv)>7 else -1   # 12/25 #8: a line broken b
 PICK=int(sys.argv[8]) if len(sys.argv)>8 else 0      # 12/25 #3/#4: among the 1st points that pass, take the line most pivots touch (0: the oldest)
 TIE=float(sys.argv[9]) if len(sys.argv)>9 else 0.02   # 12/25 round 2 (#2 #4 #5): the outermost point wins unless another is within TIE of the same slope (then the earlier one)
 NODOW=int(sys.argv[11]) if len(sys.argv)>11 else 0   # 12/25 round 2 (#2 #4 #5): if the correction has a Dow point of the same kind, the normal rule already draws through it: no redraw
+MIDALL=int(sys.argv[12]) if len(sys.argv)>12 else 0   # 12/25 spot check #5 #7 #8 #9: the NEAR check covers every same-kind Dow point between the 2 points (it skipped the ones outside b's level)
+SPANK=float(sys.argv[13]) if len(sys.argv)>13 else 0   # 12/25 spot check #6: a line with close points works only near them: shown at most SPANK x (bars between the points) after it is drawn
 KEEPOLD=int(sys.argv[10]) if len(sys.argv)>10 else 0  # 12/25 round 2 (#7): no redraw while an older line of the same direction (another 1st point) still holds the correction
 FLAT=0.3                                                                                     # 12/25 #10: nearly flat lines are no use (ATR per 10 bars)   # 12/25: 1 = a newer line ends an older one only when it is a redraw from the same 1st point
 P={'M15':('15min',15,2*1440,180,4*1440),'H1':('1h',60,7*1440,720,10*1440),'H4':('4h',240,40*1440,2*1440,40*1440),'D1':('1D',1440,200*1440,7*1440,200*1440)}
@@ -47,6 +49,9 @@ for tf,(rule,bar,look,grace,life) in P.items():
             if not ((v-y[idx]).max()<=TOLW*AT and (yb[idx]>=v-0.02*AT).all()): continue
             mids=[J.searchsorted(z[2],'right')-1 for z in prev if q[2]<z[2]<tb]
             if any(y[i]-(y[a]+(y[b]-y[a])*(i-a)/(b-a))>NEAR*AT for i in mids): continue
+            if MIDALL:                                       # every same-kind Dow point between: at most MIDALL-1 may sit far (NEAR) inside the line
+                allm=[J.searchsorted(z[2],'right')-1 for z in seen if z[1]==kind and q[2]<z[2]<tb]
+                if sum(1 for i in allm if y[i]-(y[a]+(y[b]-y[a])*(i-a)/(b-a))>NEAR*AT)>=MIDALL: continue
             if not PICK: ta=q[2]; pa=q[3]; break
             tch=sum(1 for z in prev if q[2]<z[2]<tb and abs(y[J.searchsorted(z[2],'right')-1]-(y[a]+(y[b]-y[a])*(J.searchsorted(z[2],'right')-1-a)/(b-a)))<=0.25*AT)
             if 'best' not in dir() or best is None or tch>best[0]: best=(tch,q)
@@ -55,7 +60,7 @@ for tf,(rule,bar,look,grace,life) in P.items():
             q=best[1]; ta=q[2]; pa=q[3]; a=J.searchsorted(q[2],'right')-1; best=None
         k=np.searchsorted(ST,kn,'right')-1; tr=int(TR[k]) if k>=0 else 0
         nm='ptl' if tr==s else 'ctl'
-        L=[int(kn),int(kn)+life,int(ta),float(pa),int(tb),float(pb),s,0,nm,a,b]
+        L=[int(kn),int(kn)+(min(life,int(SPANK*(b-a)*bar)) if SPANK else life),int(ta),float(pa),int(tb),float(pb),s,0,nm,a,b]
         for j in range(jb,min(J.searchsorted(kn+life),len(J))):
             v=pa+(pb-pa)*(j-a)/(b-a)
             if (max(o[j],c[j])<v) if s>0 else (min(o[j],c[j])>v): L[7]=int(J[j])+bar; L[1]=L[7]+grace; break
@@ -91,7 +96,7 @@ for tf,(rule,bar,look,grace,life) in P.items():
         print(tf,'外側への引き直し',len(add)); lines=sorted(lines+add,key=lambda L:L[0])
     for i,L in enumerate(lines):                                 # life: until the next line of the same direction, at most LIFE
         nx=[q[0] for q in lines[i+1:i+400] if q[6]==L[6] and q[0]>L[0] and (not SAMEA or q[2]==L[2])]
-        end=min([L[0]+life]+nx[:1]); a,b=L[9],L[10]; s=L[6]
+        end=min([L[0]+(min(life,int(SPANK*(L[10]-L[9])*bar)) if SPANK else life)]+nx[:1]); a,b=L[9],L[10]; s=L[6]
         j0=J.searchsorted(L[0],'left'); j1=J.searchsorted(end,'left')
         for j in range(j0,min(j1,len(J))):
             v=L[3]+(L[5]-L[3])*(j-a)/(b-a)
