@@ -503,7 +503,7 @@ const chart = ChartCore.create($('cv'), {
   focus: () => S.focus, vis: alive, tap: (t, q) => rpTap(t) || lkTap(q) || ptlTap(q), overlay: (x, G) => { drawPtl(x, G); drawDow(x, G); drawPick(x, G); drawLook(x, G); drawTurns(x, G); if (S.rp.on) return; drawEA(x, G); drawPair(x, G); drawNew(x, G); drawZone(x, G); }, softDelete: l => { if (l.src !== 'ptl' && l.src !== 'ctl') return false; l.no = ChartCore.nowJ(); if (S.rp.on) l.not = S.rp.t; return true; }, changed: () => { rpStamp(); stamp(); saveSoon(); renderSel(); renderList(); },
   picked: k => { S.pick = k; renderSel(); renderList(); }, empty: () => S.data[S.sym] ? 'データなし' : 'チャートを読み込み中…'});
 // ---------------------------------------------------------------- replay (2026-12-21, user)
-function rpStamp() { for (const l of objs()) { if (l.rt != null || l.hs) continue; if (S.rp.on) { l.rt = S.rp.t; l.rtf = S.tf; if (lnOnly() && !l.chk && !l.at) l.chk = S.lookSel.id; } else l.hs = 1; } }
+function rpStamp() { for (const l of objs()) { if (l.rt != null || l.hs) continue; if (S.rp.on) { l.rt = S.rp.t; l.rtf = S.tf; if (lnOnly() && !l.chk && !(S.lookOld && S.lookOld.has(l))) l.chk = S.lookSel.id; } else l.hs = 1; } }
 function rpShow() { $('rpCtl').hidden = !S.rp.on; $('rpOn').textContent = S.rp.on ? '■ リプレイ終了' : '▶ リプレイ'; $('rpOn').classList.toggle('on', S.rp.on);
   $('rpNow').textContent = S.rp.on ? '今：' + tstr(S.rp.t).slice(0, 16) + '（日本時間）' : ''; try { localStorage.setItem('rp_' + S.sym, String(S.rp.t)); } catch (e) {} }
 function rpStart(t) { S.rp.on = true; S.rp.t = t; S.rpCache = null; chart.select(-1); S.focus = {a: t - SPAN[S.tf] * 1440, b: t}; chart.resetView(); rpShow(); renderSel(); }
@@ -620,7 +620,7 @@ function renderLook() { const C = S.chk[S.sym], xs = C ? C.look : []; $('lookCnt
   const x = S.lookSel; $('lookSel').hidden = !x; if (!x) return;
   $('lookTxt').innerHTML = `<b>${x.s > 0 ? '買' : '売'} ${tstr(x.t).slice(0, 16)}</b>　${x.q ? esc(x.q) : '自動の下書き：' + esc(x.text)}`; $('lookChk').innerHTML = chkHtml(x.items);
   lookQ(x); if (document.activeElement !== $('lookNote')) $('lookNote').value = (S.wn[x.id] || {}).note || ''; }
-$('lookList').onclick = e => { const tr = e.target.closest('tr'); if (!tr) return; const C = S.chk[S.sym]; S.lookSel = C.look.find(x => x.id === tr.dataset.id); const L = S.lookSel;
+$('lookList').onclick = e => { const tr = e.target.closest('tr'); if (!tr) return; const C = S.chk[S.sym]; S.lookSel = C.look.find(x => x.id === tr.dataset.id); S.lookOld = new Set(objs()); const L = S.lookSel;
   // 2026-12-24 (user): a line check opens in replay at the mark's time, on the line's timeframe, so only what could be seen then is on the chart
   if (L.ln) { const tf = L.ln.tf || (L.kind.includes('日足') ? 'D1' : 'H4'); if (S.tf !== tf) { S.tf = tf; tfBtns(); } S.rpCache = null; rpStart(L.t); renderLook(); return; }
   if (S.rp.on) { S.rp.on = false; S.rpCache = null; rpShow(); } goTo(S.lookSel.t); renderLook(); };
