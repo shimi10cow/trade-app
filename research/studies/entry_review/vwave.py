@@ -90,3 +90,7 @@ if not KR: kari = lambda o: o
 M = sorted(kari(count(1)) + kari(count(-1)), key=lambda m: m['t'])
 json.dump(M, open(f'{W.SP}/long20/vwave_{TF}.json', 'w'), ensure_ascii=False)
 print(TF, len(M), sum(m['vw'] > 0 for m in M), sum(m['vw'] < 0 for m in M))
+# 12/26 (user: 「ルール漏れがないように徹底」): write the effective settings of this run, so a run can be checked against v1
+CFG = dict(TF=TF, pivots='1.9 ATR7 (dwave PK empty)', NB=W.NB, MAX=W.MAX, KA=KA, KB=KB, OV=OV, DR=DR, R2=R2, RT=RT, KD=KD, KDN=KDN, W3C=W3C, W3V=W3V,
+           BX=BX, BIG=BIG, MB=MB, KR=KR, NEST=NEST, NESTAT=NESTAT, HTF=HTF)
+json.dump(CFG, open(f'{W.SP}/long20/vwave_cfg_{TF}.json', 'w'), ensure_ascii=False)

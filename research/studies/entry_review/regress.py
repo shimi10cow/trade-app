@@ -1,17 +1,14 @@
-"""12/25: score a candidate dump (DUMP=...) against every answered item.
-入る item: matched if the auto enters the same side within te-2h..te+2h. 見送る item: matched if the auto does NOT enter within te-1h..te+1h."""
-import json,sys,datetime,os
-f=lambda t:datetime.datetime.fromtimestamp(t*60,datetime.UTC).strftime('%y-%m-%d %H:%M')
-L=json.load(open('/home/user/trade-app/research/studies/entry_review/trendline_data/user/answer_labels_20261225.json'))
-K=json.load(open(sys.argv[1]))
-ok={1:0,0:0}; n={1:0,0:0}; bad=[]
-for x in L:
-    if x['label'] is None: continue
-    w=int(os.environ.get('W','120')) if x['label']==1 else 60
-    hit=any(e['v']==x['v'] and abs(e['te']-x['te'])<=w for e in K)
-    good=hit if x['label']==1 else not hit
-    n[x['label']]+=1; ok[x['label']]+=good
-    if not good: bad.append(('入るのに出ない' if x['label']==1 else '見送るのに出る')+' '+f(x['te']))
-yr=sum(1 for e in K)/1.8
-print(f"入る {ok[1]}/{n[1]}  見送る {ok[0]}/{n[0]}  候補 {yr:.0f}/年")
-for b in bad: print('  ',b)
+# 12/26: check the view counts against the frozen v1. Prints settings that changed and marks that moved, per TF,
+# and the score on the user's answers (v1: 431 / 447). Exit 1 when anything differs, so a rule change can't slip in unnoticed.
+import json, sys, subprocess
+R='/home/user/trade-app/research/studies/entry_review/results/'; S='/tmp/claude-0/s/784052288241/scratchpad/long20/'
+bad=0
+for tf in ('W1','D1','H4'):
+    c0=json.load(open(R+f'vwave_cfg_{tf}_v1.json')); c1=json.load(open(S+f'vwave_cfg_{tf}.json'))
+    dc={k:(c0.get(k),c1.get(k)) for k in set(c0)|set(c1) if c0.get(k)!=c1.get(k)}
+    m0={(m['t'],m['vw'],m['txt']) for m in json.load(open(R+f'vwave_{tf}_v1.json'))}; m1={(m['t'],m['vw'],m['txt']) for m in json.load(open(S+f'vwave_{tf}.json'))}
+    print(tf, '設定の違い:', dc or 'なし', '| 点の違い: v1 だけ', len(m0-m1), '・今だけ', len(m1-m0))
+    bad|=bool(dc or m0^m1)
+out=subprocess.run(['python3',S+'score4.py'],capture_output=True,text=True).stdout.strip(); print('あなたの答えと:', out)
+if '431 / 447' not in out: bad=1
+print('v1 と同じ' if not bad else '★ v1 と違う（決まりを変えたなら、DECISION_TREE.md と v1 を更新する）'); sys.exit(bad)
