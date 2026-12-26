@@ -1,0 +1,100 @@
+# D1 wave count (DECISION_TREE A1, 12/26).
+# Waves are counted from the start of a D1 trend. Each new record high (up trend) closes an impulse (odd) wave;
+# the lowest low between two record highs is the end of the correction (even) wave.
+# The trend flips only when: price closes below the 押し安値 (the correction low before the last record high),
+# then makes a lower high, then makes a new low below the low it made after the break.
+# If price makes a new record high before that new low, the count simply continues (no restart).
+import json, sys, pandas as pd
+SP = '/tmp/claude-0/s/784052288241/scratchpad'
+D = json.load(open(f'{SP}/review/data/dow_EURUSD_D1.json'))
+last = {}
+for r in D['piv']: last[r[0]] = r            # final position of each pivot
+P = sorted(last.values(), key=lambda r: r[2])
+# keep strict alternation (merge same-side runs to the extreme)
+A = []
+for r in P:
+    if A and A[-1][1] == r[1]:
+        if (r[1] > 0 and r[3] > A[-1][3]) or (r[1] < 0 and r[3] < A[-1][3]): A[-1] = r
+        continue
+    A.append(r)
+m = pd.read_pickle(f'{SP}/EURUSD_long_server.pkl')
+d1 = m.resample('1D').agg({'o': 'first', 'h': 'max', 'l': 'min', 'c': 'last'}).dropna()
+# JST minute of a D1 bar = server day + 6h (checked: pivot 2003-08-01 06:00 JST = server 2003-08-01)
+d1t = (((d1.index - pd.Timestamp(0)) // pd.Timedelta('1min')) + 360).to_numpy()
+d1c = d1.c.to_numpy()
+def first_close_beyond(t0, t1, lvl, side):
+    # first D1 close below lvl (side<0) / above lvl (side>0) with bar time in [t0, t1]
+    import numpy as np
+    i0 = d1t.searchsorted(t0); i1 = d1t.searchsorted(t1, 'right')
+    for i in range(i0, i1):
+        if (side < 0 and d1c[i] < lvl) or (side > 0 and d1c[i] > lvl): return int(d1t[i])
+    return None
+
+import numpy as np, os
+d1h = d1.h.to_numpy(); d1l = d1.l.to_numpy()
+ma20 = d1.c.rolling(20).mean().to_numpy()
+tr = np.maximum(d1h - d1l, np.maximum(abs(d1h - np.r_[d1c[0], d1c[:-1]]), abs(d1l - np.r_[d1c[0], d1c[:-1]])))
+atr = pd.Series(tr).rolling(14).mean().to_numpy()
+NB = int(os.environ.get('NB', '3')); MAX = float(os.environ.get('MAX', '0.3'))
+def di(t): return max(0, min(len(d1t) - 1, d1t.searchsorted(t, 'right') - 1))
+def is_wave(top, lo, v):
+    # DN 2: a correction counts as a wave only if it pulls back to near the D1 20MA and has some width
+    i0, i1 = di(top[2]), di(lo[2])
+    if i1 - i0 < NB: return False
+    m, a = ma20[i1], atr[i1]
+    if np.isnan(m): return True
+    return v * (lo[3] - m) <= MAX * a
+
+def count(A):
+    out = []; trends = []
+    v = 1 if A[1][3] > A[0][3] else -1
+    org = A[0]; rec = A[1]; corr = None; dref = None; wave = 1; brk = None
+    trends.append(dict(t=org[2], side=v, ot=org[2], op=org[3], first=True))
+    omark = dict(t=org[2], p=org[3], txt='起点'); out.append(omark)
+    pend = [rec]
+    for r in A[2:]:
+        same = (r[1] == v)
+        if wave == 1 and dref is None and not same and v * (r[3] - org[3]) < 0:
+            org = r; omark.update(t=r[2], p=r[3]); trends[-1].update(ot=r[2], op=r[3]); rec = None; pend = []; continue
+        if rec is None:
+            if same: rec = r; pend = [r]
+            continue
+        if same and v * (r[3] - rec[3]) > 0:                 # new record
+            if brk: out.append(dict(t=r[2], p=r[3], txt='押し安値を割ったが高値更新 → 数え直さない')); brk = None
+            lo = min((q for q in pend if q[1] != v), key=lambda q: v * q[3], default=None)
+            if lo is not None and is_wave(rec, lo, v):
+                out.append(dict(t=rec[2], p=rec[3], txt=str(wave))); out.append(dict(t=lo[2], p=lo[3], txt=str(wave + 1)))
+                corr = lo; wave += 2
+            if lo is not None: dref = lo      # Dow 押し安値 = the low just before the new high (every pivot, 1.9 ATR7)
+            rec = r; pend = [r]
+            continue
+        pend.append(r)
+        if same:
+            if brk is not None and brk['low'][2] < r[2]: brk['hadHigh'] = True
+            continue
+        ref = dref if dref is not None else org
+        if brk is None:
+            if v * (r[3] - ref[3]) < 0:
+                tb = first_close_beyond(rec[2], r[2] + 1440, ref[3], -v)
+                if tb is not None: brk = dict(t=tb, low=r, hadHigh=False); out.append(dict(t=tb, p=ref[3], txt='押し安値を割った（まだ数え直さない）'))
+        elif v * (r[3] - brk['low'][3]) < 0:
+            if brk['hadHigh']:
+                out.append(dict(t=rec[2], p=rec[3], txt=str(wave)))
+                lh = max((q for q in pend if q[1] == v and q[2] > brk['low'][2]), key=lambda q: v * q[3])
+                tf = first_close_beyond(lh[2], r[2] + 1440, brk['low'][3], -v) or r[2]
+                v = -v
+                out.append(dict(t=tf, p=brk['low'][3], txt=('下降に確定（安値更新）' if v < 0 else '上昇に確定（高値更新）')))
+                trends.append(dict(t=tf, side=v, ot=rec[2], op=rec[3]))
+                out.append(dict(t=rec[2], p=rec[3], txt='起点'))
+                out.append(dict(t=brk['low'][2], p=brk['low'][3], txt='1')); out.append(dict(t=lh[2], p=lh[3], txt='2'))
+                corr = lh; dref = lh; wave = 3; rec = r; pend = [r]; brk = None
+            else:
+                brk['low'] = r
+    out.append(dict(t=rec[2], p=rec[3], txt=str(wave) + '（途中）'))
+    return out, trends
+
+out, trends = count(A)
+out.sort(key=lambda o: o['t'])
+json.dump(dict(marks=out, trends=trends), open(f'{SP}/long20/dwave.json', 'w'), ensure_ascii=False)
+for o in out[:60]: print(pd.Timestamp(o['t'] * 60, unit='s').strftime('%Y-%m-%d'), round(o['p'], 5), o['txt'])
+print(len(out), 'marks', len(trends), 'trends')
