@@ -3,5 +3,5 @@
 # Then the regression check against the frozen v1 (rules agreed with the user on 12/26). Any difference must be on purpose.
 set -e
 cd /tmp/claude-0/s/784052288241/scratchpad/long20
-for tf in W1 D1 H4; do TF=$tf python3 vwave.py; done
+for tf in W1 D1 H4 H1; do TF=$tf python3 vwave.py; done
 python3 regress.py

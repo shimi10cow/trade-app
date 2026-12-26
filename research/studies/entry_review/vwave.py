@@ -9,14 +9,14 @@ os.environ.setdefault('PK', '')
 os.environ.setdefault('MAX', '1.5')   # 12/26 (user W1 2025: 1=04-21, 2=05-12): the W1 pullback only has to come within 1.5 ATR of MA20 (dwave's own 0.7 kept)
 sys.argv = ['x']
 with contextlib.redirect_stdout(io.StringIO()): import dwave as W
-TF = W.TF; KA = float(os.environ.get('KA', '0.5')); OV = TF in os.environ.get('OV', '-'); DR = os.environ.get('DR', '1') == '1'; R2 = TF in os.environ.get('R2', 'W1D1'); RT = float(os.environ.get('RT', '0.7')); BIG = float(os.environ.get('BIG', '8')) if TF in os.environ.get('BIGTF', 'D1') else 0; KDN = TF in os.environ.get('KDN', '-'); NEST = os.environ.get('NEST', '1') == '1'; NESTAT = os.environ.get('NESTAT', 'even').split(','); KR = os.environ.get('KR', '0') == '1'; MB = int(os.environ.get('MB', '0')) if TF in os.environ.get('MBTF', 'H4') else 0; KD = float(os.environ.get('KD', '2')) if TF in os.environ.get('KDTF', 'W1H4') else 0; W3C = TF in os.environ.get('W3C', 'W1D1H4'); W3V = float(os.environ.get('W3V', '0.9' if TF == 'D1' else '1.0')); BX = float(os.environ.get('BX', '0')) if TF in os.environ.get('BXTF', 'H4') else 0; KB = float(os.environ.get('KB', '0.3'))
+TF = W.TF; KA = float(os.environ.get('KA', '0.5')); OV = TF in os.environ.get('OV', '-'); DR = os.environ.get('DR', '1') == '1'; R2 = TF in os.environ.get('R2', 'W1D1'); RT = float(os.environ.get('RT', '0.7')); BIG = float(os.environ.get('BIG', '8')) if TF in os.environ.get('BIGTF', 'D1') else 0; KDN = TF in os.environ.get('KDN', '-'); NEST = os.environ.get('NEST', '1') == '1'; NESTAT = os.environ.get('NESTAT', 'even').split(','); KR = os.environ.get('KR', '0') == '1'; MB = int(os.environ.get('MB', '0')) if TF in os.environ.get('MBTF', 'H4') else 0; KD = float(os.environ.get('KD', '2')) if TF in os.environ.get('KDTF', 'W1,H4,H1').split(',') else 0; W3C = TF in os.environ.get('W3C', 'W1,D1,H4,H1').split(','); W3V = float(os.environ.get('W3V', '0.9' if TF == 'D1' else '1.0')); BX = float(os.environ.get('BX', '0')) if TF in os.environ.get('BXTF', 'H4') else 0; KB = float(os.environ.get('KB', '0.3'))
 A = W.A; atr = W.atr; di = W.di
 # 12/26 (user): count the lower TF inside each higher-TF wave — at each higher-TF wave start (its 起点 or an even wave end, same view)
 # the lower count starts again from 起点 (D1 inside W1, H4 inside D1). So an H4 1-5 sits inside a D1 wave 3, etc.
-HTF = {'D1': 'W1', 'H4': 'D1'}.get(TF) if NEST else None
+HTF = {'D1': 'W1', 'H4': 'D1', 'H1': 'H4'}.get(TF) if NEST else None
 FORCE = {1: set(), -1: set()}
 if HTF:
-    HB = {'W1': 10080, 'D1': 1440}[HTF]
+    HB = {'W1': 10080, 'D1': 1440, 'H4': 240}[HTF]
     for m in json.load(open(f'{W.SP}/long20/vwave_{HTF}.json')):
         tx = m['txt']
         if not (tx == '起点' and '起点' in NESTAT or (tx.isdigit() and int(tx) % 2 == 0 and (NESTAT == ['even'] or tx in NESTAT))): continue
