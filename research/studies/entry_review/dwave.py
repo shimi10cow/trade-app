@@ -23,6 +23,17 @@ d1 = m.resample('1D').agg({'o': 'first', 'h': 'max', 'l': 'min', 'c': 'last'}).d
 # JST minute of a D1 bar = server day + 6h (checked: pivot 2003-08-01 06:00 JST = server 2003-08-01)
 d1t = (((d1.index - pd.Timestamp(0)) // pd.Timedelta('1min')) + 360).to_numpy()
 TF = os.environ.get('TF', 'D1'); BL = 1440
+if TF == 'H4':
+    D = json.load(open(f'{SP}/review/data/dow_EURUSD_H4.json')); ROWS = D['piv']; last = {}
+    for r in ROWS: last[r[0]] = r
+    P = sorted(last.values(), key=lambda r: r[2]); A = []
+    for r in P:
+        if A and A[-1][1] == r[1]:
+            if (r[1] > 0 and r[3] > A[-1][3]) or (r[1] < 0 and r[3] < A[-1][3]): A[-1] = r
+            continue
+        A.append(r)
+    d1 = m.resample('4h').agg({'o': 'first', 'h': 'max', 'l': 'min', 'c': 'last'}).dropna()
+    d1t = (((d1.index - pd.Timestamp(0)) // pd.Timedelta('1min')) + 360).to_numpy(); BL = 240
 if TF == 'W1':
     # 12/26 (user): weekly first. A week = Monday..Sunday of the server day; its time = its first D1 bar (as the page builds it)
     wk = ((d1t - 360) // 1440 + 3) // 7

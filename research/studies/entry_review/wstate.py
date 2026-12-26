@@ -15,31 +15,36 @@ def known(t):
             continue
         A.append(r)
     return A
-segs = []; prev = None
-for i in range(len(T)):
-    t = T[i] + BL                      # this bar has closed
-    A = known(t)
-    if len(A) < 3: continue
-    # leg in progress after the last confirmed pivot
-    lp = A[-1]; j0 = T.searchsorted(lp[2], 'right'); 
-    if j0 <= i:
-        if lp[1] > 0: k = j0 + int(np.argmin(L[j0:i + 1])); A = A + [[-1, -1, int(T[k]), float(L[k]), t]]
-        else: k = j0 + int(np.argmax(H[j0:i + 1])); A = A + [[-1, 1, int(T[k]), float(H[k]), t]]
-    W.count(A); s = W.STATE
-    if s['rec'] is None: continue
-    v = s['v']; n = s['wave']; P = A[-1]; up = '上昇' if v > 0 else '下降'; other = '下降' if v > 0 else '上昇'
-    if s['brk'] is None:
-        if P[1] == v and P[2] == s['rec'][2]: lab, kind = f'{up} {n}波', 'w'
-        else:
-            lo = min((q for q in s['pend'] if q[1] != v), key=lambda q: v * q[3], default=None)
-            if lo is not None and W.is_wave(s['rec'], lo, v): lab, kind = f'{up} {n + 1}波（調整）', 'c'
-            else: lab, kind = f'{up} {n}波の小さい押し', 'w'
-    else:
-        b = s['brk']
-        if not b['hadHigh']: alt = 1 if P[1] != v else 2
-        else: alt = 2 if P[1] == v else 3
-        lab, kind = f'仮：{up}の調整 {n + 1}波／{other}なら{alt}波', 'b'
-    if lab != prev: segs.append([int(t), v, lab, kind]); prev = lab
-json.dump(segs, open(f'{W.SP}/long20/wstate_{TF}.json', 'w'), ensure_ascii=False)
+WIN = json.load(open(os.environ['WIN'])) if os.environ.get('WIN') else [[T[0], T[-1] + BL]]
+ALL = []
+for wa, wb in WIN:
+  segs = []; prev = None
+  for i in range(int(T.searchsorted(wa)), int(T.searchsorted(wb))):
+      t = T[i] + BL                      # this bar has closed
+      A = known(t)
+      if len(A) < 3: continue
+      # leg in progress after the last confirmed pivot
+      lp = A[-1]; j0 = T.searchsorted(lp[2], 'right'); 
+      if j0 <= i:
+          if lp[1] > 0: k = j0 + int(np.argmin(L[j0:i + 1])); A = A + [[-1, -1, int(T[k]), float(L[k]), t]]
+          else: k = j0 + int(np.argmax(H[j0:i + 1])); A = A + [[-1, 1, int(T[k]), float(H[k]), t]]
+      W.count(A); s = W.STATE
+      if s['rec'] is None: continue
+      v = s['v']; n = s['wave']; P = A[-1]; up = '上昇' if v > 0 else '下降'; other = '下降' if v > 0 else '上昇'
+      if s['brk'] is None:
+          if P[1] == v and P[2] == s['rec'][2]: lab, kind = f'{up} {n}波', 'w'
+          else:
+              lo = min((q for q in s['pend'] if q[1] != v), key=lambda q: v * q[3], default=None)
+              if lo is not None and W.is_wave(s['rec'], lo, v): lab, kind = f'{up} {n + 1}波（調整）', 'c'
+              else: lab, kind = f'{up} {n}波の小さい押し', 'w'
+      else:
+          b = s['brk']
+          if not b['hadHigh']: alt = 1 if P[1] != v else 2
+          else: alt = 2 if P[1] == v else 3
+          lab, kind = f'仮：{up}の調整 {n + 1}波／{other}なら{alt}波', 'b'
+      if lab != prev: segs.append([int(t), v, lab, kind]); prev = lab
+  ALL.append(segs)
+if os.environ.get('WIN'): json.dump(ALL, open(os.environ['WOUT'], 'w'), ensure_ascii=False)
+else: segs = ALL[0]; json.dump(segs, open(f'{W.SP}/long20/wstate_{TF}.json', 'w'), ensure_ascii=False)
 print(TF, len(segs))
 for x in segs[-25:]: print(pd.Timestamp(x[0] * 60, unit='s').strftime('%Y-%m-%d'), x[2])
