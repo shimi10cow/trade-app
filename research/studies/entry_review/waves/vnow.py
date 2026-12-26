@@ -28,7 +28,8 @@ def snapshot(now, upto='H1'):
                 j = int(seg.h.values.argmax()) if s > 0 else int(seg.l.values.argmin())
                 px = float(seg.h.values[j] if s > 0 else seg.l.values[j])
                 if s * (px - A[-1][3]) > 0: A = A + [[-1, s, int(T[i0 + j]), px, now - W.BL]]
-        M, _ = vcore.views(W, A, hm, now); out[tf] = M; hm = M
+        B = vcore.known(W.ROWSF, now, W.BL) if W.ROWSF else None
+        M, _ = vcore.views(W, A, hm, now, B); out[tf] = M; hm = M
         if tf == upto: break
     return out
 if __name__ == '__main__' and len(ARGV) > 2 and ARGV[1] == '--json':

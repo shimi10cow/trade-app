@@ -22,7 +22,7 @@ def params(TF):
     BX = float(os.environ.get('BX', '0')) if TF in os.environ.get('BXTF', 'H4') else 0
     KB = float(os.environ.get('KB', '0.3'))
     return {k: v for k, v in locals().items() if k not in ('E',)}
-def views(W, A, hmarks, now=None):
+def views(W, A, hmarks, now=None, B=None):
     TF = W.TF; g = params(TF); globals().update(g); atr = W.atr; di = W.di
     HTF = {'D1': 'W1', 'H4': 'D1', 'H1': 'H4'}.get(TF) if NEST else None
     FORCE = {1: set(), -1: set()}
@@ -34,6 +34,7 @@ def views(W, A, hmarks, now=None):
             v = m['vw']; c = [x for x in A[bisect.bisect_left(AT, m['t'] - HB):bisect.bisect_right(AT, m['t'] + HB)] if x[1] == -v]
             if c: FORCE[v].add(min(c, key=lambda x: v * x[3])[0])
     # as of `now`: only bars already closed (a bar's time is its open, so it is closed once its open + BL <= now)
+    BT = [x[2] for x in B] if B else []
     fcb = W.first_close_beyond if now is None else (lambda t0, t1, lvl, side: W.first_close_beyond(t0, min(t1, now - W.BL), lvl, side))
     def count(d):
         out = []; org = None; rec = None; lo = None; corr = None; n = 1; dowref = None; lastopp = None; p1 = None; oddp = []; omark = None; ih = None
@@ -75,6 +76,10 @@ def views(W, A, hmarks, now=None):
             ih = None
             a = atr[di(p[2])]
             if (lastopp if DR else lo) is not None: dowref = lastopp if DR else lo        # 12/26 (H4 2016): Dow 押し安値 = the swing just before the record, not the deepest
+            # FK (finer swings, off by default): the Dow 押し安値 is the last finer swing low between that swing and this record, if higher
+            if B and dowref is not None:
+                f = [x for x in B[bisect.bisect_right(BT, dowref[2]):bisect.bisect_left(BT, p[2])] if x[1] == -d and d * (x[3] - dowref[3]) > 0]
+                if f: dowref = f[-1]
             # 12/26 (user H4 2005-02-16: 「ローソク足 1 本で高値安値を見ているのは外したい」): a pullback made inside one bar (high → low
             # in 1 bar) followed by only a small push (< KS ATR) is not a wave
             short = lo is not None and MB and (lo[2] - rec[2]) < MB * W.BL and d * (p[3] - rec[3]) < KS * a

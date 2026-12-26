@@ -12,7 +12,7 @@ with contextlib.redirect_stdout(io.StringIO()): import dwave as W
 import vcore, paths
 HTF = {'D1': 'W1', 'H4': 'D1', 'H1': 'H4'}.get(W.TF)
 hm = json.load(open(f'{paths.OUT}/vwave_{HTF}.json')) if HTF else None
-M, CFG = vcore.views(W, W.A, hm)
+M, CFG = vcore.views(W, W.A, hm, None, W.AF)
 TF = W.TF
 json.dump(M, open(f'{paths.OUT}/vwave_{TF}.json', 'w'), ensure_ascii=False)
 print(TF, len(M), sum(m['vw'] > 0 for m in M), sum(m['vw'] < 0 for m in M))

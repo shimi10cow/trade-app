@@ -4,7 +4,7 @@
 # The trend flips only when: price closes below the 押し安値 (the correction low before the last record high),
 # then makes a lower high, then makes a new low below the low it made after the break.
 # If price makes a new record high before that new low, the count simply continues (no restart).
-import json, sys, os, pandas as pd
+import json, sys, os, numpy as np, pandas as pd
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import paths
 SP = paths.OUT
@@ -42,7 +42,7 @@ if TF == 'W1':
     g = pd.DataFrame({'t': d1t, 'o': d1.o.to_numpy(), 'h': d1.h.to_numpy(), 'l': d1.l.to_numpy(), 'c': d1.c.to_numpy(), 'w': wk}).groupby('w')
     W = pd.DataFrame({'t': g.t.first(), 'o': g.o.first(), 'h': g.h.max(), 'l': g.l.min(), 'c': g.c.last()}).reset_index(drop=True)
     sys.path.insert(0, os.path.join(paths.ER, '..', '..', 'env_recognition')); import pivots as PV
-    ev = PV.pivot_events(W, start=10); T = W.t.to_numpy()
+    ev = (__import__('pivfix').pivot_events if os.environ.get('PIVFIX') == '1' else PV.pivot_events)(W, start=10); T = W.t.to_numpy()
     rows = [[e['id'], 1 if e['kind'] == 'hi' else -1, int(T[e['idx']]), e['price'], int(T[e['available_idx']])] for e in ev]
     json.dump({'tf': 'W1', 'piv': rows, 'st': []}, open(f'{paths.OUT}/dow_EURUSD_W1.json', 'w'))
     last = {}
@@ -55,10 +55,28 @@ if TF == 'W1':
         A.append(r)
     d1 = W.set_index('t')[['o', 'h', 'l', 'c']]; d1t = T; BL = 10080; ROWS = rows
 d1c = d1.c.to_numpy()
+# 12/26 (user: 押し安値 / 戻り高値 for the view end on a finer swing, H4 2009-03 / 2023-09 / H1 2018-11): FK = finer pivots
+# (FK x ATR7) used only for where a view ends, not for counting (off when empty)
+FK = os.environ.get('FK', ''); FKTF = os.environ.get('FKTF', 'H4,H1').split(','); ROWSF = None; AF = None
+if FK and TF in FKTF:
+    sys.path.insert(0, os.path.join(paths.ER, '..', '..', 'env_recognition')); import pivots as PV
+    _X = d1.reset_index(drop=True); _a7, _ = PV.indicators(_X); _ev = PV.pivot_events(_X, start=10, th=float(FK) * _a7)
+    ROWSF = [[e['id'], 1 if e['kind'] == 'hi' else -1, int(d1t[e['idx']]), e['price'], int(d1t[e['available_idx']])] for e in _ev]
+    _last = {}
+    for r in ROWSF: _last[r[0]] = r
+    AF = sorted(_last.values(), key=lambda r: r[2])
 PK = os.environ.get('PK', '1.5' if TF == 'D1' else None)   # 12/26 (user's D1 points): D1 swings a little finer than the 1.9 ATR7 Dow
+if PK and ':' in PK: PK = dict(x.split(':') for x in PK.split(',')).get(TF)     # per timeframe, e.g. 'D1:1.9,H4:1.5,H1:1.9'
+# 12/26 (user: 「欲しい所でダウの点が取れていない」, D1 2016-08): after a shock bar (Brexit) ATR7 jumps and the threshold with it, so no
+# swing confirms for months. PKC caps the ATR used for the threshold at PKC x the 50-bar ATR (off when empty).
+PKC = os.environ.get('PKC', '')
 if PK and TF != 'W1':
     sys.path.insert(0, os.path.join(paths.ER, '..', '..', 'env_recognition')); import pivots as PV
-    X = d1.reset_index(drop=True); a7, _ = PV.indicators(X); ev = PV.pivot_events(X, start=10, th=float(PK) * a7)
+    X = d1.reset_index(drop=True); a7, _ = PV.indicators(X)
+    if PKC:
+        pc = X.c.shift(1); tr = pd.concat([X.h - X.l, (X.h - pc).abs(), (X.l - pc).abs()], axis=1).max(axis=1)
+        a50 = tr.rolling(50, min_periods=7).mean().to_numpy(); a7 = np.where(np.isnan(a50), a7, np.minimum(a7, float(PKC) * a50))
+    ev = (__import__('pivfix').pivot_events if os.environ.get('PIVFIX') == '1' else PV.pivot_events)(X, start=10, th=float(PK) * a7)
     ROWS = [[e['id'], 1 if e['kind'] == 'hi' else -1, int(d1t[e['idx']]), e['price'], int(d1t[e['available_idx']])] for e in ev]
     last = {}
     for r in ROWS: last[r[0]] = r
