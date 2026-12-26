@@ -23,8 +23,8 @@ def params(TF):
     KB = float(os.environ.get('KB', '0.3'))
     DRM = TF in os.environ.get('DRM', '-').split(',')       # keep the Dow line when the record is only the same wave (double bottom)
     DRMY = float(os.environ.get('DRMY', '0.5'))
-    RV = TF in os.environ.get('RV', '-').split(',')         # restart when the opposite view reaches 3 inside the pullback
-    RVD = float(os.environ.get('RVD', '99'))                  # RV only when that low comes within RVD ATR of the Dow line
+    RV = TF in os.environ.get('RV', 'H4').split(',')        # v4 (12/26, user 「案2でいきましょう」): restart when the opposite view reaches 3 inside the pullback
+    RVD = float(os.environ.get('RVD', '0.3'))                  # RV only when that low comes within RVD ATR of the Dow line
     NE = float(os.environ.get('NE', '0')) if TF in os.environ.get('NETF', 'H1').split(',') else 0   # near-equal double top / bottom (ATR)
     NEK = os.environ.get('NEK', '0') == '1'; NEL = os.environ.get('NEL', '0') == '1'
     SB = TF in os.environ.get('SB', '-').split(',')         # a pullback made inside one single bar is not a wave
@@ -140,7 +140,7 @@ def views(W, A, hmarks, now=None, B=None):
         import pagetime
         for m in M: m['t'] = pagetime.page_t(m['t'])
     CFG = dict(TF=TF, pivots=f"{os.environ.get('PK') or 'page Dow files'} ATR7, PIVFIX={os.environ.get('PIVFIX', '0')}", NB=W.NB, MAX=W.MAX, KA=KA, KB=KB, OV=OV, DR=DR, R2=R2, RT=RT, KD=KD, KDN=KDN, W3C=W3C, W3V=W3V,
-               BX=BX, BIG=BIG, MB=MB, KR=KR, DRM=DRM, RV=RV, SB=SB, NE=NE, NEK=NEK, NEL=NEL, NEST=NEST, NESTAT=NESTAT, HTF=HTF)
+               BX=BX, BIG=BIG, MB=MB, KR=KR, DRM=DRM, RV=RV, RVD=RVD, SB=SB, NE=NE, NEK=NEK, NEL=NEL, NEST=NEST, NESTAT=NESTAT, HTF=HTF)
     return M, CFG
 def known(rows, now, BL):
     # pivots as known at `now`: each pivot's last row confirmed by then (r[4] = the open of the bar whose close makes it known,
