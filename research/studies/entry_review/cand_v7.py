@@ -49,6 +49,9 @@ def nbreaks(r,t,tf,v):
         out=b
     return n
 BR=int(os.environ.get('BR','0'))
+# 12/26 (wide population): BR also turns on the 出入口・2回止まった places. BRF=0 keeps those places but drops BR's two filters:
+# the 伸び切り wait (BRF) and H1 TL only at the H4 beginning (H1S). Both default on, so BR=1 alone is unchanged.
+BRF=int(os.environ.get('BRF','1')); H1S=int(os.environ.get('H1S','1'))
 def stage(v,t):
     n=npull(v,t); return '初め' if n<=int(os.environ.get('STGN','2')) else ('伸び切り' if n>=4 else '進んだ')   # 12/25 2010: good answers all at pull 0-1
 def door(v,t):
@@ -129,7 +132,7 @@ def grounds(v,t,x,a4):
         if -0.3*a4<=v*(x-p)<=0.3*a4: out.append(('hz',k,p,None))
     sg=stage(v,t) if BR else None
     for tf in AREA:
-        if tf=='H1' and BR and sg!='初め': continue
+        if tf=='H1' and BR and H1S and sg!='初め': continue
         for r in PT[tf]:
             if r[6]==v and r[0]<=t<r[1] and (not r[7] or r[7]>t) and -0.3*a4<=v*(x-lv_at(r,t))<=0.3*a4:
                 if R2 and nbreaks(r,t,tf,v)>=2: continue
@@ -161,7 +164,7 @@ def base(v,t):
             if R2 and nbreaks(r,t,tf,v)>=2: continue
             L.append((lv_at(r,t),'推進TL '+tf))
     if BR:
-        sg=stage(v,t); L=[x for x in L if not (x[1]=='推進TL H1' and sg!='初め')]
+        sg=stage(v,t); L=[x for x in L if not (H1S and x[1]=='推進TL H1' and sg!='初め')]
         return L
     if R4:
         n=npull(v,t); big=[x for x in L if x[1] in ('推進TL H4','推進TL D1')]; h1=[x for x in L if x[1]=='推進TL H1']; oth=[x for x in L if not x[1].startswith('推進TL')]
@@ -270,7 +273,7 @@ yrs=sum((b-a)/525600 for _,a,b in WIN)
 def _accept(e):
     """all the rules that come after the trigger (12/25): the pullback's correction TLs, the stage rules, grounds still holding at the entry"""
     if not (ct_ok(e['v'],e['te'],'H4',e['t0']) and ct_ok(e['v'],e['te'],'H1',e['t0'])): return False
-    if BR and not (stage(e['v'],e['t0'])!='伸び切り' or h4ct_broken(e['v'],e['t0'],e['te'])): return False
+    if BR and BRF and not (stage(e['v'],e['t0'])!='伸び切り' or h4ct_broken(e['v'],e['t0'],e['te'])): return False
     if int(os.environ.get('WPT','0'))==2:   # 12/25 H4 の波 #7: count the waves from the first point of the unbroken H4 propulsion TL; 5th wave or later (WPN pullbacks) = too late
         _WPT_ON[0]=True; n2=npull(e['v'],e['t0']); _WPT_ON[0]=False
         if n2>=int(os.environ.get('WPN','4')) and not h4ct_broken(e['v'],e['t0'],e['te']): return False
@@ -381,7 +384,7 @@ else:
     def _vf(n,t): return uview(t)
 for name,a,b in WIN: E_+=episodes(_vf,name,a,b)
 ent=[e for e in E_ if e['trig'] not in('失敗','時間切れ') and ct_ok(e['v'],e['te'],'H4',e['t0']) and ct_ok(e['v'],e['te'],'H1',e['t0'])]
-if BR: ent=[e for e in ent if stage(e['v'],e['t0'])!='伸び切り' or h4ct_broken(e['v'],e['t0'],e['te'])]
+if BR and BRF: ent=[e for e in ent if stage(e['v'],e['t0'])!='伸び切り' or h4ct_broken(e['v'],e['t0'],e['te'])]
 if FX:
     def _ok(e):
         v=e['v']; i=MJ.searchsorted(e['t0'],'right')-1; x=(Ml if v>0 else Mh)[i-3:i+1]; x=float(x.min() if v>0 else x.max())

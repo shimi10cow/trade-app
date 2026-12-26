@@ -1,0 +1,31 @@
+#!/bin/bash
+# 12/26 (user: 母集団を広くして、絞りは印にする): candidates = place touched + M15 trigger only (WIDE), then WIDE + one standard filter at a time.
+# Output: results/wide/<name>.json (20 years, hold-out years left out; 2003 from the dev run because the data starts in May 2003).
+cd "$(dirname "$0")/.."; O=/tmp/claude-0/s/784052288241/scratchpad/wide; mkdir -p $O results/wide
+WIDE="BR=1 BRF=0 H1S=0 R2=1 R4=1 TORI=2 HZ=2 DOORTOL=0.3 TWICE=4 TWX=0.3 TRIG=7 ZZ=0.5 TMG=0.1 DBP=0.3 NEWEP=1 STG=2 STGN=1 VIEW=any FX=2"
+run() {  # name, extra env
+  n=$1; shift
+  for y in dev 2004 2005 2006 2007 2009 2010 2011 2012 2013 2014 2016 2017 2018 2019 2021 2022 2023 2024 2025 2026; do echo $y; done | \
+    xargs -P 4 -I{} sh -c "if [ {} = dev ]; then W=''; else W=\"WINS={}:\$(({}+1))\"; fi; env -i PATH=\$PATH HOME=\$HOME $WIDE $* \$W DUMP=$O/${n}_{}.json python3 cand_v7.py > $O/${n}_{}.log 2>&1"
+  python3 - "$n" "$O" <<'PY'
+import json, sys, glob, datetime
+n, O = sys.argv[1:3]; yr = lambda t: datetime.datetime.fromtimestamp(t * 60, datetime.UTC).year
+E = []
+for f in glob.glob(f'{O}/{n}_*.json'):
+    X = json.load(open(f)); E += [e for e in X if not f.endswith('_dev.json') or yr(e['te']) == 2003]
+E = sorted({(e['te'], e['v']): e for e in E}.values(), key=lambda e: e['te'])
+json.dump(E, open(f'results/wide/{n}.json', 'w')); print(n, len(E))
+PY
+}
+run wide
+run std BRF=1 H1S=1 FX=3 RUNW=9 RUNMAX=3.5 IMPX=3 CTR=5 OPP=1 LH=2 LHRUN=3 HZX=10
+run BR BRF=1
+run H1S H1S=1
+run FX3 FX=3
+run RUNW RUNW=9
+run RUNMAX RUNMAX=3.5
+run IMPX IMPX=3
+run CTR CTR=5
+run OPP OPP=1
+run LH LH=2 LHRUN=3
+run HZX HZX=10
