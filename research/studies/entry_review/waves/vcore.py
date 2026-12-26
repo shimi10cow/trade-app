@@ -108,7 +108,10 @@ def views(W, A, hmarks, now=None, B=None):
                 if nxt is None or nxt['txt'] == '起点': m['txt'] += '（仮）'
         return o
     M = sorted(count(1) + count(-1), key=lambda m: m['t'])
-    CFG = dict(TF=TF, pivots='1.9 ATR7 (dwave PK empty)', NB=W.NB, MAX=W.MAX, KA=KA, KB=KB, OV=OV, DR=DR, R2=R2, RT=RT, KD=KD, KDN=KDN, W3C=W3C, W3V=W3V,
+    if getattr(W, 'CONV', False):
+        import pagetime
+        for m in M: m['t'] = pagetime.page_t(m['t'])
+    CFG = dict(TF=TF, pivots=f"{os.environ.get('PK') or 'page Dow files'} ATR7, PIVFIX={os.environ.get('PIVFIX', '0')}", NB=W.NB, MAX=W.MAX, KA=KA, KB=KB, OV=OV, DR=DR, R2=R2, RT=RT, KD=KD, KDN=KDN, W3C=W3C, W3V=W3V,
                BX=BX, BIG=BIG, MB=MB, KR=KR, NEST=NEST, NESTAT=NESTAT, HTF=HTF)
     return M, CFG
 def known(rows, now, BL):

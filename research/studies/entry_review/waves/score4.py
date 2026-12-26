@@ -14,7 +14,7 @@ def load(f):
         out[o['id']]=o
     return out
 num=lambda s: unicodedata.normalize('NFKC',str(s)).replace('（仮）','').replace('(仮)','').strip()
-L={it['id']:it for f in ['chk_dwv1.json','chk_dwv2.json','chk_dwv3.json','chk_dwv4.json','chk_dwv5.json','chk_dwv6.json','chk_dwv7.json'] for it in json.load(open(RS+f))['look']}
+L={it['id']:it for f in ['chk_dwv1.json','chk_dwv2.json','chk_dwv3.json','chk_dwv4.json','chk_dwv5.json','chk_dwv6.json','chk_dwv7.json','chk_dwv8.json'] for it in json.load(open(RS+f))['look']}
 objs=[]; notes={}
 for sn in SNAP:
     for o in load(f'areas_{sn}.jsonl').values(): objs+=[x for x in (o.get('data') or {}).get('objs',[]) if isinstance(x,dict)]

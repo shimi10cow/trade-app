@@ -2,7 +2,7 @@
 # Pivots: only those confirmed by `now` (each at its position as known then). Higher TF: its own as-of-`now` count (so a lower TF is
 # re-counted only once the higher TF's pullback is known to be over — 「分かってから振り直す」). Same rules as v2 (vcore.views).
 import importlib.util, os, sys, io, json, contextlib
-os.environ.setdefault('PK', ''); os.environ.setdefault('MAX', '1.5')
+os.environ.setdefault('PK', '1.9'); os.environ.setdefault('PIVFIX', '1'); os.environ.setdefault('MAX', '1.5')
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import vcore
 ARGV = list(sys.argv)

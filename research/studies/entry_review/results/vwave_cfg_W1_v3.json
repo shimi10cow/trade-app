@@ -1,0 +1,1 @@
+{"TF": "W1", "pivots": "1.9 ATR7, PIVFIX=1", "NB": 2, "MAX": 1.5, "KA": 0.5, "KB": 0.3, "OV": false, "DR": true, "R2": true, "RT": 0.7, "KD": 2.0, "KDN": false, "W3C": true, "W3V": 1.0, "BX": 0, "BIG": 0, "MB": 0, "KR": false, "NEST": true, "NESTAT": ["even"], "HTF": null}

@@ -70,6 +70,9 @@ if PK and ':' in PK: PK = dict(x.split(':') for x in PK.split(',')).get(TF)     
 # 12/26 (user: 「欲しい所でダウの点が取れていない」, D1 2016-08): after a shock bar (Brexit) ATR7 jumps and the threshold with it, so no
 # swing confirms for months. PKC caps the ATR used for the threshold at PKC x the 50-bar ATR (off when empty).
 PKC = os.environ.get('PKC', '')
+# 12/26: when the pivots are computed here (PK, and always on W1) their times are server + 6 h; marks are converted to the page's
+# Japan time at the end (pagetime.py). The page's own Dow files are already in page time (PK empty).
+CONV = bool(PK) or TF == 'W1'
 if PK and TF != 'W1':
     sys.path.insert(0, os.path.join(paths.ER, '..', '..', 'env_recognition')); import pivots as PV
     X = d1.reset_index(drop=True); a7, _ = PV.indicators(X)

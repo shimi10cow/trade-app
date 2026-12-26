@@ -5,7 +5,7 @@
 # The view ends when a close breaks its 押し安値 (D1/H4: the pullback just before the last record, Dow; W1: the last counted
 # pullback, slower). Then a new origin is taken from the next lows (it moves while price makes new lows).
 import os, sys, io, json, contextlib
-os.environ.setdefault('PK', '')
+os.environ.setdefault('PK', '1.9'); os.environ.setdefault('PIVFIX', '1')   # 12/26 v3: points computed here with the same-bar fix (pivfix.py)
 os.environ.setdefault('MAX', '1.5')   # 12/26 (user W1 2025: 1=04-21, 2=05-12): the W1 pullback only has to come within 1.5 ATR of MA20 (dwave's own 0.7 kept)
 sys.argv = ['x']
 with contextlib.redirect_stdout(io.StringIO()): import dwave as W
