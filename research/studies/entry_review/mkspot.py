@@ -6,6 +6,7 @@ P=json.load(open(f'{SP}/long20/spots.json'))
 MK={'W1':json.load(open(f'{SP}/long20/dwave_W1.json'))['marks'],'D1':json.load(open(f'{SP}/long20/dwave.json'))['marks'],'H4':json.load(open(f'{SP}/long20/dwave_H4.json'))['marks']}
 WS={'W1':json.load(open(f'{SP}/long20/wstate_W1_aim.json')),'D1':json.load(open(f'{SP}/long20/wstate_D1_aim.json'))}
 H4W=json.load(open(f'{SP}/long20/wstate_H4_win_aim.json'))
+AP={'W1':json.load(open(f'{SP}/long20/aimpts_W1.json')),'D1':json.load(open(f'{SP}/long20/aimpts_D1.json'))}; APW=json.load(open(f'{SP}/long20/aimpts_H4_win.json'))
 TFJ={'W1':'週足','D1':'日足','H4':'4時間足'}
 def segs(S,a,b):
     out=[]
@@ -28,6 +29,7 @@ for tf in ('W1','D1','H4'):
         look.append({'id':f"EURUSD-DW{tf}-{d(c['brk'])}-b",'t':b,'s':1 if c['up'] else -1,'when':d(c['brk']),'kind':f"{TFJ[tf]}の波（{'続けて数えた' if c['kind']=='cont' else '数え直した'}）",
           'q':q,'text':TFJ[tf]+'の波の数え','items':[],'marks':[{'t':m['t'],'p':m['p'],'txt':short(m['txt'])} for m in ms],'lns':[],
           'pts':[{'k':'質問','c':[{'t':q,'s':'w'}]}],'band':{'end':b,'rows':rows},
+          'aims':[x for x in (APW[k] if tf=='H4' else AP[tf]) if a<=x['t']<=b],
           'ln':{'ta':b,'pa':0,'tb':b,'pb':0,'t0':b,'t1':b,'br':0,'pk':'-','tf':tf,'dow':True,'span':(b-a)//1440+3}})
 c=json.load(open(f'{SP}/review/data/check_EURUSD.json')); c['look']=look; c['at']='2026-12-26'
 json.dump(c,open(f'{SP}/review/data/check_EURUSD.json','w'),ensure_ascii=False)
