@@ -8,39 +8,61 @@ import os, sys, io, json, contextlib
 os.environ.setdefault('PK', '')
 sys.argv = ['x']
 with contextlib.redirect_stdout(io.StringIO()): import dwave as W
-TF = W.TF; KA = float(os.environ.get('KA', '0.5')); KB = float(os.environ.get('KB', '0.3'))
+TF = W.TF; KA = float(os.environ.get('KA', '0.5')); OV = os.environ.get('OV', '0') == '1'; DR = os.environ.get('DR', '1') == '1'; R2 = os.environ.get('R2', '0') == '1'; KR = os.environ.get('KR', '1') == '1'; MB = int(os.environ.get('MB', '0')) if TF in os.environ.get('MBTF', 'H4') else 0; KD = float(os.environ.get('KD', '2')) if TF in os.environ.get('KDTF', 'W1') else 0; W3C = os.environ.get('W3C', '1' if TF == 'W1' else '0') == '1'; KB = float(os.environ.get('KB', '0.3'))
 A = W.A; atr = W.atr; di = W.di
 def count(d):
-    out = []; org = None; rec = None; lo = None; corr = None; n = 1; dowref = None; prevlo = None; omark = None
+    out = []; org = None; rec = None; lo = None; corr = None; n = 1; dowref = None; lastopp = None; p1 = None; oddp = []; omark = None
+    def restart(p):
+        nonlocal org, rec, lo, corr, n, dowref, lastopp, p1, oddp, omark
+        org = p; rec = None; lo = None; corr = None; n = 1; dowref = None; lastopp = None; p1 = None; oddp = []
+        omark = dict(t=p[2], p=p[3], txt='起点', vw=d); out.append(omark)
     for p in A:
         if p[1] == -d:
             if org is None or d * (p[3] - org[3]) < 0:            # beyond the origin: new origin, count again
                 if omark and n == 1: out.remove(omark)
-                org = p; rec = None; lo = None; corr = None; n = 1; dowref = None
-                omark = dict(t=p[2], p=p[3], txt='起点', vw=d); out.append(omark); continue
+                restart(p); continue
             if rec is None: continue
+            # 12/26 (user, W1 2023-24 sell / D1 2005 sell): while aiming at 3, the wave-2 pullback is set by its first swing; a later
+            # swing beyond it (before a new record) cancels the 1-2: count again from there
+            if R2 and n == 1 and p1 is not None and d * (p[3] - p1[3]) < 0 and W.first_close_beyond(p1[2], p[2] + W.BL, p1[3], -d):
+                out.append(dict(t=rec[2], p=rec[3], txt='1', vw=d)); out.append(dict(t=p1[2], p=p1[3], txt='2', vw=d)); restart(p); continue
+            if p1 is None: p1 = p
+            lastopp = p
             lo = p if lo is None or d * (p[3] - lo[3]) < 0 else lo
             ref = (corr or org) if TF == 'W1' else (dowref or org)
             if d * (p[3] - ref[3]) < 0 and W.first_close_beyond(rec[2], p[2] + W.BL, ref[3], -d):
                 out.append(dict(t=rec[2], p=rec[3], txt=str(n), vw=d))   # the wave in progress ends here; the view is over
-                org = p; rec = None; lo = None; corr = None; n = 1; dowref = None
-                omark = dict(t=p[2], p=p[3], txt='起点', vw=d); out.append(omark)
+                restart(p)
             continue
         if rec is None: rec = p; continue
         if d * (p[3] - rec[3]) <= 0: continue                     # lower high inside the pullback
         a = atr[di(p[2])]
-        if lo is not None: dowref = lo
-        if lo is None or d * (p[3] - rec[3]) < KA * a or (TF == 'W1' and not W.is_wave(rec, lo, d)):
-            rec = p; lo = None; continue                           # not clearly a new wave: same wave goes on
+        if (lastopp if DR else lo) is not None: dowref = lastopp if DR else lo        # 12/26 (H4 2016): Dow 押し安値 = the swing just before the record, not the deepest
+        short = lo is not None and MB and (lo[2] - rec[2]) < MB * W.BL       # 12/26 (H4 2005-02): a 1-bar dip is not a pullback
+        deep = lo is not None and KD and n == 1 and d * (rec[3] - lo[3]) >= KD * a       # 12/26 (W1 2018 / 2023): a deep pullback counts even if the next push is small
+        w3 = W3C and n == 3 and oddp and d * (rec[3] - oddp[-1]) < W.W3K * a  # agreed: wave 3 must go ≥1 ATR past wave 1, else it goes on
+        if lo is None or short or (d * (p[3] - rec[3]) < KA * a and not deep) or w3 or (TF == 'W1' and not W.is_wave(rec, lo, d)) \
+           or (OV and len(oddp) >= 1 and n >= 3 and d * (lo[3] - oddp[-1]) < 0):
+            # not clearly a new wave, or (12/26, user W1 2018 / 2023) a pullback back into the previous impulse's range (Elliott: 4 can't
+            # overlap 1): the same wave goes on
+            rec = p; lo = None; lastopp = None; p1 = None; continue
         if corr is not None and d * (lo[3] - corr[3]) < KB * a:
             # pullback back to the same place (or deeper) as the last one: one correction — move the even wave there
             for m in out[::-1]:
                 if m['txt'] == str(n - 1) and m['vw'] == d: m.update(t=lo[2], p=lo[3]); break
-            corr = lo; rec = p; lo = None; continue
+            corr = lo; rec = p; lo = None; lastopp = None; p1 = None; continue
         out.append(dict(t=rec[2], p=rec[3], txt=str(n), vw=d)); out.append(dict(t=lo[2], p=lo[3], txt=str(n + 1), vw=d))
-        corr = lo; n += 2; rec = p; lo = None
+        oddp.append(rec[3]); corr = lo; n += 2; rec = p; lo = None; lastopp = None; p1 = None
     if rec is not None: out.append(dict(t=rec[2], p=rec[3], txt=str(n) + '（途中）', vw=d))
     return out
-M = sorted(count(1) + count(-1), key=lambda m: m['t'])
+def kari(o):
+    # 12/26 (user, D1 2005): a 1 is only sure once 3 is made (double bottom / top) — a 1・2 with no 3 is 仮
+    for i, m in enumerate(o):
+        if m['txt'] in ('1', '2'):
+            nxt = next((x for x in o[i + 1:] if x['txt'] == '起点' or x['txt'].startswith('3')), None)
+            if nxt is None or nxt['txt'] == '起点': m['txt'] += '（仮）'
+    return o
+if not KR: kari = lambda o: o
+M = sorted(kari(count(1)) + kari(count(-1)), key=lambda m: m['t'])
 json.dump(M, open(f'{W.SP}/long20/vwave_{TF}.json', 'w'), ensure_ascii=False)
 print(TF, len(M), sum(m['vw'] > 0 for m in M), sum(m['vw'] < 0 for m in M))
