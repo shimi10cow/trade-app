@@ -251,7 +251,8 @@ def trig5(v,t0,tmax,lv,a4):
     for i in range(i0,i1):
         t=int(MJ[i])
         if v*((Ml if v>0 else Mh)[i]-lv)<-1.0*a4: return (t,'失敗')
-        if any(r[0]<=t and not (r[7] and r[7]<=t) for r in has) and (tlb is None or t<tlb): continue
+        _open=any(r[0]<=t and not (r[7] and r[7]<=t) for r in has) and (tlb is None or t<tlb)
+        if _open and M15TL: continue   # 12/26 M15TL=0: do not wait for the M15 correction TL (the entry is then named 「TL未抜け→」)
         if BAND:   # 12/25 2003 #1・#8: a small M15 resistance band — two highs (buy) since the touch within BAND ATR4 — broken by a close: enter earlier
             P3=zigzag(a,i,0.3*a4); Q3=[p for p in P3 if p[0]==v and p[1]>=i0-8]
             if len(Q3)>=2 and abs(Q3[-1][2]-Q3[-2][2])<=BAND*a4:
@@ -272,7 +273,7 @@ def trig5(v,t0,tmax,lv,a4):
         if not len(bot) or v*(L-(bot.min() if v>0 else bot.max()))<PROM*a4: continue
         if (v*(Mc[m+1:i]-L)>mg).any(): continue         # already closed through it
         if v*(Mc[i]-L)>mg:
-            tl='TL抜け→' if tlb is not None and tlb<=t else ''
+            tl='TL抜け→' if tlb is not None and tlb<=t else ('TL未抜け→' if _open else '')
             b=bot.min() if v>0 else bot.max(); pl=[p for p in P if p[0]==-v and p[1]<m]
             dbl=bool(pl) and abs(pl[-1][2]-b)<=0.3*a4 and v*(L-pl[-1][2])>=float(os.environ.get('DBP','0'))*a4
             if IMPX:   # 12/25 2003 #11, 2010 #1: after a strong push into the area (12 h move >= IMPX ATR4), no M15 double bottom — wait for the next turn
@@ -282,6 +283,7 @@ def trig5(v,t0,tmax,lv,a4):
             _ORIG[(v,int(t0),t)]=float(b)   # 12/25: the turn's origin (last M15 low before the neck break) = the stop
             return (t,f"M15 {tl}{('ダブルボトム' if v>0 else 'ダブルトップ') if dbl else 'ダウ転換'}")
     return None
+M15TL=int(os.environ.get('M15TL','1'))   # 12/26 (user: TL 待ちで遅れているかも): 0 = enter on the neck break without waiting for the M15 correction TL
 ZZ=float(os.environ.get('ZZ','0.3')); BAND=float(os.environ.get('BAND','0')); HZX=int(os.environ.get('HZX','0')); RUNW=float(os.environ.get('RUNW','0')); DBPOS=float(os.environ.get('DBPOS','0')); LH=int(os.environ.get('LH','0')); OPP=float(os.environ.get('OPP','0')); CTR=float(os.environ.get('CTR','0')); LHRUN=float(os.environ.get('LHRUN','0')); IMPX=float(os.environ.get('IMPX','0')); RUNMAX=float(os.environ.get('RUNMAX','0'))
 H1ONLY=int(os.environ.get('H1ONLY','0')); D1RUN=float(os.environ.get('D1RUN','0')); D1RNG=int(os.environ.get('D1RNG','0')); RMV=float(os.environ.get('RMV','0'))
 if TRIG==7: trig=trig5
