@@ -423,7 +423,9 @@ def _feat(e):
         runw=float(v*(Mc[MJ.searchsorted(t,'right')-1]-S4[k][2])/a4)
     opp=any(r[6]==-v and r[0]<=te<r[1] and (not r[7] or r[7]>te) and 0<=v*(lv_at(r,te)-px)<=a4 for tf in ('H4','D1') for r in PT[tf])
     G=e.get('g') or []
-    return dict(h4=int(h4tr(t)*v),h1=int(h1*v),d1=int(d1*v),d1run=d1run,d1flip=fl,d1flat=flat,far=far,runw=runw,run4m=float(_run4(-v,t)),opp=bool(opp),
+    # 12/26 B: for an entry against the H4 Dow, how long ago the opposite propulsion TL (for a buy: the H4/D1 down line) broke (days, None = not broken in 30 days)
+    ob=[(te-r[7])/1440 for tf in ('H4','D1') for r in PT[tf] if r[6]==-v and r[7] and te-30*1440<=r[7]<=te]
+    return dict(oppbrk=min(ob) if ob else None,h4=int(h4tr(t)*v),h1=int(h1*v),d1=int(d1*v),d1run=d1run,d1flip=fl,d1flat=flat,far=far,runw=runw,run4m=float(_run4(-v,t)),opp=bool(opp),
         npull=int(npull(v,t)),stage=stage(v,t),hz=any(g[0]=='hz' for g in G),h1only=bool(G) and all(g[1]=='推進TL H1' for g in G),
         kinds=sorted(set(g[1] for g in G)),a4=float(a4),ad=ad)
 if os.environ.get('DUMP'): json.dump([dict(v=e['v'],t0=e['t0'],te=e['te'],line=e['line'],trig=str(e.get('trig','')),**_outcome(e),**_feat(e)) for e in ent],open(os.environ['DUMP'],'w'))
