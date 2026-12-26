@@ -1,5 +1,6 @@
 #!/bin/bash
 # 12/26 (user: 母集団を広くして、絞りは印にする): candidates = place touched + M15 trigger only (WIDE), then WIDE + one standard filter at a time.
+# WONLY=1 runs only the wide population.
 # WNAME (default wide) = output folder, WEXTRA = env added to WIDE (12/26: wide_nt = M15TL=0).
 # Output: results/<WNAME>/<name>.json (20 years, hold-out years left out; 2003 from the dev run because the data starts in May 2003).
 cd "$(dirname "$0")/.."; W=${WNAME:-wide}; O=/tmp/claude-0/s/784052288241/scratchpad/$W; mkdir -p $O results/$W
@@ -19,6 +20,7 @@ json.dump(E, open(f'results/{W}/{n}.json', 'w')); print(n, len(E))
 PY
 }
 run wide
+[ -n "$WONLY" ] && exit 0   # 12/26 WONLY=1: the wide population only (no one-filter variants)
 run std BRF=1 H1S=1 FX=3 RUNW=9 RUNMAX=3.5 IMPX=3 CTR=5 OPP=1 LH=2 LHRUN=3 HZX=10
 run BR BRF=1
 run H1S H1S=1
