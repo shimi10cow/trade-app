@@ -2,7 +2,7 @@
 # inside the item; points before that are mid-count and not judged. 保留 (the user was unsure) is left out.
 import json, sys, unicodedata, pandas as pd
 SP='/tmp/claude-0/s/784052288241/scratchpad/long20/'; DB='/home/user/trade-app/research/studies/entry_review/db/'
-SNAP=[a for a in sys.argv[1:] if not a.startswith('-')] or ['20261226e']
+SNAP=[a for a in sys.argv[1:] if not a.startswith('-')] or ['20261226f']
 d=lambda t: pd.Timestamp(t*60,unit='s').strftime('%m-%d %H:%M')
 def load(f):
     out={}
@@ -13,7 +13,7 @@ def load(f):
         out[o['id']]=o
     return out
 num=lambda s: unicodedata.normalize('NFKC',str(s)).replace('（仮）','').replace('(仮)','').strip()
-L={it['id']:it for f in ['chk_dwv1.json'] for it in json.load(open(SP+f))['look']}
+L={it['id']:it for f in ['chk_dwv1.json','chk_dwv2.json'] for it in json.load(open(SP+f))['look']}
 objs=[]; notes={}
 for sn in SNAP:
     for o in load(f'areas_{sn}.jsonl').values(): objs+=[x for x in (o.get('data') or {}).get('objs',[]) if isinstance(x,dict)]
@@ -33,15 +33,17 @@ def fromstart(ms, a):
             if ok: out.append(m)
     return out
 MK={tf:json.load(open(SP+f'vwave_{tf}.json')) for tf in ('W1','D1','H4')}
+SUPER={'EURUSD-DWV-W1-2022-09-01','EURUSD-DWV-D1-2004-12-01'}   # answered again in a later item (DWV2): the later answer wins
 V='-v' in sys.argv; tot=[0,0,0]; per={}
 for cid,it in L.items():
+    if cid in SUPER: continue
     mine=[x for x in objs if x.get('chk')==cid and x.get('src')=='dw' and not x.get('no')]
     if not mine and not notes.get(cid): continue                         # not looked at
     tf=cid.split('-')[2]; a=int((pd.Timestamp(it['when'])-pd.Timestamp(0))//pd.Timedelta('1min')); b=it['t']
     U=[(x.get('vw',1),num(x['note']),x['t1']) for x in mine]
     U=[u for u in U if not DROP.get(cid,lambda u:False)(u)]+[(v,t,int((pd.Timestamp(s)-pd.Timestamp(0))//pd.Timedelta('1min'))) for v,t,s in EXTRA.get(cid,[])]
     U=[u for u in fromstart(U,a) if (u[0],u[1]) not in HOLD.get(cid,set())]
-    M=[(m['vw'],num(m['txt']),m['t']) for m in MK[tf] if a-TOL[tf]<=m['t']<=b]
+    M=[(m['vw'],num(m['txt']),m['t']) for m in MK[tf] if a-TOL[tf]<=m['t']<=b and '途中' not in m['txt']]
     M=[m for m in fromstart(M,a) if (m[0],m[1]) not in HOLD.get(cid,set())]
     hit=[u for u in U if any(m[0]==u[0] and m[1]==u[1] and abs(m[2]-u[2])<=TOL[tf] for m in M)]
     ext=[m for m in M if not any(m[0]==u[0] and m[1]==u[1] and abs(m[2]-u[2])<=TOL[tf] for u in U)]
