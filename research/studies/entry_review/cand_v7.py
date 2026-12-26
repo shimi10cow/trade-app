@@ -275,7 +275,8 @@ def trig5(v,t0,tmax,lv,a4):
             if len(Q)>=2 and not ((v*(Q[-2][2]-L)>0) or (len(lw)>=2 and v*(lw[-2][2]-lw[-1][2])>0)): continue
         # 12/26 NECKH=1 (user: 「ダブルボトムにしろダウ転換にしろ、戻り高値・ネックラインの前に作った高値は、それより上にあってほしい。そこから押して
         # ダブルボトムを付けたか・ダウ転換したか」): buy — the M15 high before the neck must be above the neck (sell: the low before it below). Always, no wave gate.
-        if NECKH and not (len(Q)>=2 and v*(Q[-2][2]-L)>0): continue
+        # NKM: by how much (ATR4) it must be above — 12/26 4H 05-08-11 (your 「絶対直す」) passed with the high before only 0.0004 above the neck (a rising M15 with a tiny dip)
+        if NECKH and not (len(Q)>=2 and v*(Q[-2][2]-L)>NKM*a4): continue
         lows=[p for p in P if p[0]==-v and p[1]>m]      # a low fixed after it (the pullback bottom)
         bot=(Ml if v>0 else Mh)[m+1:i]
         if not len(bot) or v*(L-(bot.min() if v>0 else bot.max()))<PROM*a4: continue
@@ -288,10 +289,11 @@ def trig5(v,t0,tmax,lv,a4):
                 k1=MJ.searchsorted(t0-12*60); s2=(Mh if v>0 else Ml)[k1:i0+1]
                 if v*((s2.max() if v>0 else s2.min())-b)>=IMPX*a4:   # strong push: wait for this pullback's H1 correction TL to break (your △ at 02-20 08:15)
                     if dbl or not any(r[6]==v and r[2]>=t0-2*1440 and r[7] and r[7]<=t for r in CT['H1']): continue
+            if NKDBG: print('NKDBG',t,v,'neck',m,L,'Q',[(p[1],p[2]) for p in Q[-3:]],'lows',[(p[1],p[2]) for p in P if p[0]==-v][-3:],'i',i,file=sys.stderr)   # 12/26 debug print only
             _ORIG[(v,int(t0),t)]=float(b)   # 12/25: the turn's origin (last M15 low before the neck break) = the stop
             return (t,f"M15 {tl}{('ダブルボトム' if v>0 else 'ダブルトップ') if dbl else 'ダウ転換'}")
     return None
-M15TL=int(os.environ.get('M15TL','1')); NECKH=int(os.environ.get('NECKH','0'))   # 12/26 (user: TL 待ちで遅れているかも): 0 = enter on the neck break without waiting for the M15 correction TL
+M15TL=int(os.environ.get('M15TL','1')); NECKH=int(os.environ.get('NECKH','0')); NKDBG=int(os.environ.get('NKDBG','0')); NKM=float(os.environ.get('NKM','0'))   # 12/26 (user: TL 待ちで遅れているかも): 0 = enter on the neck break without waiting for the M15 correction TL
 ZZ=float(os.environ.get('ZZ','0.3')); BAND=float(os.environ.get('BAND','0')); HZX=int(os.environ.get('HZX','0')); RUNW=float(os.environ.get('RUNW','0')); DBPOS=float(os.environ.get('DBPOS','0')); LH=int(os.environ.get('LH','0')); OPP=float(os.environ.get('OPP','0')); CTR=float(os.environ.get('CTR','0')); LHRUN=float(os.environ.get('LHRUN','0')); IMPX=float(os.environ.get('IMPX','0')); RUNMAX=float(os.environ.get('RUNMAX','0'))
 H1ONLY=int(os.environ.get('H1ONLY','0')); D1RUN=float(os.environ.get('D1RUN','0')); D1RNG=int(os.environ.get('D1RNG','0')); RMV=float(os.environ.get('RMV','0'))
 if TRIG==7: trig=trig5
