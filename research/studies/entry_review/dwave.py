@@ -79,7 +79,7 @@ d1h = d1.h.to_numpy(); d1l = d1.l.to_numpy()
 ma20 = d1.c.rolling(20).mean().to_numpy()
 tr = np.maximum(d1h - d1l, np.maximum(abs(d1h - np.r_[d1c[0], d1c[:-1]]), abs(d1l - np.r_[d1c[0], d1c[:-1]])))
 atr = pd.Series(tr).rolling(14).mean().to_numpy()
-NB = int(os.environ.get('NB', '2')); MAX = float(os.environ.get('MAX', '0.3'))
+NB = int(os.environ.get('NB', '2')); MAX = float(os.environ.get('MAX', '0.7'))   # 12/26: W1 0.3 → 0.7 (user's 2022-05 wave)
 if TF != 'W1' and 'MAX' not in os.environ: MAX = 99.0
 if TF != 'W1' and 'NB' not in os.environ: NB = 1
 def di(t): return max(0, min(len(d1t) - 1, d1t.searchsorted(t, 'right') - 1))
@@ -93,10 +93,14 @@ def is_wave(top, lo, v):
 
 HB = os.environ.get('HB', '1') == '1'
 FLIP = os.environ.get('FLIP', 'slow' if TF == 'W1' else 'dow')   # 12/26 (user's D1 points): D1 turns with its own Dow like H4
-RC = os.environ.get('RC', '1') == '1'   # 12/26 (user, W1 2017): after a slow turn, count the new trend from its origin with every swing
+RC = os.environ.get('RC', '0' if TF == 'D1' else '1') == '1'
+CYC = os.environ.get('CYC', '0') == '1'   # 12/26 (user): not used — keep counting while the trend goes on
+RESET = os.environ.get('RESET', '1' if TF == 'W1' else '0') == '1'   # 12/26 (user, W1 2017): after a slow turn, count the new trend from its origin with every swing
 W3 = os.environ.get('W3', '1') == '1'   # 12/26 (user, W1 2018/2022/2023): wave 3 runs long — it cannot end until it is clearly past the end of wave 1
 W3K = float(os.environ.get('W3K', '1.0'))   # 'clearly' = at least this many ATR14 past wave 1's end
-def wave_ok(rec, lo, v, rin, corr, dref, wave=0, L1=None):
+def wave_ok(rec, lo, v, rin, corr, dref, wave=0, L1=None, BK=None):
+    # 12/26 (user, W1 2018/2021/2022/2023): the first wave end after a turn is confirmed must be clearly past the broken level
+    if W3 and BK is not None and v * (rec[3] - BK) < W3K * atr[di(rec[2])]: return False
     if W3 and wave == 3 and L1 is not None and v * (rec[3] - L1) < W3K * atr[di(rec[2])]: return False
     # 12/26 (user): a record only ends a wave if the pullback after it goes beyond the last swing inside the leg
     # (down trend: the bounce must break the lower high made just before the new low). Otherwise the leg simply continues.
@@ -106,7 +110,7 @@ def wave_ok(rec, lo, v, rin, corr, dref, wave=0, L1=None):
 def count(A):
     out = []; trends = []
     v = 1 if A[1][3] > A[0][3] else -1
-    org = A[0]; rec = A[1]; corr = None; dref = None; wave = 1; brk = None; rin = None; lastopp = None; L1 = None
+    org = A[0]; rec = A[1]; corr = None; dref = None; wave = 1; brk = None; rin = None; lastopp = None; L1 = None; BK = None
     trends.append(dict(t=org[2], side=v, ot=org[2], op=org[3], first=True))
     omark = dict(t=org[2], p=org[3], txt='起点'); out.append(omark)
     pend = [rec]
@@ -119,12 +123,24 @@ def count(A):
             else: lastopp = r
             continue
         if same and v * (r[3] - rec[3]) > 0:                 # new record
+            if brk and RESET and brk['hadHigh'] is False and v * (brk['low'][3] - (dref or org)[3]) < 0:
+                # 12/26 (user, W1 2009): it broke the 戻り高値, made a high beyond it, then a new low — the old count is reset:
+                # the high is the new origin and this leg is wave 1 (a range-like turn, not the old trend going on)
+                hx = brk['low']; out.append(dict(t=rec[2], p=rec[3], txt=str(wave)))
+                out.append(dict(t=r[2], p=r[3], txt=('高値更新→ここから数え直し' if v > 0 else '安値更新→ここから数え直し')))
+                omark = dict(t=hx[2], p=hx[3], txt='起点'); out.append(omark); trends.append(dict(t=r[2], side=v, ot=hx[2], op=hx[3]))
+                org = hx; dref = hx; corr = None; wave = 1; rin = None; lastopp = None; L1 = None; brk = None; rec = r; pend = [r]
+                continue
             if brk: out.append(dict(t=r[2], p=r[3], txt=('押し安値を割ったが高値更新 → 数え直さない（レンジ気味・要検討）' if v > 0 else '戻り高値を超えたが安値更新 → 数え直さない（レンジ気味・要検討）'))); brk = None
             lo = min((q for q in pend if q[1] != v), key=lambda q: v * q[3], default=None)
-            if lo is not None and wave_ok(rec, lo, v, rin, corr, dref, wave, L1):
+            if lo is not None and wave_ok(rec, lo, v, rin, corr, dref, wave, L1, BK):
+                BK = None
                 if wave == 1: L1 = rec[3]
                 out.append(dict(t=rec[2], p=rec[3], txt=str(wave))); out.append(dict(t=lo[2], p=lo[3], txt=str(wave + 1)))
                 corr = lo; wave += 2
+                if CYC and wave > 5:
+                    # 12/26 (user, H4 2005-02): Elliott 1-5 — after wave 5 and its correction, the correction's end starts a new 1
+                    out[-1] = dict(t=lo[2], p=lo[3], txt='起点'); omark = out[-1]; org = lo; wave = 1; L1 = None; BK = None
             if lo is not None: dref = lo      # Dow 押し安値 = the low just before the new high (every pivot, 1.9 ATR7)
             rin = pend[-1] if len(pend) > 1 and pend[-1][1] != v else lastopp
             rec = r; pend = [r]
@@ -144,8 +160,18 @@ def count(A):
                     v = -v
                     out.append(dict(t=tb, p=ref[3], txt=('下降に転換（ダウ）' if v < 0 else '上昇に転換（ダウ）')))
                     trends.append(dict(t=tb, side=v, ot=rec[2], op=rec[3]))
-                    out.append(dict(t=rec[2], p=rec[3], txt='起点'))
-                    org = rec; dref = rec; corr = None; wave = 1; rin = None; lastopp = None; rec = r; pend = [r]; brk = None; L1 = None
+                    omark = dict(t=rec[2], p=rec[3], txt='起点'); out.append(omark)
+                    org = rec; dref = rec; corr = None; wave = 1; rin = None; lastopp = None; brk = None; L1 = None
+                    if RC:   # 12/26 (user, D1 2010): the swings from the origin before the turn are the new trend's 1・2
+                        io = next(i for i, x in enumerate(A) if x is org); ir = next(i for i, x in enumerate(A) if x is r)
+                        if ir - io >= 3:
+                            sub, _ = count(A[io:ir + 1]); S2 = globals()['STATE']
+                            if S2['v'] == v and S2['brk'] is None and S2['rec'] is r:
+                                out += [m for m in sub if m['txt'] != '起点' and not m['txt'].endswith('（途中）')]
+                                corr, wave, rin, pend, L1 = S2['corr'], S2['wave'], S2['rin'], S2['pend'], S2['L1']
+                                dref = S2['dref'] if S2['dref'] is not None else org; rec = r
+                                continue
+                    rec = r; pend = [r]
                     continue
                 if tb is not None: brk = dict(t=tb, low=r, hadHigh=False); out.append(dict(t=tb, p=ref[3], txt=('押し安値を割った（まだ数え直さない）' if v > 0 else '戻り高値を超えた（まだ数え直さない）')))
         elif v * (r[3] - brk['low'][3]) < 0:
@@ -156,7 +182,7 @@ def count(A):
                 v = -v
                 out.append(dict(t=tf, p=brk['low'][3], txt=('下降に確定（安値更新）' if v < 0 else '上昇に確定（高値更新）')))
                 trends.append(dict(t=tf, side=v, ot=rec[2], op=rec[3]))
-                out.append(dict(t=rec[2], p=rec[3], txt='起点'))
+                omark = dict(t=rec[2], p=rec[3], txt='起点'); out.append(omark)
                 n0 = 1
                 if RC:   # swings from the origin to the breaking leg that pass the wave rules are waves of the new trend too
                     io = next(i for i, x in enumerate(A) if x is rec); ib = next(i for i, x in enumerate(A) if x is brk['low'])
@@ -166,10 +192,10 @@ def count(A):
                             out += [m for m in sub if m['txt'] != '起点' and not m['txt'].endswith('（途中）')]; n0 = S2['wave']
                 L1 = brk['low'][3] if n0 == 1 else None
                 out.append(dict(t=brk['low'][2], p=brk['low'][3], txt=str(n0))); out.append(dict(t=lh[2], p=lh[3], txt=str(n0 + 1)))
-                corr = lh; dref = lh; wave = n0 + 2; rin = lastopp; rec = r; pend = [r]; brk = None
+                BK = brk['low'][3]; corr = lh; dref = lh; wave = n0 + 2; rin = lastopp; rec = r; pend = [r]; brk = None
             else:
                 brk['low'] = r
-    globals()['STATE'] = dict(v=v, wave=wave, rec=rec, brk=brk, corr=corr, pend=pend, org=org, rin=rin, dref=dref, L1=L1)
+    globals()['STATE'] = dict(v=v, wave=wave, rec=rec, brk=brk, corr=corr, pend=pend, org=org, rin=rin, dref=dref, L1=L1, BK=BK)
     if rec is not None: out.append(dict(t=rec[2], p=rec[3], txt=str(wave) + '（途中）'))
     return out, trends
 
