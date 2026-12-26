@@ -203,6 +203,24 @@ def trig4(v,t0,tmax,lv,a4):
             if db and dip>=float(os.environ.get('DBP','0'))*a4: return (t,f'M15 {tl}ダブルボトム')
     return None
 if TRIG in (4,5,6): trig=trig4
+# 12/26 (user: M15 のダウを波の数えと揃えるか): ZZM>0 = the trigger's M15 swing size is ZZM x the M15 ATR7 (Wilder) at each bar, like the
+# wave counts' Dow (1.9 x ATR7 of that TF), instead of ZZ x ATR4. Off by default. The other trigger sizes (PROM, DBP, TMG) stay in ATR4.
+ZZM=float(os.environ.get('ZZM','0'))
+if ZZM:
+    _pc=np.r_[Mc[0],Mc[:-1]]; _tr=np.maximum(Mh-Ml,np.maximum(np.abs(Mh-_pc),np.abs(Ml-_pc)))
+    AM=np.empty_like(_tr); AM[0]=_tr[0]
+    for _k in range(1,len(_tr)): AM[_k]=AM[_k-1]+(_tr[_k]-AM[_k-1])/7
+def zigzag_m(a,b):
+    P=[]; d=0; eh=Mh[a]; el=Ml[a]; hi_i=a; lo_i=a
+    for k in range(a+1,b):
+        zz=ZZM*AM[k]
+        if d>=0 and Mh[k]>=eh: eh,hi_i=Mh[k],k
+        if d<=0 and Ml[k]<=el: el,lo_i=Ml[k],k
+        if d>=0 and eh-Ml[k]>=zz and hi_i<k or (d==0 and eh-Ml[k]>=zz):
+            P.append((1,hi_i,eh)); d=-1; el,lo_i=Ml[k],k
+        elif d<=0 and Mh[k]-el>=zz and lo_i<k or (d==0 and Mh[k]-el>=zz):
+            P.append((-1,lo_i,el)); d=1; eh,hi_i=Mh[k],k
+    return P
 def zigzag(a,b,zz):
     """M15 swings from bar a to bar b-1 (bars up to now only): a swing is fixed once price moves zz the other way. Returns [(kind,index,price)], kind 1 = high, -1 = low; the last one is still open."""
     P=[]; d=0; ei=a; eh=Mh[a]; el=Ml[a]; hi_i=a; lo_i=a
@@ -241,7 +259,7 @@ def trig5(v,t0,tmax,lv,a4):
                 if not (v*(Mc[mb+1:i]-Lb)>mg).any() and v*(Mc[i]-Lb)>mg:
                     tl='TL抜け→' if tlb is not None and tlb<=t else ''
                     return (t,f"M15 {tl}抵抗帯ブレイク" if v>0 else f"M15 {tl}支持帯ブレイク")
-        P=zigzag(a,i,zz)
+        P=zigzag_m(a,i) if ZZM else zigzag(a,i,zz)
         Q=[p for p in P if p[0]==v]                     # buy: fixed highs (戻り高値 candidates)
         if not Q: continue
         q=Q[-1]; m=q[1]; L=q[2]
