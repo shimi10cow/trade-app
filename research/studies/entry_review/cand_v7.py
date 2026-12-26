@@ -404,7 +404,29 @@ def _outcome(e,BUF=0.1,DAYS=30):
         if v*((Ml[i] if v>0 else Mh[i])-sl)<=0: hit=int(MJ[i]); break
         mfe=max(mfe,v*((Mh[i] if v>0 else Ml[i])-px)/R)
     return dict(px=px,sl=float(sl),R=float(R),Ra4=float(R/a4),mfe=float(mfe),stop=hit,orig=(v,int(e['t0']),int(e['te'])) in _ORIG)
-if os.environ.get('DUMP'): json.dump([dict(v=e['v'],t0=e['t0'],te=e['te'],line=e['line'],trig=str(e.get('trig','')),**_outcome(e)) for e in ent],open(os.environ['DUMP'],'w'))
+def _feat(e):
+    # 12/26: every condition as a value, so filters can be tried afterwards on many years
+    v=e['v']; t=e['t0']; te=e['te']; a4=e['a4']; ie=MJ.searchsorted(te,'right')-1; px=float(Mc[ie])
+    k1=SK['H1'].searchsorted(t,'right')-1; h1=DW['H1']['st'][k1][1] if k1>=0 else 0
+    SDd=DW['D1']['st']; kd=SK['D1'].searchsorted(t,'right')-1; ad=float(AD[_DJ2.searchsorted(t,'right')-1]); d1=SDd[kd][1] if kd>=0 else 0
+    d1run=0.0
+    if d1==v:
+        k=kd
+        while k>0 and SDd[k-1][1]==v: k-=1
+        d1run=float(v*(px-SDd[k][2])/ad)
+    fl=sum(1 for i in range(1,kd+1) if SDd[i][0]>=t-60*1440 and SDd[i][1]!=SDd[i-1][1]); j=_DJ2.searchsorted(t,'right')-1
+    ma=lambda q:Dc[max(0,q-19):q+1].mean(); flat=bool(abs(ma(j)-ma(j-10))<ad)
+    i0=MJ.searchsorted(t-4*60); x_=(Ml if v>0 else Mh)[i0:ie+1]; far=float(v*(px-(x_.min() if v>0 else x_.max()))/a4)
+    k=T4.searchsorted(t,'right')-1; runw=0.0
+    if S4[k][1]==v:
+        while k>0 and S4[k-1][1]==v: k-=1
+        runw=float(v*(Mc[MJ.searchsorted(t,'right')-1]-S4[k][2])/a4)
+    opp=any(r[6]==-v and r[0]<=te<r[1] and (not r[7] or r[7]>te) and 0<=v*(lv_at(r,te)-px)<=a4 for tf in ('H4','D1') for r in PT[tf])
+    G=e.get('g') or []
+    return dict(h4=int(h4tr(t)*v),h1=int(h1*v),d1=int(d1*v),d1run=d1run,d1flip=fl,d1flat=flat,far=far,runw=runw,run4m=float(_run4(-v,t)),opp=bool(opp),
+        npull=int(npull(v,t)),stage=stage(v,t),hz=any(g[0]=='hz' for g in G),h1only=bool(G) and all(g[1]=='推進TL H1' for g in G),
+        kinds=sorted(set(g[1] for g in G)),a4=float(a4),ad=ad)
+if os.environ.get('DUMP'): json.dump([dict(v=e['v'],t0=e['t0'],te=e['te'],line=e['line'],trig=str(e.get('trig','')),**_outcome(e),**_feat(e)) for e in ent],open(os.environ['DUMP'],'w'))
 if os.environ.get('TAB'):
     import collections
     T=collections.Counter(); G=collections.Counter()
