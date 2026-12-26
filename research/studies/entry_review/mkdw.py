@@ -63,6 +63,7 @@ for it in look:
     for tf in tfs:
         for x in segs(tf,a,b): rows.append({'t':f"{TFJ[tf]}　{pd.Timestamp(x[0]*60,unit='s').strftime('%Y-%m-%d')}　{x[2]}",'s':'b' if x[3]=='b' else 'g'})
     it['pts'].append({'k':'その時の数え','c':[{'t':'チャートの下の帯：その足が閉じた時に分かっていた数え（後から動く山谷は使っていない）。仮＝押し安値（戻り高値）を割ったがまだ確定していない間。日付はその数えに変わった足','s':'w'}]+rows})
+for it in look: it['pts']=[it['pts'][0]]
 c=json.load(open(f'{SP}/review/data/check_EURUSD.json'))
 import os
 if not os.path.exists(f'{SP}/long20/look_before_dw.json'): json.dump(c['look'],open(f'{SP}/long20/look_before_dw.json','w'),ensure_ascii=False)
