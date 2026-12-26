@@ -77,6 +77,7 @@ def is_wave(top, lo, v):
     return v * (lo[3] - m) <= MAX * a
 
 HB = os.environ.get('HB', '1') == '1'
+FLIP = os.environ.get('FLIP', 'dow' if TF == 'H4' else 'slow')
 def wave_ok(rec, lo, v, rin, corr, dref):
     # 12/26 (user): a record only ends a wave if the pullback after it goes beyond the last swing inside the leg
     # (down trend: the bounce must break the lower high made just before the new low). Otherwise the leg simply continues.
@@ -117,6 +118,15 @@ def count(A):
         if brk is None:
             if v * (r[3] - ref[3]) < 0:
                 tb = first_close_beyond(rec[2], r[2] + BL, ref[3], -v)
+                if tb is not None and FLIP == 'dow':
+                    # 12/26 (user): H4 is read with its own Dow — the trend turns as soon as a close breaks the 押し安値
+                    out.append(dict(t=rec[2], p=rec[3], txt=str(wave)))
+                    v = -v
+                    out.append(dict(t=tb, p=ref[3], txt=('下降に転換（ダウ）' if v < 0 else '上昇に転換（ダウ）')))
+                    trends.append(dict(t=tb, side=v, ot=rec[2], op=rec[3]))
+                    out.append(dict(t=rec[2], p=rec[3], txt='起点'))
+                    org = rec; dref = rec; corr = None; wave = 1; rin = lastopp; rec = r; pend = [r]; brk = None
+                    continue
                 if tb is not None: brk = dict(t=tb, low=r, hadHigh=False); out.append(dict(t=tb, p=ref[3], txt=('押し安値を割った（まだ数え直さない）' if v > 0 else '戻り高値を超えた（まだ数え直さない）')))
         elif v * (r[3] - brk['low'][3]) < 0:
             if brk['hadHigh']:

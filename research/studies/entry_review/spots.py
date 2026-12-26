@@ -16,6 +16,11 @@ for tf,f in [('W1','dwave_W1.json'),('D1','dwave.json'),('H4','dwave_H4.json')]:
         a=m['t']-PRE[tf]*1440; b=res['t']+POST[tf]*1440
         if any(y in HOLD for y in range(ts(a).year,ts(b).year+1)): continue
         C.append(dict(tf=tf,kind=kind,a=a,b=b,brk=m['t'],res=res['t'],up=m['txt'].startswith('押し'),days=(res['t']-m['t'])/1440))
+    for m in M:
+        if '転換（ダウ）' in m['txt']:
+            a=m['t']-PRE[tf]*1440; b=m['t']+6*1440
+            if any(y in HOLD for y in range(ts(a).year,ts(b).year+1)): continue
+            C.append(dict(tf=tf,kind='dow',a=a,b=b,brk=m['t'],res=m['t'],up=m['txt'].startswith('下降'),days=0))
     # long trends: wave numbers >= 13 on D1 / 9 on W1 / 13 on H4
     out[tf]=C
     print(tf,len(C),sum(c['kind']=='cont' for c in C))

@@ -22,11 +22,12 @@ for tf in ('W1','D1','H4'):
         a,b=c['a'],c['b']; ms=[m for m in MK[tf] if a<=m['t']<=b]
         side='押し安値を割った' if c['up'] else '戻り高値を超えた'
         if c['kind']=='cont': q=f"{TFJ[tf]} {d(c['brk'])}：{side}が、確定する前に{'高値' if c['up'] else '安値'}を更新したので数え直さずに続けて数えた。この数えで合っているか"
+        elif c['kind']=='dow': q=f"{TFJ[tf]} {d(c['brk'])}：4時間足のダウで{'下降' if c['up'] else '上昇'}に転換した所。転換の前の波と、転換後の 1・2・3 の付け方が合っているか"
         else: q=f"{TFJ[tf]} {d(c['brk'])}：{side}後、{d(c['res'])} に{'下降' if c['up'] else '上昇'}に確定（仮の間 {int(c['days'])} 日）。仮の間の数え（帯のオレンジ）と、確定後の 1・2・3 の付け方が合っているか"
         rows=[{'tf':'W1','name':'週足','segs':segs(WS['W1'],a,b)}]
         if tf in ('D1','H4'): rows.append({'tf':'D1','name':'日足','segs':segs(WS['D1'],a,b)})
         if tf=='H4': rows.append({'tf':'H4','name':'4H','segs':segs(H4W[k],a,b)})
-        look.append({'id':f"EURUSD-DW{tf}-{d(c['brk'])}-b",'t':b,'s':1 if c['up'] else -1,'when':d(c['brk']),'kind':f"{TFJ[tf]}の波（{'続けて数えた' if c['kind']=='cont' else '数え直した'}）",
+        look.append({'id':f"EURUSD-DW{tf}-{d(c['brk'])}-b",'t':b,'s':1 if c['up'] else -1,'when':d(c['brk']),'kind':f"{TFJ[tf]}の波（{'続けて数えた' if c['kind']=='cont' else 'ダウ転換' if c['kind']=='dow' else '数え直した'}）",
           'q':q,'text':TFJ[tf]+'の波の数え','items':[],'marks':[{'t':m['t'],'p':m['p'],'txt':short(m['txt'])} for m in ms],'lns':[],
           'pts':[{'k':'質問','c':[{'t':q,'s':'w'}]}],'band':{'end':b,'rows':rows},
           'aims':[x for x in (APW[k] if tf=='H4' else AP[tf]) if a<=x['t']<=b],
