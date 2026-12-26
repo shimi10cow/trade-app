@@ -1,6 +1,6 @@
 # 12/26 (user: 「1時間のトレンドラインが全然効いてないとこを効いてる判定している。4時間でも起きてそう」).
 # For every wide_nt entry with a 推進TL ground: on the line's own TF, from its first point to the touch, count
-#   xc = closes beyond the line (episodes), xw = bars whose wick went beyond but closed back (pierces), and the rule's own count nbreaks (closes past 0.05 ATR4 after the 2nd point).
+#   xc = closes beyond the line (episodes), xd = bars wholly beyond it (12/26: 「ローソク足が線から完全に離れる」), dmax = the deepest close beyond (ATR4), xw = bars whose wick went beyond but closed back (pierces), and the rule's own count nbreaks (closes past 0.05 ATR4 after the 2nd point).
 # Output results/tl_quality.json and a short table. Run from the scratchpad.
 import os, json, sys
 for kv in open('/home/user/trade-app/research/studies/entry_review/STD_ENV.sh').read().split('export ')[1].split():
@@ -27,13 +27,16 @@ for e in L:
         if g[0] != 'tl': continue
         r = g[3]; tf = g[1].split()[-1]; J, Hh_, Hl_, Hc_ = tfbars(tf)
         k0, k1 = J.searchsorted(r[2], 'right'), J.searchsorted(t0, 'right') - 1
-        xc = xw = 0; out_ = False
+        xc = xw = xd = 0; out_ = False; dmax = 0.0; brk = []
         for k in range(k0, k1):
             lv = lv_at(r, int(J[k])); bc = v * (Hc_[k] - lv) < 0; bw = v * ((Hl_ if v > 0 else Hh_)[k] - lv) < 0
-            if bc and not out_: xc += 1
+            far = (Hh_ if v > 0 else Hl_)[k]; bd = v * (far - lv) < 0          # the whole candle beyond the line
+            if bc and not out_: xc += 1; brk.append(int(J[k]))
             if bw and not bc: xw += 1
+            if bd: xd += 1
+            if bc: dmax = max(dmax, float(v * (lv - Hc_[k]) / a4))
             out_ = bc
-        out.append(dict(te=te, v=v, tf=tf, mfe=e['mfe'], h1=(e['lab']['H1']['own'] or {}).get('n'), xc=xc, xw=xw, nb=nbreaks(r, t0, tf, v),
+        out.append(dict(te=te, v=v, tf=tf, mfe=e['mfe'], h1=(e['lab']['H1']['own'] or {}).get('n'), xc=xc, xw=xw, xd=xd, dmax=round(dmax, 2), brk=brk, t0=int(t0), nb=nbreaks(r, t0, tf, v),
                         bars=int(k1 - k0), ta=int(r[2]), pa=float(r[3]), tb=int(r[4]), pb=float(r[5])))
 json.dump(out, open(f'{ER}/results/tl_quality.json', 'w'))
 r2 = lambda X: f"{len(X)} 件・2R {sum(x['mfe'] >= 2 for x in X) / len(X):.0%}" if X else '0 件'
