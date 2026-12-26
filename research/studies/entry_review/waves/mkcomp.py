@@ -42,23 +42,24 @@ for nm,tf,env,N,desc in V:
             if g and len(pick)<N: pick.append(g.pop(0))
     print(nm, tf, '変わる所', len(cl), '件 / 変わる印', len(ch))
     for c in sorted(pick):
-        a=int(c[0]-PRE[tf]); b=int(c[-1]+POST[tf]); ms=[]
+        # 12/26 (user: 「差分のとこだけ、その起点からのダウカウントの所だけ」): per view, from the 起点 the differing count starts at to its last differing point
         for v in (1,-1):
-            mv=[m for m in B if m['vw']==v and a<=m['t']<=b]
-            i=next((k for k,m in enumerate(mv) if m['txt']=='起点'),None)
-            if i is not None: ms+=mv[i:]
-        if not ms: continue
-        s=min(m['t'] for m in ms)
-        if c[-1] < s or not any(s<=t<=b for t in c): continue
-        gh=[]   # 12/26 (user: 濃い＝今・薄い＝案): the rule's whole count, each view from its first 起点 in the window
-        for v in (1,-1):
-            mv=[m for m in A if m['vw']==v and s<=m['t']<=b]
-            i=next((k for k,m in enumerate(mv) if m['txt']=='起点'),None)
-            if i is not None: gh+=[dict(t=m['t'],p=m['p'],txt=m['txt'],vw=m['vw']) for m in mv[i:]]
-        q=f"【案{nm}】{desc}\n丸＝今の数え。点線の「案」＝入れた場合（× は案では消える点）。\n見る所：{dh(c[0])}" + (f"〜{dh(c[-1])}" if c[-1]!=c[0] else '')
-        look.append({'id':f'EURUSD-DWC{nm}-{tf}-{d(s)}','t':b,'s':1,'when':d(s),'kind':f'{TFJ[tf]}（案{nm}）','q':q,'text':'今の数えと案の比較','items':[],
-          'marks':[{'t':m['t'],'p':m['p'],'txt':m['txt'],'vw':m['vw']} for m in sorted(ms,key=lambda m:m['t'])],'ghost':gh,'ghostTag':'案','lns':[],
-          'pts':[{'k':'案'+nm,'c':[{'t':desc,'s':'w'}]},{'k':'見方','c':[{'t':'濃い色＝今の数え ／ 薄い色「案」＝入れた場合'}]},{'k':'違う所','c':[{'t':dh(c[0])+(f"〜{dh(c[-1])}" if c[-1]!=c[0] else '')}]},{'k':'答え','c':[{'t':'どちらが自然か、下のボタンで'}]}],'ln':{'ta':b,'pa':0,'tb':b,'pb':0,'t0':b,'t1':b,'br':0,'pk':'-','tf':tf,'dow':True,'span':(b-s)//1440+2}})
-        print('  ', d(s), dh(c[0]), len(c), '案:', ' '.join(f"{dh(g['t'])}{'買' if g['vw']>0 else '売'}{g['txt'] or '×'}" for g in gh)[:200])
+            dB=[m for m in B if m['vw']==v and c[0]<=m['t']<=c[-1] and key(m) not in ka]; dA=[m for m in A if m['vw']==v and c[0]<=m['t']<=c[-1] and key(m) not in kb]
+            if not dB and not dA: continue
+            t0=min(m['t'] for m in dB+dA); t1=max(m['t'] for m in dB+dA)
+            st=[m['t'] for m in B+A if m['vw']==v and m['txt']=='起点' and m['t']<=t0]
+            if not st: continue
+            s0=max(st)
+            if t0-s0 > 30*GAP[tf]: continue
+            ms=[m for m in B if m['vw']==v and s0<=m['t']<=t1]; gh=[dict(t=m['t'],p=m['p'],txt=m['txt'],vw=v,d=int(key(m) not in kb)) for m in A if m['vw']==v and s0<=m['t']<=t1]
+            if not ms or not gh: continue
+            pad={'H1':360,'H4':1440}[tf]; vj='買い' if v>0 else '売り'
+            dif=f"{dh(t0)}" + (f"〜{dh(t1)}" if t1!=t0 else '')
+            q=f"【案{nm}】{desc}"
+            look.append({'id':f'EURUSD-DWC{nm}-{tf}-{d(s0)}-{"B" if v>0 else "S"}','t':int(t1+pad),'s':v,'when':d(s0),'kind':f'{TFJ[tf]}（案{nm}）','q':q,'text':'今の数えと案の比較','items':[],
+              'marks':[{'t':m['t'],'p':m['p'],'txt':m['txt'],'vw':v} for m in ms],'ghost':gh,'ghostTag':'案','dif':[t0,t1],'chg':[{'t':m['t'],'p':m['p']} for m in ms if key(m) not in ka],'lns':[],
+              'pts':[{'k':'案'+nm,'c':[{'t':desc,'s':'w'}]},{'k':'目線','c':[{'t':vj+'だけ（違う所の起点から）'}]},{'k':'見方','c':[{'t':'「案に切り替え」で 今 ⇄ 案。黄色の輪＝違う点'}]},{'k':'違う所','c':[{'t':dif}]},{'k':'答え','c':[{'t':'どちらが自然か、下のボタンで'}]}],
+              'ln':{'ta':int(t1+pad),'pa':0,'tb':int(t1+pad),'pb':0,'t0':int(t1+pad),'t1':int(t1+pad),'br':0,'pk':'-','tf':tf,'dow':True,'span':max(2,int((t1+pad-s0)//1440)+2)}})
+            print('  ', nm, vj, d(s0), '違う', dif, '今', len(ms), '案', len(gh))
 c=json.load(open(RV)) if os.path.exists(RV) else {}; c['look']=look; c['at']='2026-12-26'
 json.dump(c,open(RV,'w'),ensure_ascii=False); print(len(look))
