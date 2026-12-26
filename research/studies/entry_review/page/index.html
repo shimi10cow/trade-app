@@ -259,7 +259,7 @@ button{cursor:pointer}button.on{background:#0e7490;border-color:var(--acc)}
           x.globalAlpha = 1; lab(`${f} (${p.toFixed(dig)})`, Math.max(2, x0 - 2) + 2, yy - 3); });
         x.globalAlpha = 0.5; x.setLineDash([3, 3]); x.beginPath(); x.moveTo(ax, Y(l.p1)); x.lineTo(bx, Y(l.p2)); x.stroke(); x.setLineDash([]); x.globalAlpha = 1; }
       else if (l.type === 'txt') { const dw = l.src === 'dw', xx = tx(l.t1) + (dw ? 9 : 0), yy = Y(l.p1) + (dw ? (l.vw < 0 ? 20 : -8) : 0); x.font = 'bold 13px sans-serif'; if (dw) { const w = x.measureText(l.note || '').width + 6; x.save(); x.fillStyle = 'rgba(11,18,32,0.85)'; x.fillRect(xx - 3, yy - 14, w, 18); x.restore(); }   // 12/26: wave points — the number sits up-right of the point, on a dark chip
-        if (dw) x.fillStyle = l.vw < 0 ? '#60a5fa' : '#f87171';   // 12/26 (user): buy view red, sell view blue
+        if (dw) x.fillStyle = S.lookSel && S.lookSel.ghostTag ? (l.vw < 0 ? '#3b82f6' : '#ef4444') : l.vw < 0 ? '#60a5fa' : '#f87171';   // 12/26 (user): buy view red, sell view blue; compare items: 今 = dark
         x.fillText(l.note || 'テキスト', xx, yy); x.font = '10px sans-serif'; if (sel) { x.strokeRect(xx - 3, yy - 15, Math.max(60, x.measureText(l.note || 'テキスト').width * 1.3) + 6, 20); } }
       else if (l.type === 'eb' || l.type === 'es') { const e = ell(l), up = l.type === 'eb'; x.setLineDash([]);       // 2026-12-19 (user): an area, not a point
         x.beginPath(); x.rect(e.cx - e.rx, e.cy - e.ry, 2 * e.rx, 2 * e.ry);  /* 2026-12-20 (user): a box, as it is judged */ x.globalAlpha = 0.18; x.fill(); x.globalAlpha = 1; x.stroke();
@@ -708,13 +708,19 @@ function drawLook(x, G) { const L = S.lookSel; if (!L || (S.rp.on && L.t > S.rp.
       x.fillStyle = col; x.beginPath(); const d = m.d > 0 ? 1 : -1, yy = py + d * 6; x.moveTo(px, yy); x.lineTo(px - 4, yy + d * 7); x.lineTo(px + 4, yy + d * 7); x.closePath(); x.fill();
       x.fillText(m.txt, px + 5, yy + d * 16); }); }
   // 2026-12-26 (user, option A): as-known-then check — the final count (hindsight v2) drawn faint under the points, only up to the replay time
-  if (L.ghost && S.ghostOn !== false) { const now = S.rp.on ? S.rp.t : Infinity; x.font = '10px sans-serif'; x.lineWidth = 1; x.setLineDash([2, 2]);
+  if (L.ghost && L.ghostTag && S.ghostOn !== false) { x.font = 'bold 12px sans-serif';   // 12/26 (user): compare items — 今 dark, 案 pale (buy red / sell blue)
+    for (const m of L.ghost) { const px = G.tx(m.t), py = G.Y(m.p); if (px < 0 || px > G.W - G.padR) continue; const col = m.vw < 0 ? '#bfdbfe' : '#fecaca';
+      x.strokeStyle = col; x.lineWidth = 2; x.setLineDash([]); x.beginPath(); x.arc(px, py, 12, 0, 7); x.stroke(); x.lineWidth = 1;
+      const tx = L.ghostTag + m.txt, w = x.measureText(tx).width + 6, xx = px - w - 8, yy = py + (m.vw < 0 ? 26 : -18); x.fillStyle = 'rgba(11,18,32,0.85)'; x.fillRect(xx - 3, yy - 13, w, 17); x.fillStyle = col; x.fillText(tx, xx, yy); }
+    x.font = 'bold 13px sans-serif'; const lg = [['濃い色 ＝ 今の数え', '#ef4444', '#3b82f6'], ['薄い色 ＝ ' + (L.kind || '案').replace(/^.*（|）$/g, '') + ' を入れた場合', '#fecaca', '#bfdbfe']];
+    lg.forEach(([t, cb, cs], i) => { const yy = 52 + i * 20; x.fillStyle = 'rgba(11,18,32,0.9)'; x.fillRect(8, yy - 15, x.measureText(t).width + 40, 19); x.fillStyle = cb; x.fillRect(12, yy - 10, 8, 10); x.fillStyle = cs; x.fillRect(22, yy - 10, 8, 10); x.fillStyle = '#e5e7eb'; x.fillText(t, 34, yy); }); }
+  else if (L.ghost && S.ghostOn !== false) { const now = S.rp.on ? S.rp.t : Infinity; x.font = '10px sans-serif'; x.lineWidth = 1; x.setLineDash([2, 2]);
     for (const m of L.ghost) { if (m.t > now) continue; const px = G.tx(m.t), py = G.Y(m.p); if (px < 0 || px > G.W - G.padR) continue;
       const tg = L.ghostTag || '後', al = L.ghostTag ? 0.9 : 0.55, col = m.vw < 0 ? `rgba(96,165,250,${al})` : `rgba(248,113,113,${al})`, dy = m.vw < 0 ? 22 : -22; x.strokeStyle = col; x.fillStyle = col;
       if (m.x) { x.setLineDash([]); x.lineWidth = 2; x.beginPath(); x.moveTo(px - 6, py - 6); x.lineTo(px + 6, py + 6); x.moveTo(px + 6, py - 6); x.lineTo(px - 6, py + 6); x.stroke(); x.lineWidth = 1; x.setLineDash([2, 2]); continue; }   // 12/26: 案では消える点
       x.beginPath(); x.arc(px, py, 10, 0, 7); x.stroke(); if (L.ghostTag) x.font = 'bold 11px sans-serif'; x.fillText(tg + m.txt, px - 8, py + dy + (m.vw < 0 ? 6 : 0)); }
     x.setLineDash([]); }
-  if (L.id.includes('-DW')) { x.lineWidth = 2.5; for (const o of objs()) { if (o.src !== 'dw' || o.chk !== L.id || o.no) continue; const px = G.tx(o.t1), py = G.Y(o.p1); x.strokeStyle = o.vw < 0 ? '#3b82f6' : '#ef4444'; x.beginPath(); x.arc(px, py, 7, 0, 7); x.stroke(); } x.lineWidth = 1; }
+  if (L.id.includes('-DW')) { x.lineWidth = 2.5; for (const o of objs()) { if (o.src !== 'dw' || o.chk !== L.id || o.no) continue; const px = G.tx(o.t1), py = G.Y(o.p1); x.strokeStyle = L.ghostTag ? (o.vw < 0 ? '#1d4ed8' : '#b91c1c') : o.vw < 0 ? '#3b82f6' : '#ef4444'; x.lineWidth = L.ghostTag ? 3.5 : 2.5; x.beginPath(); x.arc(px, py, 7, 0, 7); x.stroke(); } x.lineWidth = 1; }
   if (!L.id.includes('-DW')) (L.marks || []).forEach((m, mi) => { if (S.rp.on && m.t > S.rp.t) return; const px = G.tx(m.t), py = G.Y(m.p); if (px < 0 || px > G.W - G.padR) return;
     x.strokeStyle = '#ef4444'; x.lineWidth = 3; x.beginPath(); x.arc(px, py, 13, 0, 7); x.stroke(); x.lineWidth = 1;
     x.font = 'bold 13px sans-serif'; const w = x.measureText(m.txt).width + 10, ty = (mi % 2 ? py + 20 : py - 38) < 4 ? py + 20 : mi % 2 ? py + 20 : py - 38; x.fillStyle = '#ef4444'; x.fillRect(px - w / 2, ty, w, 19); x.fillStyle = '#fff'; x.fillText(m.txt, px - w / 2 + 5, ty + 14); });

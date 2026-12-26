@@ -18,7 +18,7 @@ key=lambda m:(m['t'],m['vw'],m['txt'])
 # windows already answered (any DWV / DWN item)
 ans=[]
 for f in sorted(os.listdir(paths.RES)):
-    if f.startswith('chk_') and f.endswith('.json'):
+    if f.startswith('chk_') and f.endswith('.json') and not f.startswith('chk_dwc'):
         for it in json.load(open(os.path.join(paths.RES,f))).get('look',[]):
             if it.get('marks'): ans.append((it['ln']['tf'] if 'ln' in it else '', min(m['t'] for m in it['marks']), it['t']))
 look=[]
@@ -49,14 +49,16 @@ for nm,tf,env,N,desc in V:
             if i is not None: ms+=mv[i:]
         if not ms: continue
         s=min(m['t'] for m in ms)
-        gh=[dict(t=m['t'],p=m['p'],txt=m['txt'],vw=m['vw']) for m in A if s<=m['t']<=b and key(m) not in kb]
-        at={(m['t'],m['vw']) for m in A}
-        gh+=[dict(t=m['t'],p=m['p'],txt='',vw=m['vw'],x=1) for m in B if s<=m['t']<=b and key(m) not in ka and (m['t'],m['vw']) not in at]
-        if not gh or c[-1] < s: continue
+        if c[-1] < s or not any(s<=t<=b for t in c): continue
+        gh=[]   # 12/26 (user: 濃い＝今・薄い＝案): the rule's whole count, each view from its first 起点 in the window
+        for v in (1,-1):
+            mv=[m for m in A if m['vw']==v and s<=m['t']<=b]
+            i=next((k for k,m in enumerate(mv) if m['txt']=='起点'),None)
+            if i is not None: gh+=[dict(t=m['t'],p=m['p'],txt=m['txt'],vw=m['vw']) for m in mv[i:]]
         q=f"【案{nm}】{desc}\n丸＝今の数え。点線の「案」＝入れた場合（× は案では消える点）。\n見る所：{dh(c[0])}" + (f"〜{dh(c[-1])}" if c[-1]!=c[0] else '')
         look.append({'id':f'EURUSD-DWC{nm}-{tf}-{d(s)}','t':b,'s':1,'when':d(s),'kind':f'{TFJ[tf]}（案{nm}）','q':q,'text':'今の数えと案の比較','items':[],
           'marks':[{'t':m['t'],'p':m['p'],'txt':m['txt'],'vw':m['vw']} for m in sorted(ms,key=lambda m:m['t'])],'ghost':gh,'ghostTag':'案','lns':[],
-          'pts':[{'k':'案'+nm,'c':[{'t':desc,'s':'w'}]},{'k':'見方','c':[{'t':'丸＝今の数え ／ 点線の「案」＝入れた場合 ／ ×＝案では消える点'}]},{'k':'見る所','c':[{'t':dh(c[0])+(f"〜{dh(c[-1])}" if c[-1]!=c[0] else '')}]},{'k':'答え','c':[{'t':'下のボタン：今のまま／案の方／どちらでもいい。点を直してもいい'}]}],'ln':{'ta':b,'pa':0,'tb':b,'pb':0,'t0':b,'t1':b,'br':0,'pk':'-','tf':tf,'dow':True,'span':(b-s)//1440+2}})
+          'pts':[{'k':'案'+nm,'c':[{'t':desc,'s':'w'}]},{'k':'見方','c':[{'t':'濃い色＝今の数え ／ 薄い色「案」＝入れた場合'}]},{'k':'違う所','c':[{'t':dh(c[0])+(f"〜{dh(c[-1])}" if c[-1]!=c[0] else '')}]},{'k':'答え','c':[{'t':'どちらが自然か、下のボタンで'}]}],'ln':{'ta':b,'pa':0,'tb':b,'pb':0,'t0':b,'t1':b,'br':0,'pk':'-','tf':tf,'dow':True,'span':(b-s)//1440+2}})
         print('  ', d(s), dh(c[0]), len(c), '案:', ' '.join(f"{dh(g['t'])}{'買' if g['vw']>0 else '売'}{g['txt'] or '×'}" for g in gh)[:200])
 c=json.load(open(RV)) if os.path.exists(RV) else {}; c['look']=look; c['at']='2026-12-26'
 json.dump(c,open(RV,'w'),ensure_ascii=False); print(len(look))
