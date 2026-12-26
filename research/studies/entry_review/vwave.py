@@ -9,13 +9,13 @@ os.environ.setdefault('PK', '')
 os.environ.setdefault('MAX', '1.5')   # 12/26 (user W1 2025: 1=04-21, 2=05-12): the W1 pullback only has to come within 1.5 ATR of MA20 (dwave's own 0.7 kept)
 sys.argv = ['x']
 with contextlib.redirect_stdout(io.StringIO()): import dwave as W
-TF = W.TF; KA = float(os.environ.get('KA', '0.5')); OV = TF in os.environ.get('OV', '-'); DR = os.environ.get('DR', '1') == '1'; R2 = TF in os.environ.get('R2', 'W1D1'); RT = float(os.environ.get('RT', '0.7')); KR = os.environ.get('KR', '0') == '1'; MB = int(os.environ.get('MB', '0')) if TF in os.environ.get('MBTF', 'H4') else 0; KD = float(os.environ.get('KD', '2')) if TF in os.environ.get('KDTF', 'W1') else 0; W3C = TF in os.environ.get('W3C', 'W1D1'); W3V = float(os.environ.get('W3V', '0.9' if TF == 'D1' else '1.0')); BX = float(os.environ.get('BX', '0')) if TF in os.environ.get('BXTF', 'D1') else 0; KB = float(os.environ.get('KB', '0.3'))
+TF = W.TF; KA = float(os.environ.get('KA', '0.5')); OV = TF in os.environ.get('OV', '-'); DR = os.environ.get('DR', '1') == '1'; R2 = TF in os.environ.get('R2', 'W1D1'); RT = float(os.environ.get('RT', '0.7')); BIG = float(os.environ.get('BIG', '8')) if TF in os.environ.get('BIGTF', 'D1') else 0; KDN = TF in os.environ.get('KDN', '-'); KR = os.environ.get('KR', '0') == '1'; MB = int(os.environ.get('MB', '0')) if TF in os.environ.get('MBTF', 'H4') else 0; KD = float(os.environ.get('KD', '2')) if TF in os.environ.get('KDTF', 'W1H4') else 0; W3C = TF in os.environ.get('W3C', 'W1D1H4'); W3V = float(os.environ.get('W3V', '0.9' if TF == 'D1' else '1.0')); BX = float(os.environ.get('BX', '0')) if TF in os.environ.get('BXTF', 'H4') else 0; KB = float(os.environ.get('KB', '0.3'))
 A = W.A; atr = W.atr; di = W.di
 def count(d):
-    out = []; org = None; rec = None; lo = None; corr = None; n = 1; dowref = None; lastopp = None; p1 = None; oddp = []; omark = None
+    out = []; org = None; rec = None; lo = None; corr = None; n = 1; dowref = None; lastopp = None; p1 = None; oddp = []; omark = None; ih = None
     def restart(p):
-        nonlocal org, rec, lo, corr, n, dowref, lastopp, p1, oddp, omark
-        org = p; rec = None; lo = None; corr = None; n = 1; dowref = None; lastopp = None; p1 = None; oddp = []
+        nonlocal org, rec, lo, corr, n, dowref, lastopp, p1, oddp, omark, ih
+        ih = None; org = p; rec = None; lo = None; corr = None; n = 1; dowref = None; lastopp = None; p1 = None; oddp = []
         omark = dict(t=p[2], p=p[3], txt='起点', vw=d); out.append(omark)
     for p in A:
         if p[1] == -d:
@@ -38,12 +38,18 @@ def count(d):
                 out.append(dict(t=rec[2], p=rec[3], txt=str(n), vw=d))   # the wave in progress ends here; the view is over
                 restart(p)
             continue
-        if rec is None: rec = p; continue
-        if d * (p[3] - rec[3]) <= 0: continue                     # lower high inside the pullback
+        if rec is None: rec = p; ih = None; continue
+        if d * (p[3] - rec[3]) <= 0:                              # lower high inside the pullback
+            # 12/26 (user D1 2006: 10/13→12/05 is one big wave, a weekly-size wave): after a wave 1 of BIG ATR or more, a Dow turn
+            # inside the pullback (a higher inner high) starts a new count from the low before it
+            if BIG and n == 1 and lastopp is not None and ih is not None and d * (p[3] - ih[3]) > 0 and d * (rec[3] - org[3]) >= BIG * atr[di(rec[2])]:
+                out.append(dict(t=rec[2], p=rec[3], txt='1', vw=d)); q = lastopp; restart(q); rec = p; ih = None; continue
+            ih = p; continue
+        ih = None
         a = atr[di(p[2])]
         if (lastopp if DR else lo) is not None: dowref = lastopp if DR else lo        # 12/26 (H4 2016): Dow 押し安値 = the swing just before the record, not the deepest
         short = lo is not None and MB and (lo[2] - rec[2]) < MB * W.BL       # 12/26 (H4 2005-02): a 1-bar dip is not a pullback
-        deep = lo is not None and KD and n == 1 and d * (rec[3] - lo[3]) >= KD * a       # 12/26 (W1 2018 / 2023): a deep pullback counts even if the next push is small
+        deep = lo is not None and KD and (n == 1 or KDN) and d * (rec[3] - lo[3]) >= KD * a       # 12/26 (W1 2018 / 2023): a deep pullback counts even if the next push is small
         w3 = W3C and n == 3 and oddp and d * (rec[3] - oddp[-1]) < W3V * a  # agreed: wave 3 must go ≥1 ATR past wave 1, else it goes on
         if lo is None or short or (d * (p[3] - rec[3]) < KA * a and not deep) or w3 or (TF == 'W1' and not W.is_wave(rec, lo, d)) \
            or (OV and len(oddp) >= 1 and n == 3 and d * (lo[3] - oddp[-1]) < 0):
