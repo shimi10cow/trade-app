@@ -7,6 +7,7 @@
 import json, sys, os, pandas as pd
 SP = '/tmp/claude-0/s/784052288241/scratchpad'
 D = json.load(open(f'{SP}/review/data/dow_EURUSD_D1.json'))
+ROWS = D['piv']
 last = {}
 for r in D['piv']: last[r[0]] = r            # final position of each pivot
 P = sorted(last.values(), key=lambda r: r[2])
@@ -39,7 +40,7 @@ if TF == 'W1':
             if (r[1] > 0 and r[3] > A[-1][3]) or (r[1] < 0 and r[3] < A[-1][3]): A[-1] = r
             continue
         A.append(r)
-    d1 = W.set_index('t')[['o', 'h', 'l', 'c']]; d1t = T; BL = 10080
+    d1 = W.set_index('t')[['o', 'h', 'l', 'c']]; d1t = T; BL = 10080; ROWS = rows
 d1c = d1.c.to_numpy()
 def first_close_beyond(t0, t1, lvl, side):
     # first D1 close below lvl (side<0) / above lvl (side>0) with bar time in [t0, t1]
@@ -109,7 +110,8 @@ def count(A):
                 corr = lh; dref = lh; wave = 3; rec = r; pend = [r]; brk = None
             else:
                 brk['low'] = r
-    out.append(dict(t=rec[2], p=rec[3], txt=str(wave) + '（途中）'))
+    globals()['STATE'] = dict(v=v, wave=wave, rec=rec, brk=brk, corr=corr, pend=pend, org=org)
+    if rec is not None: out.append(dict(t=rec[2], p=rec[3], txt=str(wave) + '（途中）'))
     return out, trends
 
 out, trends = count(A)

@@ -45,6 +45,24 @@ for y0,y1 in [(2003,2007),(2009,2014),(2016,2019),(2021,2026)]:
              {'k':'この期間','c':[{'t':head,'s':'g'}]+rows}],
       'ln':{'ta':t,'pa':0,'tb':t,'pb':0,'t0':t,'t1':t,'br':0,'pk':'-','tf':'W1','dow':True,'span':(t-jm(y0,1,1))//1440+20}})
 look=wl+look
+# 12/26 (user): the count as it could be known then, as bands under the chart (weekly on top, daily below)
+WS={tf:json.load(open(f'{SP}/long20/wstate_{tf}.json')) for tf in ('W1','D1')}
+def segs(tf,a,b):
+    S=WS[tf]; out=[]
+    for i,x in enumerate(S):
+        nxt=S[i+1][0] if i+1<len(S) else b
+        if nxt<=a or x[0]>=b: continue
+        out.append([max(x[0],a)]+x[1:])
+    return out
+TFJ={'W1':'週足','D1':'日足'}
+for it in look:
+    a=jm(int(it['when'][:4]),1,1); b=it['t']
+    tfs=['W1'] if it['ln']['tf']=='W1' else ['W1','D1']
+    it['band']={'end':b,'rows':[{'tf':tf,'name':TFJ[tf],'segs':segs(tf,a,b)} for tf in tfs]}
+    rows=[]
+    for tf in tfs:
+        for x in segs(tf,a,b): rows.append({'t':f"{TFJ[tf]}　{pd.Timestamp(x[0]*60,unit='s').strftime('%Y-%m-%d')}　{x[2]}",'s':'b' if x[3]=='b' else 'g'})
+    it['pts'].append({'k':'その時の数え','c':[{'t':'チャートの下の帯：その足が閉じた時に分かっていた数え（後から動く山谷は使っていない）。仮＝押し安値（戻り高値）を割ったがまだ確定していない間。日付はその数えに変わった足','s':'w'}]+rows})
 c=json.load(open(f'{SP}/review/data/check_EURUSD.json'))
 import os
 if not os.path.exists(f'{SP}/long20/look_before_dw.json'): json.dump(c['look'],open(f'{SP}/long20/look_before_dw.json','w'),ensure_ascii=False)
