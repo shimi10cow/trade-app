@@ -41,6 +41,7 @@ for i, w in enumerate(pick, 1):
     x['pts'][0] = dict(k='質問', c=[dict(t=q, s='w')]); x['pts'].insert(1, dict(k='波の位置', c=[dict(t=ctx, s='g')]))
     x['q'] = x['text'] = q
     x['id'] = x['id'].split('-')[0] + f"-WQ1-{d(e['te']).replace(' ', '-').replace(':', '')}"
+    for m in x['marks']: m.setdefault('vw', v)   # 12/26: 「ここで入る」「反発」 in the trade's colour
     x['kind'] = '4H 3波の中'; x['ln']['span'] = 10
     for r in x['pts']:
         if r['k'] == '2 H4 の位置': r['k'] = '2 H4 の位置（前の数え方）'
