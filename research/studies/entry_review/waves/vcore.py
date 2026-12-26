@@ -1,0 +1,121 @@
+# 12/26: the view counter shared by the hindsight count (vwave.py) and the as-of-time count (vnow.py), so both use the same rules.
+# views(W, A, hmarks, now): W = a loaded dwave module (its TF), A = pivots (alternating), hmarks = the higher TF's marks (for NEST),
+# now = None for hindsight, or a JST minute: then the still-running wave and the pending pullback are shown as 「n（途中）」「n（なら）」.
+import os, json, bisect
+def params(TF):
+    E = os.environ
+    KA = float(os.environ.get('KA', '0.5'))
+    OV = TF in os.environ.get('OV', '-')
+    DR = os.environ.get('DR', '1') == '1'
+    R2 = TF in os.environ.get('R2', 'W1D1')
+    RT = float(os.environ.get('RT', '0.7'))
+    BIG = float(os.environ.get('BIG', '8')) if TF in os.environ.get('BIGTF', 'D1') else 0
+    KDN = TF in os.environ.get('KDN', 'H4').split(',')
+    KS = float(os.environ.get('KS', '0.8'))
+    NEST = os.environ.get('NEST', '1') == '1'
+    NESTAT = os.environ.get('NESTAT', 'even').split(',')
+    KR = os.environ.get('KR', '0') == '1'
+    MB = int(os.environ.get('MB', '2')) if TF in os.environ.get('MBTF', 'H4,H1').split(',') else 0
+    KD = float(os.environ.get('KD', '2')) if TF in os.environ.get('KDTF', 'W1,H4,H1').split(',') else 0
+    W3C = TF in os.environ.get('W3C', 'W1,D1,H4,H1').split(',')
+    W3V = float(os.environ.get('W3V', '0.9' if TF == 'D1' else '1.0'))
+    BX = float(os.environ.get('BX', '0')) if TF in os.environ.get('BXTF', 'H4') else 0
+    KB = float(os.environ.get('KB', '0.3'))
+    return {k: v for k, v in locals().items() if k not in ('E',)}
+def views(W, A, hmarks, now=None):
+    TF = W.TF; g = params(TF); globals().update(g); atr = W.atr; di = W.di
+    HTF = {'D1': 'W1', 'H4': 'D1', 'H1': 'H4'}.get(TF) if NEST else None
+    FORCE = {1: set(), -1: set()}
+    if HTF and hmarks is not None:
+        HB = {'W1': 10080, 'D1': 1440, 'H4': 240}[HTF]; AT = [x[2] for x in A]
+        for m in hmarks:
+            tx = m['txt']
+            if not (tx == '起点' and '起点' in NESTAT or (tx.isdigit() and int(tx) % 2 == 0 and (NESTAT == ['even'] or tx in NESTAT))): continue
+            v = m['vw']; c = [x for x in A[bisect.bisect_left(AT, m['t'] - HB):bisect.bisect_right(AT, m['t'] + HB)] if x[1] == -v]
+            if c: FORCE[v].add(min(c, key=lambda x: v * x[3])[0])
+    # as of `now`: only bars already closed (a bar's time is its open, so it is closed once its open + BL <= now)
+    fcb = W.first_close_beyond if now is None else (lambda t0, t1, lvl, side: W.first_close_beyond(t0, min(t1, now - W.BL), lvl, side))
+    def count(d):
+        out = []; org = None; rec = None; lo = None; corr = None; n = 1; dowref = None; lastopp = None; p1 = None; oddp = []; omark = None; ih = None
+        def restart(p):
+            nonlocal org, rec, lo, corr, n, dowref, lastopp, p1, oddp, omark, ih
+            ih = None; org = p; rec = None; lo = None; corr = None; n = 1; dowref = None; lastopp = None; p1 = None; oddp = []
+            omark = dict(t=p[2], p=p[3], txt='起点', vw=d); out.append(omark)
+        for p in A:
+            if p[1] == -d:
+                if p[0] in FORCE[d] and org is not None and p[0] != org[0]:
+                    if rec is not None: out.append(dict(t=rec[2], p=rec[3], txt=str(n), vw=d))
+                    restart(p); continue
+                if org is None or d * (p[3] - org[3]) < 0:            # beyond the origin: new origin, count again
+                    if omark and n == 1: out.remove(omark)
+                    restart(p); continue
+                if rec is None: continue
+                # 12/26 (user, W1 2023-24 sell / D1 2005 sell): while aiming at 3, the wave-2 pullback is set by its first swing; a later
+                # swing beyond it (before a new record) cancels the 1-2: count again from there
+                # RT: only when the pullback has taken back most of wave 1 (user D1 2005-04-21: 「あんまり大きく抜けていない」→ still 2)
+                rt = RT == 0 or (rec is not None and abs(rec[3] - org[3]) > 0 and (p[3] - rec[3]) / (org[3] - rec[3]) >= RT)
+                if R2 and rt and n == 1 and p1 is not None and d * (p[3] - p1[3]) < 0 and fcb(p1[2], p[2] + W.BL, p1[3], -d):
+                    out.append(dict(t=rec[2], p=rec[3], txt='1', vw=d)); out.append(dict(t=p1[2], p=p1[3], txt='2', vw=d)); restart(p); continue
+                if p1 is None: p1 = p
+                lastopp = p
+                lo = p if lo is None or d * (p[3] - lo[3]) < 0 else lo
+                ref = (corr or org) if TF == 'W1' else (dowref or org)
+                # 12/26 (user, D1 2005-04-21): a break that is not much beyond the 戻り高値 does not end the view (BX ATR on the close)
+                if d * (p[3] - ref[3]) < 0 and fcb(rec[2], p[2] + W.BL, ref[3] - d * BX * atr[di(p[2])], -d):
+                    out.append(dict(t=rec[2], p=rec[3], txt=str(n), vw=d))   # the wave in progress ends here; the view is over
+                    restart(p)
+                continue
+            if rec is None: rec = p; ih = None; continue
+            if d * (p[3] - rec[3]) <= 0:                              # lower high inside the pullback
+                # 12/26 (user D1 2006: 10/13→12/05 is one big wave, a weekly-size wave): after a wave 1 of BIG ATR or more, a Dow turn
+                # inside the pullback (a higher inner high) starts a new count from the low before it
+                if BIG and n == 1 and lastopp is not None and ih is not None and d * (p[3] - ih[3]) > 0 and d * (rec[3] - org[3]) >= BIG * atr[di(rec[2])]:
+                    out.append(dict(t=rec[2], p=rec[3], txt='1', vw=d)); q = lastopp; restart(q); rec = p; ih = None; continue
+                ih = p; continue
+            ih = None
+            a = atr[di(p[2])]
+            if (lastopp if DR else lo) is not None: dowref = lastopp if DR else lo        # 12/26 (H4 2016): Dow 押し安値 = the swing just before the record, not the deepest
+            # 12/26 (user H4 2005-02-16: 「ローソク足 1 本で高値安値を見ているのは外したい」): a pullback made inside one bar (high → low
+            # in 1 bar) followed by only a small push (< KS ATR) is not a wave
+            short = lo is not None and MB and (lo[2] - rec[2]) < MB * W.BL and d * (p[3] - rec[3]) < KS * a
+            deep = lo is not None and KD and (n == 1 or KDN) and d * (rec[3] - lo[3]) >= KD * a       # 12/26 (W1 2018 / 2023): a deep pullback counts even if the next push is small
+            w3 = W3C and n == 3 and oddp and d * (rec[3] - oddp[-1]) < W3V * a  # agreed: wave 3 must go ≥1 ATR past wave 1, else it goes on
+            if lo is None or short or (d * (p[3] - rec[3]) < KA * a and not deep) or w3 or (TF == 'W1' and not W.is_wave(rec, lo, d)) \
+               or (OV and len(oddp) >= 1 and n == 3 and d * (lo[3] - oddp[-1]) < 0):
+                # not clearly a new wave, or (12/26, user W1 2018 / 2023) a pullback back into the previous impulse's range (Elliott: 4 can't
+                # overlap 1): the same wave goes on
+                rec = p; lo = None; lastopp = None; p1 = None; continue
+            if corr is not None and d * (lo[3] - corr[3]) < KB * a:
+                # pullback back to the same place (or deeper) as the last one: one correction — move the even wave there
+                for m in out[::-1]:
+                    if m['txt'] == str(n - 1) and m['vw'] == d: m.update(t=lo[2], p=lo[3]); break
+                corr = lo; rec = p; lo = None; lastopp = None; p1 = None; continue
+            out.append(dict(t=rec[2], p=rec[3], txt=str(n), vw=d)); out.append(dict(t=lo[2], p=lo[3], txt=str(n + 1), vw=d))
+            oddp.append(rec[3]); corr = lo; n += 2; rec = p; lo = None; lastopp = None; p1 = None
+        if rec is not None: out.append(dict(t=rec[2], p=rec[3], txt=str(n) + '（途中）', vw=d))
+        if now is not None and lo is not None: out.append(dict(t=lo[2], p=lo[3], txt=str(n + 1) + '（なら）', vw=d))
+        return out
+    def kari(o):
+        # 12/26 (user, D1 2005): a 1 is only sure once 3 is made (double bottom / top) — a 1・2 with no 3 is 仮
+        for i, m in enumerate(o):
+            if m['txt'] in ('1', '2'):
+                nxt = next((x for x in o[i + 1:] if x['txt'] == '起点' or x['txt'].startswith('3')), None)
+                if nxt is None or nxt['txt'] == '起点': m['txt'] += '（仮）'
+        return o
+    M = sorted(count(1) + count(-1), key=lambda m: m['t'])
+    CFG = dict(TF=TF, pivots='1.9 ATR7 (dwave PK empty)', NB=W.NB, MAX=W.MAX, KA=KA, KB=KB, OV=OV, DR=DR, R2=R2, RT=RT, KD=KD, KDN=KDN, W3C=W3C, W3V=W3V,
+               BX=BX, BIG=BIG, MB=MB, KR=KR, NEST=NEST, NESTAT=NESTAT, HTF=HTF)
+    return M, CFG
+def known(rows, now, BL):
+    # pivots as known at `now`: each pivot's last row confirmed by then (r[4] = the open of the bar whose close makes it known,
+    # so it is known once r[4] + BL <= now), kept strictly alternating (same as dwave does at the end)
+    last = {}
+    for r in rows:
+        if r[4] + BL <= now: last[r[0]] = r
+    A = []
+    for r in sorted(last.values(), key=lambda r: r[2]):
+        if A and A[-1][1] == r[1]:
+            if (r[1] > 0 and r[3] > A[-1][3]) or (r[1] < 0 and r[3] < A[-1][3]): A[-1] = r
+            continue
+        A.append(r)
+    return A
