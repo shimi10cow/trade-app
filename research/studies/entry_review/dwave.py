@@ -76,10 +76,17 @@ def is_wave(top, lo, v):
     if np.isnan(m): return True
     return v * (lo[3] - m) <= MAX * a
 
+HB = os.environ.get('HB', '1') == '1'
+def wave_ok(rec, lo, v, rin, corr, dref):
+    # 12/26 (user): a record only ends a wave if the pullback after it goes beyond the last swing inside the leg
+    # (down trend: the bounce must break the lower high made just before the new low). Otherwise the leg simply continues.
+    if not is_wave(rec, lo, v): return False
+    if not HB or rin is None or rin is corr or rin is dref: return True
+    return v * (lo[3] - rin[3]) < 0
 def count(A):
     out = []; trends = []
     v = 1 if A[1][3] > A[0][3] else -1
-    org = A[0]; rec = A[1]; corr = None; dref = None; wave = 1; brk = None
+    org = A[0]; rec = A[1]; corr = None; dref = None; wave = 1; brk = None; rin = None; lastopp = A[0]
     trends.append(dict(t=org[2], side=v, ot=org[2], op=org[3], first=True))
     omark = dict(t=org[2], p=org[3], txt='起点'); out.append(omark)
     pend = [rec]
@@ -88,18 +95,21 @@ def count(A):
         if wave == 1 and dref is None and not same and v * (r[3] - org[3]) < 0:
             org = r; omark.update(t=r[2], p=r[3]); trends[-1].update(ot=r[2], op=r[3]); rec = None; pend = []; continue
         if rec is None:
-            if same: rec = r; pend = [r]
+            if same: rec = r; pend = [r]; rin = lastopp
+            else: lastopp = r
             continue
         if same and v * (r[3] - rec[3]) > 0:                 # new record
             if brk: out.append(dict(t=r[2], p=r[3], txt=('押し安値を割ったが高値更新 → 数え直さない' if v > 0 else '戻り高値を超えたが安値更新 → 数え直さない'))); brk = None
             lo = min((q for q in pend if q[1] != v), key=lambda q: v * q[3], default=None)
-            if lo is not None and is_wave(rec, lo, v):
+            if lo is not None and wave_ok(rec, lo, v, rin, corr, dref):
                 out.append(dict(t=rec[2], p=rec[3], txt=str(wave))); out.append(dict(t=lo[2], p=lo[3], txt=str(wave + 1)))
                 corr = lo; wave += 2
             if lo is not None: dref = lo      # Dow 押し安値 = the low just before the new high (every pivot, 1.9 ATR7)
+            rin = pend[-1] if len(pend) > 1 and pend[-1][1] != v else lastopp
             rec = r; pend = [r]
             continue
         pend.append(r)
+        if not same: lastopp = r
         if same:
             if brk is not None and brk['low'][2] < r[2]: brk['hadHigh'] = True
             continue
@@ -118,10 +128,10 @@ def count(A):
                 trends.append(dict(t=tf, side=v, ot=rec[2], op=rec[3]))
                 out.append(dict(t=rec[2], p=rec[3], txt='起点'))
                 out.append(dict(t=brk['low'][2], p=brk['low'][3], txt='1')); out.append(dict(t=lh[2], p=lh[3], txt='2'))
-                corr = lh; dref = lh; wave = 3; rec = r; pend = [r]; brk = None
+                corr = lh; dref = lh; wave = 3; rin = lastopp; rec = r; pend = [r]; brk = None
             else:
                 brk['low'] = r
-    globals()['STATE'] = dict(v=v, wave=wave, rec=rec, brk=brk, corr=corr, pend=pend, org=org)
+    globals()['STATE'] = dict(v=v, wave=wave, rec=rec, brk=brk, corr=corr, pend=pend, org=org, rin=rin, dref=dref)
     if rec is not None: out.append(dict(t=rec[2], p=rec[3], txt=str(wave) + '（途中）'))
     return out, trends
 

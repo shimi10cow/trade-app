@@ -25,7 +25,7 @@ for tf in ('W1','D1','H4'):
         rows=[{'tf':'W1','name':'週足','segs':segs(WS['W1'],a,b)}]
         if tf in ('D1','H4'): rows.append({'tf':'D1','name':'日足','segs':segs(WS['D1'],a,b)})
         if tf=='H4': rows.append({'tf':'H4','name':'4H','segs':segs(H4W[k],a,b)})
-        look.append({'id':f"EURUSD-DW{tf}-{d(c['brk'])}",'t':b,'s':1 if c['up'] else -1,'when':d(c['brk']),'kind':f"{TFJ[tf]}の波（{'続けて数えた' if c['kind']=='cont' else '数え直した'}）",
+        look.append({'id':f"EURUSD-DW{tf}-{d(c['brk'])}-b",'t':b,'s':1 if c['up'] else -1,'when':d(c['brk']),'kind':f"{TFJ[tf]}の波（{'続けて数えた' if c['kind']=='cont' else '数え直した'}）",
           'q':q,'text':TFJ[tf]+'の波の数え','items':[],'marks':[{'t':m['t'],'p':m['p'],'txt':short(m['txt'])} for m in ms],'lns':[],
           'pts':[{'k':'質問','c':[{'t':q,'s':'w'}]}],'band':{'end':b,'rows':rows},
           'ln':{'ta':b,'pa':0,'tb':b,'pb':0,'t0':b,'t1':b,'br':0,'pk':'-','tf':tf,'dow':True,'span':(b-a)//1440+3}})

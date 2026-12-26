@@ -35,7 +35,7 @@ for wa, wb in WIN:
           if P[1] == v and P[2] == s['rec'][2]: lab, kind = f'{up} {n}波', 'w'
           else:
               lo = min((q for q in s['pend'] if q[1] != v), key=lambda q: v * q[3], default=None)
-              if lo is not None and W.is_wave(s['rec'], lo, v): lab, kind = f'{up} {n + 1}波（調整）', 'c'
+              if lo is not None and W.wave_ok(s['rec'], lo, v, s['rin'], s['corr'], s['dref']): lab, kind = f'{up} {n + 1}波（調整）', 'c'
               else: lab, kind = f'{up} {n}波の小さい押し', 'w'
       else:
           b = s['brk']
