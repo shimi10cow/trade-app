@@ -16,9 +16,14 @@ for _tf in PT:
     for _r in PT[_tf]: _TFOF[id(_r)]=_tf
 for _tf in CT:
     for _r in CT[_tf]: _TFOF[id(_r)]=_tf
+# 12/26 (user: 「実体で越えた丸が全部ずれてる」): a line's points r[2], r[4] are bar START times (as the chart), J are bar END times, so the old lookup
+# put both points one bar early: the line read one bar ahead of the chart (a close above a rising line on the chart could count as below it).
+# LVFIX=1 values the line as the chart draws it. Off by default (the standard stays as it was until you decide).
+LVFIX=int(os.environ.get('LVFIX','0')); _BLM={'M15':15,'H1':60,'H4':240,'D1':1440}
 def lv_at(r,t):
-    J=_TFJ[_TFOF.get(id(r),'H4')]
-    a,b,k=J.searchsorted(r[2],'right')-1,J.searchsorted(r[4],'right')-1,J.searchsorted(t,'right')-1
+    tf_=_TFOF.get(id(r),'H4'); J=_TFJ[tf_]
+    if LVFIX: a,b,k=J.searchsorted(r[2]+_BLM[tf_]),J.searchsorted(r[4]+_BLM[tf_]),J.searchsorted(t,'right')-1
+    else: a,b,k=J.searchsorted(r[2],'right')-1,J.searchsorted(r[4],'right')-1,J.searchsorted(t,'right')-1
     return r[3]+(r[5]-r[3])*(k-a)/max(1,b-a) if b>a else r[5]
 S4=DW['H4']['st']; T4=SK['H4']
 def wstart(v,t):
