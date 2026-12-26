@@ -13,6 +13,7 @@ V=[('A','H1',{'DRM':'H1','DRMY':'0.2'},6,'ほぼ同じ安値（高値）を少�
    ('D','H1',{'SB':'H1'},4,'1 本の足の中だけの押しは、波にしない'),
    ('E','H4',{'RV':'H4','RVD':'0.3'},5,'押しの中で反対の目線が 3 まで行き、ダウの線の近くまで来たら、そこから数え直す'),
    ('F','H4',{'PK':'W1:1.9,D1:1.9,H4:1.8,H1:1.9'},5,'4 時間足のダウを少し細かく取る（1.9 → 1.8 ATR）')]
+AB={'A':'ダブルボトム','B':'1本の2点 少し','C':'1本の2点 なし','D':'1本の押し なし','E':'調整で数え直す','F':'4H 細かく'}
 GAP={'H1':3*1440,'H4':12*1440}; PRE={'H1':3*1440,'H4':14*1440}; POST={'H1':1.5*1440,'H4':6*1440}
 key=lambda m:(m['t'],m['vw'],m['txt'])
 # windows already answered (any DWV / DWN item)
@@ -56,9 +57,9 @@ for nm,tf,env,N,desc in V:
             pad={'H1':360,'H4':1440}[tf]; vj='買い' if v>0 else '売り'
             dif=f"{dh(t0)}" + (f"〜{dh(t1)}" if t1!=t0 else '')
             q=f"【案{nm}】{desc}"
-            look.append({'id':f'EURUSD-DWC{nm}-{tf}-{d(s0)}-{"B" if v>0 else "S"}','t':int(t1+pad),'s':v,'when':d(s0),'kind':f'{TFJ[tf]}（案{nm}）','q':q,'text':'今の数えと案の比較','items':[],
+            look.append({'id':f'EURUSD-DWC{nm}-{tf}-{d(s0)}-{"B" if v>0 else "S"}','t':int(t1+pad),'s':v,'when':d(s0),'kind':f'{TFJ[tf]}（比べる{nm}）','q':q,'text':'今の数えと案の比較','items':[],
               'marks':[{'t':m['t'],'p':m['p'],'txt':m['txt'],'vw':v} for m in ms],'ghost':gh,'ghostTag':'案','dif':[t0,t1],'chg':[{'t':m['t'],'p':m['p']} for m in ms if key(m) not in ka],'lns':[],
-              'pts':[{'k':'案'+nm,'c':[{'t':desc,'s':'w'}]},{'k':'目線','c':[{'t':vj+'だけ（違う所の起点から）'}]},{'k':'見方','c':[{'t':'「案に切り替え」で 今 ⇄ 案。黄色の輪＝違う点'}]},{'k':'違う所','c':[{'t':dif}]},{'k':'答え','c':[{'t':'どちらが自然か、下のボタンで'}]}],
+              'pts':[{'k':'案1','c':[{'t':'今の数え'}]},{'k':'案2','c':[{'t':desc,'s':'w'}]},{'k':'違う所','c':[{'t':dif}]}],'abName':AB[nm],
               'ln':{'ta':int(t1+pad),'pa':0,'tb':int(t1+pad),'pb':0,'t0':int(t1+pad),'t1':int(t1+pad),'br':0,'pk':'-','tf':tf,'dow':True,'span':max(2,int((t1+pad-s0)//1440)+2)}})
             print('  ', nm, vj, d(s0), '違う', dif, '今', len(ms), '案', len(gh))
 c=json.load(open(RV)) if os.path.exists(RV) else {}; c['look']=look; c['at']='2026-12-26'
