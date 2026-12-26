@@ -1,7 +1,7 @@
 # 12/26: the wide population (place + M15 trigger, 1354) — environment (wave position) × 根拠 × each standard filter. Stop only.
 import json, os, pandas as pd
 HERE = os.path.dirname(os.path.abspath(__file__))
-L = json.load(open(os.path.join(HERE, '..', 'results', 'wide', 'labels.json'))); yr = lambda t: pd.Timestamp(t * 60, unit='s').year
+L = json.load(open(os.path.join(HERE, '..', 'results', os.environ.get('WNAME', 'wide'), 'labels.json'))); yr = lambda t: pd.Timestamp(t * 60, unit='s').year
 h = lambda e, tf: (e['lab'][tf]['own'] or {}).get('n')
 def cells(X):
     if not X: return '0 | | | |'

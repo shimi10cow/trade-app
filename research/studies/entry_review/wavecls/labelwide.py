@@ -3,7 +3,7 @@
 import json, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, '..', 'waves'))
 import vnow, pagetime
-R = os.path.join(HERE, '..', 'results', 'wide')
+R = os.path.join(HERE, '..', 'results', os.environ.get('WNAME', 'wide'))
 F = ['BR', 'H1S', 'FX3', 'RUNW', 'RUNMAX', 'IMPX', 'CTR', 'OPP', 'LH', 'HZX']
 key = lambda e: (e['te'], e['v'])
 E = json.load(open(f'{R}/wide.json')); K = {f: {key(e) for e in json.load(open(f'{R}/{f}.json'))} for f in F}
