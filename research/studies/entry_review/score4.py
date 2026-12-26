@@ -2,7 +2,7 @@
 # inside the item; points before that are mid-count and not judged. 保留 (the user was unsure) is left out.
 import json, sys, unicodedata, pandas as pd
 SP='/tmp/claude-0/s/784052288241/scratchpad/long20/'; DB='/home/user/trade-app/research/studies/entry_review/db/'
-SNAP=[a for a in sys.argv[1:] if not a.startswith('-')] or ['20261226i']
+SNAP=[a for a in sys.argv[1:] if not a.startswith('-')] or ['20261226j']
 d=lambda t: pd.Timestamp(t*60,unit='s').strftime('%m-%d %H:%M')
 def load(f):
     out={}
@@ -13,15 +13,17 @@ def load(f):
         out[o['id']]=o
     return out
 num=lambda s: unicodedata.normalize('NFKC',str(s)).replace('（仮）','').replace('(仮)','').strip()
-L={it['id']:it for f in ['chk_dwv1.json','chk_dwv2.json','chk_dwv3.json','chk_dwv4.json','chk_dwv5.json'] for it in json.load(open(SP+f))['look']}
+L={it['id']:it for f in ['chk_dwv1.json','chk_dwv2.json','chk_dwv3.json','chk_dwv4.json','chk_dwv5.json','chk_dwv6.json'] for it in json.load(open(SP+f))['look']}
 objs=[]; notes={}
 for sn in SNAP:
     for o in load(f'areas_{sn}.jsonl').values(): objs+=[x for x in (o.get('data') or {}).get('objs',[]) if isinstance(x,dict)]
     for k,o in load(f'whynot_{sn}.jsonl').items(): notes[k]=(o.get('data') or {}).get('note')
-TOL={'W1':10080,'D1':2*1440,'H4':480}
+TOL={'W1':10080,'D1':2*1440,'H4':480,'H1':120}
 # said in the comment, not placed: H4 2016 「売りは 4 番の所を起点にしてカウントし直す」 → the sell seeds after it are replaced
-EXTRA={'EURUSD-DWV-H4-2016-10-15':[(-1,'起点','2016-11-09 11:00'),(-1,'1','2016-11-14 23:00'),(-1,'2','2016-11-15 15:00'),(-1,'3','2016-11-18 23:00'),(-1,'4','2016-11-22 15:00'),(-1,'5','2016-11-24 15:00')]}
-DROP={'EURUSD-DWV-H4-2016-10-15':lambda u: u[0]<0 and u[2]>=24644820}
+EXTRA={'EURUSD-DWV6-H4-2005-02-08':[(1,'3','2005-02-18 03:00'),(1,'4','2005-02-18 19:00'),(1,'5','2005-02-23 11:00'),(1,'6','2005-02-25 19:00'),(1,'7','2005-02-28 11:00')],   # 「3・4 をカウントしない、1 個ずつずらす」
+       'EURUSD-DWV-H4-2016-10-15':[(-1,'起点','2016-11-09 11:00'),(-1,'1','2016-11-14 23:00'),(-1,'2','2016-11-15 15:00'),(-1,'3','2016-11-18 23:00'),(-1,'4','2016-11-22 15:00'),(-1,'5','2016-11-24 15:00')]}
+DROP={'EURUSD-DWV6-H4-2005-02-08':lambda u: u[0]>0 and u[1] in ('3','4','5','6','7'),
+      'EURUSD-DWV-H4-2016-10-15':lambda u: u[0]<0 and u[2]>=24644820}
 HOLD={'EURUSD-DWV-D1-2012-08-01':{(1,'4')}}                              # user unsure (結果論かも / 10-03 でもいい)
 def fromstart(ms, a):
     # by view: drop points before the first 起点 / 1 inside the item
@@ -32,9 +34,9 @@ def fromstart(ms, a):
             if m[1] in ('起点','1'): ok=True
             if ok: out.append(m)
     return out
-MK={tf:json.load(open(SP+f'vwave_{tf}.json')) for tf in ('W1','D1','H4')}
+MK={tf:json.load(open(SP+f'vwave_{tf}.json')) for tf in ('W1','D1','H4','H1')}
 SUPER={'EURUSD-DWV-W1-2022-09-01','EURUSD-DWV-D1-2004-12-01','EURUSD-DWV-D1-2006-08-15','EURUSD-DWV3-D1-2006-10-13','EURUSD-DWV4-D1-2006-10-13','EURUSD-DWV4-H4-2017-06-20','EURUSD-DWV3-H4-2017-07-12',
-       'EURUSD-DWV2-D1-2011-05-04','EURUSD-DWV3-D1-2011-05-04','EURUSD-DWV-H4-2021-03-01','EURUSD-DWV3-D1-2018-02-16'}   # 12/26: re-answered under the nested count (DWV5, all 全部合ってる)   # answered again in a later item (DWV2): the later answer wins
+       'EURUSD-DWV2-D1-2011-05-04','EURUSD-DWV3-D1-2011-05-04','EURUSD-DWV-H4-2021-03-01','EURUSD-DWV3-D1-2018-02-16','EURUSD-DWV2-D1-2004-12-30','EURUSD-DWV-D1-2012-08-01'}   # 12/26: re-answered under the nested count (DWV5, all 全部合ってる)   # answered again in a later item (DWV2): the later answer wins
 V='-v' in sys.argv; tot=[0,0,0]; per={}
 for cid,it in L.items():
     if cid in SUPER: continue
