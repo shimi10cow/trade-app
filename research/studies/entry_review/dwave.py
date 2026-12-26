@@ -4,7 +4,7 @@
 # The trend flips only when: price closes below the 押し安値 (the correction low before the last record high),
 # then makes a lower high, then makes a new low below the low it made after the break.
 # If price makes a new record high before that new low, the count simply continues (no restart).
-import json, sys, pandas as pd
+import json, sys, os, pandas as pd
 SP = '/tmp/claude-0/s/784052288241/scratchpad'
 D = json.load(open(f'{SP}/review/data/dow_EURUSD_D1.json'))
 last = {}
@@ -21,6 +21,25 @@ m = pd.read_pickle(f'{SP}/EURUSD_long_server.pkl')
 d1 = m.resample('1D').agg({'o': 'first', 'h': 'max', 'l': 'min', 'c': 'last'}).dropna()
 # JST minute of a D1 bar = server day + 6h (checked: pivot 2003-08-01 06:00 JST = server 2003-08-01)
 d1t = (((d1.index - pd.Timestamp(0)) // pd.Timedelta('1min')) + 360).to_numpy()
+TF = os.environ.get('TF', 'D1'); BL = 1440
+if TF == 'W1':
+    # 12/26 (user): weekly first. A week = Monday..Sunday of the server day; its time = its first D1 bar (as the page builds it)
+    wk = ((d1t - 360) // 1440 + 3) // 7
+    g = pd.DataFrame({'t': d1t, 'o': d1.o.to_numpy(), 'h': d1.h.to_numpy(), 'l': d1.l.to_numpy(), 'c': d1.c.to_numpy(), 'w': wk}).groupby('w')
+    W = pd.DataFrame({'t': g.t.first(), 'o': g.o.first(), 'h': g.h.max(), 'l': g.l.min(), 'c': g.c.last()}).reset_index(drop=True)
+    sys.path.insert(0, '/home/user/trade-app/research/env_recognition'); import pivots as PV
+    ev = PV.pivot_events(W, start=10); T = W.t.to_numpy()
+    rows = [[e['id'], 1 if e['kind'] == 'hi' else -1, int(T[e['idx']]), e['price'], int(T[e['available_idx']])] for e in ev]
+    json.dump({'tf': 'W1', 'piv': rows, 'st': []}, open(f'{SP}/review/data/dow_EURUSD_W1.json', 'w'))
+    last = {}
+    for r in rows: last[r[0]] = r
+    P = sorted(last.values(), key=lambda r: r[2]); A = []
+    for r in P:
+        if A and A[-1][1] == r[1]:
+            if (r[1] > 0 and r[3] > A[-1][3]) or (r[1] < 0 and r[3] < A[-1][3]): A[-1] = r
+            continue
+        A.append(r)
+    d1 = W.set_index('t')[['o', 'h', 'l', 'c']]; d1t = T; BL = 10080
 d1c = d1.c.to_numpy()
 def first_close_beyond(t0, t1, lvl, side):
     # first D1 close below lvl (side<0) / above lvl (side>0) with bar time in [t0, t1]
@@ -60,7 +79,7 @@ def count(A):
             if same: rec = r; pend = [r]
             continue
         if same and v * (r[3] - rec[3]) > 0:                 # new record
-            if brk: out.append(dict(t=r[2], p=r[3], txt='押し安値を割ったが高値更新 → 数え直さない')); brk = None
+            if brk: out.append(dict(t=r[2], p=r[3], txt=('押し安値を割ったが高値更新 → 数え直さない' if v > 0 else '戻り高値を超えたが安値更新 → 数え直さない'))); brk = None
             lo = min((q for q in pend if q[1] != v), key=lambda q: v * q[3], default=None)
             if lo is not None and is_wave(rec, lo, v):
                 out.append(dict(t=rec[2], p=rec[3], txt=str(wave))); out.append(dict(t=lo[2], p=lo[3], txt=str(wave + 1)))
@@ -75,13 +94,13 @@ def count(A):
         ref = dref if dref is not None else org
         if brk is None:
             if v * (r[3] - ref[3]) < 0:
-                tb = first_close_beyond(rec[2], r[2] + 1440, ref[3], -v)
-                if tb is not None: brk = dict(t=tb, low=r, hadHigh=False); out.append(dict(t=tb, p=ref[3], txt='押し安値を割った（まだ数え直さない）'))
+                tb = first_close_beyond(rec[2], r[2] + BL, ref[3], -v)
+                if tb is not None: brk = dict(t=tb, low=r, hadHigh=False); out.append(dict(t=tb, p=ref[3], txt=('押し安値を割った（まだ数え直さない）' if v > 0 else '戻り高値を超えた（まだ数え直さない）')))
         elif v * (r[3] - brk['low'][3]) < 0:
             if brk['hadHigh']:
                 out.append(dict(t=rec[2], p=rec[3], txt=str(wave)))
                 lh = max((q for q in pend if q[1] == v and q[2] > brk['low'][2]), key=lambda q: v * q[3])
-                tf = first_close_beyond(lh[2], r[2] + 1440, brk['low'][3], -v) or r[2]
+                tf = first_close_beyond(lh[2], r[2] + BL, brk['low'][3], -v) or r[2]
                 v = -v
                 out.append(dict(t=tf, p=brk['low'][3], txt=('下降に確定（安値更新）' if v < 0 else '上昇に確定（高値更新）')))
                 trends.append(dict(t=tf, side=v, ot=rec[2], op=rec[3]))
@@ -95,6 +114,6 @@ def count(A):
 
 out, trends = count(A)
 out.sort(key=lambda o: o['t'])
-json.dump(dict(marks=out, trends=trends), open(f'{SP}/long20/dwave.json', 'w'), ensure_ascii=False)
+json.dump(dict(marks=out, trends=trends), open(f'{SP}/long20/dwave' + ('' if TF == 'D1' else '_' + TF) + '.json', 'w'), ensure_ascii=False)
 for o in out[:60]: print(pd.Timestamp(o['t'] * 60, unit='s').strftime('%Y-%m-%d'), round(o['p'], 5), o['txt'])
 print(len(out), 'marks', len(trends), 'trends')

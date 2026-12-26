@@ -4,7 +4,7 @@ d=json.load(open(f'{SP}/long20/dwave.json')); M=d['marks']; T=d['trends']
 HOLD={2008,2015,2020}
 def jm(y,mo=1,da=1): return int((pd.Timestamp(y,mo,da)-pd.Timestamp(0))//pd.Timedelta('1min'))+540
 def ds(t): return (pd.Timestamp(t*60,unit='s')).strftime('%m-%d')
-short=lambda s: '割れ（数え直さない）' if s.startswith('押し安値を割った（') else '高値更新→続けて数える' if s.startswith('押し安値を割ったが') else '下降に確定' if s.startswith('下降に確定') else '上昇に確定' if s.startswith('上昇に確定') else s
+short=lambda s: '割れ（数え直さない）' if s.startswith('押し安値を割った（') or s.startswith('戻り高値を超えた（') else '高値更新→続けて数える' if s.startswith('押し安値を割ったが') else '安値更新→続けて数える' if s.startswith('戻り高値を超えたが') else '下降に確定' if s.startswith('下降に確定') else '上昇に確定' if s.startswith('上昇に確定') else s
 look=[]
 last=M[-1]['t']
 for y in range(2003,2027):
@@ -28,6 +28,23 @@ for y in range(2003,2027):
                            {'t':'押し安値を終値で割っても、戻り高値をつけてもう一度安値を更新するまでは数え直さない。その前に高値を更新したら続けて数える（12/26 の決まり）','s':'g'}]},
              {'k':'この年','c':[{'t':head,'s':'g'}]+rows}],
       'ln':{'ta':t,'pa':0,'tb':t,'pb':0,'t0':t,'t1':t,'br':0,'pk':'-','tf':'D1','dow':True,'span':(t-jm(y,1,1))//1440+8}})
+dW=json.load(open(f'{SP}/long20/dwave_W1.json')); MW=dW['marks']; TW=dW['trends']
+wl=[]
+for y0,y1 in [(2003,2007),(2009,2014),(2016,2019),(2021,2026)]:
+    a,b=jm(y0),jm(y1+1); ms=[m for m in MW if a<=m['t']<b]
+    t=min(jm(y1,12,31)+23*60,last+1440*7)
+    rows=[{'t':f"{pd.Timestamp(m['t']*60,unit='s').strftime('%Y-%m-%d')}　{m['p']:.5f}　{m['txt']}",'s':'w' if m['txt'][0].isdigit() else 'b'} for m in ms]
+    tr=[x for x in TW if x['t']<=a]; cur=tr[-1] if tr else TW[0]
+    head=(f"{y0} 年の始め：週足 {'上昇' if cur['side']>0 else '下降'}（起点 {pd.Timestamp(cur['ot']*60,unit='s').strftime('%Y-%m-%d')} {cur['op']:.5f}）" if tr else 'データの始め（2003-05）から最初のトレンドが決まるまでは数えていない')
+    wl.append({'id':f'EURUSD-DWW{y0}_{y1}','t':t,'s':1,'when':f'{y0}〜{y1}','kind':f'週足の波 {y0}〜{y1}',
+      'q':f'【週足の波 {y0}〜{y1}】自動で数えた週足の波の番号。番号・起点・数え直しが合っているか見てください。','text':'週足の波の数え','items':[],
+      'marks':[{'t':m['t'],'p':m['p'],'txt':short(m['txt'])} for m in ms],'lns':[],
+      'pts':[{'k':'質問','c':[{'t':f'【週足の波 {y0}〜{y1}】番号・起点・数え直しが合っているか。違う所は点を動かす・消す・足すで直して、ボタンで理由を','s':'w'}]},
+             {'k':'決まり','c':[{'t':'日足と同じ数え方を週足の足で：山谷は週足の 1.9 ATR7。押しが週足の20MA の 0.3 ATR 以内まで来て、高値から 3 本以上かかった時だけ調整の波として数える','s':'g'},
+                           {'t':'押し安値を終値で割っても、戻り高値をつけてもう一度安値を更新するまでは数え直さない（12/26 の決まり）','s':'g'}]},
+             {'k':'この期間','c':[{'t':head,'s':'g'}]+rows}],
+      'ln':{'ta':t,'pa':0,'tb':t,'pb':0,'t0':t,'t1':t,'br':0,'pk':'-','tf':'W1','dow':True,'span':(t-jm(y0,1,1))//1440+20}})
+look=wl+look
 c=json.load(open(f'{SP}/review/data/check_EURUSD.json'))
 import os
 if not os.path.exists(f'{SP}/long20/look_before_dw.json'): json.dump(c['look'],open(f'{SP}/long20/look_before_dw.json','w'),ensure_ascii=False)
