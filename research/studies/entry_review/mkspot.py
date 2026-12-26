@@ -4,8 +4,8 @@ SP='/tmp/claude-0/s/784052288241/scratchpad'
 exec(open(f'{SP}/long20/mkdw.py').read().split('look=[]')[0])   # jm, short, HOLD
 P=json.load(open(f'{SP}/long20/spots.json'))
 MK={'W1':json.load(open(f'{SP}/long20/dwave_W1.json'))['marks'],'D1':json.load(open(f'{SP}/long20/dwave.json'))['marks'],'H4':json.load(open(f'{SP}/long20/dwave_H4.json'))['marks']}
-WS={'W1':json.load(open(f'{SP}/long20/wstate_W1.json')),'D1':json.load(open(f'{SP}/long20/wstate_D1.json'))}
-H4W=json.load(open(f'{SP}/long20/wstate_H4_win.json'))
+WS={'W1':json.load(open(f'{SP}/long20/wstate_W1_aim.json')),'D1':json.load(open(f'{SP}/long20/wstate_D1_aim.json'))}
+H4W=json.load(open(f'{SP}/long20/wstate_H4_win_aim.json'))
 TFJ={'W1':'週足','D1':'日足','H4':'4時間足'}
 def segs(S,a,b):
     out=[]
