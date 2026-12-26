@@ -1,4 +1,7 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}
+/* 12/26 (user): parts not used any more, hidden (the records and the code stay) */
+#selBox,#listBox,#rpEnd,#oldBtn{display:none!important}
+</style></head><body>
 <title>エントリーエリアの振り返り</title>
 <meta name="claude:search" content="FX のチャートを過去から 1 本ずつ再生し、入りたかった所に印と線を付けて理由を記録する振り返りページ。自動のダウ表示、根拠のボタン、チェック表、印のない所に「なぜ入らない」を書く欄がある。暗い色のチャート画面。">
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -104,7 +107,7 @@ button{cursor:pointer}button.on{background:#0e7490;border-color:var(--acc)}
 .cc-main{position:relative;flex:1;min-width:0}.cc-main canvas{display:block;width:100%;touch-action:none;border-radius:10px;background:#0b1220}
 .cc-ohlc{position:absolute;left:6px;top:4px;font:11px ui-monospace,Menlo,monospace;color:#cbd5e1;background:#0b1220cc;border-radius:6px;padding:1px 6px;pointer-events:none;white-space:nowrap;max-width:calc(100% - 76px);overflow:hidden;text-overflow:ellipsis}
 .cc-pop{display:flex;flex-wrap:nowrap;align-items:center;gap:4px;min-height:34px;margin:0 0 4px;padding:2px 4px;border:1px solid #334155;border-radius:10px;background:#0f172a;overflow-x:auto;scrollbar-width:none;white-space:nowrap}
-.cc-pop::-webkit-scrollbar{display:none}.cc-pop .cc-pe{color:#64748b;font-size:12px;padding:0 6px}
+.cc-pop:empty{display:none}.cc-pop::-webkit-scrollbar{display:none}.cc-pop .cc-pe{color:#64748b;font-size:12px;padding:0 6px}
 .cc-pop button{flex:0 0 auto;border:0;border-radius:7px;background:#1e293b;color:#e2e8f0;font-size:13px;padding:5px 9px;cursor:pointer}.cc-pop button.del{color:#f87171}
 .cc-qd{position:absolute;width:24px;height:24px;padding:0;border:1px solid #7f1d1d;border-radius:6px;background:#1f0f14ee;color:#f87171;font-size:13px;line-height:22px;cursor:pointer;z-index:3}
 .cc-qd[hidden]{display:none}
@@ -120,7 +123,7 @@ button{cursor:pointer}button.on{background:#0e7490;border-color:var(--acc)}
     const ohlc = document.createElement('div'); ohlc.className = 'cc-ohlc'; main.appendChild(ohlc);
     // 2026-12-19 (user): the selected object's buttons in one fixed row above the chart (not on the line: it was in the way when dragging)
     const pop = document.createElement('div'); pop.className = 'cc-pop'; wrap.parentNode.insertBefore(pop, wrap);
-    const POP0 = '<span class="cc-pe">線を選ぶと、ここで 時間足の色・固定・複製・削除 ができます</span>'; pop.innerHTML = POP0;
+    const POP0 = '';   // 12/26 (user): no explanation row; the row shows only while a line is selected pop.innerHTML = POP0;
     const qd = document.createElement('button'); qd.className = 'cc-qd'; qd.textContent = '🗑'; qd.title = '削除'; qd.hidden = true; main.appendChild(qd);
     qd.addEventListener('click', e => { e.stopPropagation(); const d = pop.querySelector('[data-p="del"]'); d && d.click(); });
     qd.addEventListener('pointerdown', e => e.stopPropagation());
@@ -142,7 +145,7 @@ button{cursor:pointer}button.on{background:#0e7490;border-color:var(--acc)}
       const h = H();
       bar.innerHTML = TOOLS.map(([m, ic, tt]) => `<button data-m="${m}" class="${C.mode === m ? 'on' : ''}" title="${tt}">${ic}</button>`).join('') +
         `<span class="sep"></span><button data-a="mag" class="${C.magnet ? 'on' : ''}" title="マグネット（高値・安値・始値・終値に吸い付く）">🧲</button>` +
-        `<button data-a="undo" ${h.hist.length ? '' : 'disabled'} title="元に戻す (Ctrl+Z)">↶</button><button data-a="redo" ${h.redo.length ? '' : 'disabled'} title="やり直す (Ctrl+Y)">↷</button>` +
+        (host.onHist ? (host.onHist(h.hist.length, h.redo.length), '') : `<button data-a="undo" ${h.hist.length ? '' : 'disabled'} title="元に戻す (Ctrl+Z)">↶</button><button data-a="redo" ${h.redo.length ? '' : 'disabled'} title="やり直す (Ctrl+Y)">↷</button>`) +
         `<button data-a="in" title="拡大">＋</button><button data-a="out" title="縮小">－</button><button data-a="home" title="最初の位置へ">⌂</button>`;
     }
     bar.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
@@ -425,7 +428,7 @@ button{cursor:pointer}button.on{background:#0e7490;border-color:var(--acc)}
   </div><div class="row" id="rpBar"><button id="rpOn" title="押してからチャート上の開始位置を押す（縦線）">▶ リプレイ</button><button id="rpCont" hidden title="前回止めた所から再開">続きから</button>
     <span id="rpCtl" hidden><button data-rs="-1" title="1 本戻る（今の時間足）">◀ 1本</button><button data-rs="1" title="1 本進める（今の時間足）">1本 ▶</button><button data-rh="4" title="4 時間進める">H4 ▶</button><button data-rh="24" title="1 日進める">1日 ▶</button>
     <b id="rpNow" style="font-variant-numeric:tabular-nums"></b><button id="rpEnd" title="選んだ線を、この時点で役目が終わった線にする（記録は残る）">選んだ線を終わりに</button></span>
-    <button id="ptlBtn" title="推進TL と調整TL を自動で表示：日足・H4・H1・M15 を全部いっしょに。線は、両方の点をダウの山谷として認識できる一番上の時間足の色（その時点で生きている線だけ。割れた線は点線で少し残して消す）。線をタップすると自分の線になり、動かせる">TL（自動）</button><button id="oldBtn" title="最初に押した時より前に引いた線（線・帯・エリア・決済）を隠す。消してはいない（もう一度押すと出る）">前の線を隠す</button><button id="dowBtn" title="今見ている時間足のダウ（山谷と押し安値・戻り高値）を自動で表示">ダウ（自動）</button></div>
+    <button id="ptlBtn" title="推進TL と調整TL を自動で表示：日足・H4・H1・M15 を全部いっしょに。線は、両方の点をダウの山谷として認識できる一番上の時間足の色（その時点で生きている線だけ。割れた線は点線で少し残して消す）。線をタップすると自分の線になり、動かせる">TL（自動）</button><button id="undoBtn" title="元に戻す (Ctrl+Z)">↶ 戻す</button><button id="redoBtn" title="やり直す (Ctrl+Y)">↷ 進める</button><button id="oldBtn" title="最初に押した時より前に引いた線（線・帯・エリア・決済）を隠す。消してはいない（もう一度押すと出る）">前の線を隠す</button><button id="dowBtn" title="今見ている時間足のダウ（山谷と押し安値・戻り高値）を自動で表示">ダウ（自動）</button></div>
   <canvas id="cv"></canvas><div class="st" id="range"></div></div>
   <div class="side" style="display:flex;flex-direction:column;gap:10px;min-width:0">
     <div class="card" id="lookBox"><h2>見てほしい所（<span id="lookCnt">0</span>）</h2>
@@ -516,6 +519,7 @@ const lnOnly = () => S.rp.on && S.lookSel && S.lookSel.ln;
 const alive = l => (S.alt && l.src === 'dw' && S.lookSel && l.chk === S.lookSel.id) ? false : lnOnly() ? (!l.no && (l.pk === S.lookSel.ln.pk || l.id === S.lookSel.ln.uid || (l.chk && l.chk === S.lookSel.id))) : l.no ? false : (S.hideOld && S.hideBefore && OLDT.includes(l.type) && String(l.at || '') < S.hideBefore) ? false : S.rp.on ? (l.rt != null && l.rt <= S.rp.t && (l.rend == null || l.rend > S.rp.t)) : l.rend == null;
 const chart = ChartCore.create($('cv'), {
   key: () => S.sym + '|' + S.tf, bars, tf: () => S.tf, lines: objs, hist: () => (S.hist[S.sym] = S.hist[S.sym] || {}),
+  onHist: () => {},   // 12/26: undo / redo live above the chart (#undoBtn, #redoBtn), not in the left toolbar
   focus: () => S.focus, vis: alive, tap: (t, q) => rpTap(t) || dwTap(t, q) || lkTap(q) || ptlTap(q), overlay: (x, G) => { drawPtl(x, G); drawDow(x, G); drawPick(x, G); drawLook(x, G); drawTurns(x, G); if (S.rp.on) return; drawEA(x, G); drawPair(x, G); drawNew(x, G); drawZone(x, G); }, softDelete: l => { if (l.src === 'dw') { l.no = ChartCore.nowJ(); return true; } if (l.src !== 'ptl' && l.src !== 'ctl') return false; l.no = ChartCore.nowJ(); if (S.rp.on) l.not = S.rp.t; return true; }, changed: () => { rpStamp(); stamp(); saveSoon(); renderSel(); renderList(); },
   picked: k => { S.pick = k; renderSel(); renderList(); dwSync(); }, empty: () => S.data[S.sym] ? 'データなし' : 'チャートを読み込み中…'});
 // ---------------------------------------------------------------- replay (2026-12-21, user)
@@ -579,7 +583,8 @@ $('ptlBtn').onclick = () => { S.ptlOn = !S.ptlOn; try { localStorage.setItem('pt
 ptlBtns();
 function oldBtns() { $('oldBtn').classList.toggle('on', S.hideOld); $('oldBtn').textContent = S.hideOld ? '前の線を隠し中（' + S.hideBefore.slice(5) + ' より前）' : '前の線を隠す'; }
 $('oldBtn').onclick = () => { S.hideOld = !S.hideOld; if (S.hideOld && !S.hideBefore) S.hideBefore = ChartCore.nowJ(); try { localStorage.setItem('hideOld', S.hideOld ? '1' : '0'); localStorage.setItem('hideBefore', S.hideBefore); } catch (er) {} oldBtns(); renderList(); chart.draw(); };
-oldBtns();
+S.hideOld = false; oldBtns();   // 12/26 (user): 前の線を隠す is not used any more (button hidden, always off)
+$('undoBtn').onclick = () => chart.undo(); $('redoBtn').onclick = () => chart.redo();
 function drawPtl(x, G) { if (!S.ptlOn || lnOnly()) return; if (!(S.sym in S.ptl)) { loadPtl(S.sym); return; } const D = S.ptl[S.sym]; if (!D) return;
   const now = S.rp.on ? S.rp.t : G.toT(G.W - G.padR), R = G.W - G.padR; S.ptlVis = [];
   const took = new Set(objs().filter(o => o.src === 'ptl' || o.src === 'ctl').map(o => o.pk));       // auto lines the user has taken over, or deleted as not needed (12/24: kept with l.no so they stay hidden and count as 使わなかった)
@@ -721,7 +726,10 @@ function drawLook(x, G) { const L = S.lookSel; if (!L || (S.rp.on && L.t > S.rp.
       x.beginPath(); x.arc(px, py, 10, 0, 7); x.stroke(); if (L.ghostTag) x.font = 'bold 11px sans-serif'; x.fillText(tg + m.txt, px - 8, py + dy + (m.vw < 0 ? 6 : 0)); }
     x.setLineDash([]); }
   if (L.id.includes('-DW') && !S.alt) { x.lineWidth = 2.5; for (const o of objs()) { if (o.src !== 'dw' || o.chk !== L.id || o.no) continue; const px = G.tx(o.t1), py = G.Y(o.p1); x.strokeStyle = o.vw < 0 ? '#3b82f6' : '#ef4444'; x.lineWidth = 2.5; x.beginPath(); x.arc(px, py, 7, 0, 7); x.stroke(); } x.lineWidth = 1; }
-  if (!L.id.includes('-DW')) (L.marks || []).forEach((m, mi) => { if (S.rp.on && m.t > S.rp.t) return; const px = G.tx(m.t), py = G.Y(m.p); if (px < 0 || px > G.W - G.padR) return;
+  if (!L.id.includes('-DW')) (L.marks || []).forEach((m, mi) => { if (S.rp.on && m.t > S.rp.t) return; if (m.tf && m.tf !== S.tf) return; const px = G.tx(m.t), py = G.Y(m.p); if (px < 0 || px > G.W - G.padR) return;
+    // 12/26 (user): the wave count of the TF on show (m.tf), from its latest start: a small number at the pivot, buy view red, sell view blue
+    if (m.w) { const mc = m.vw < 0 ? '#3b82f6' : '#ef4444'; x.fillStyle = mc; x.beginPath(); x.arc(px, py, 3.5, 0, 7); x.fill(); x.font = 'bold 13px sans-serif'; const tw = x.measureText(m.txt).width;
+      x.fillText(m.txt, px - tw / 2, m.hl > 0 ? py - 9 : py + 20); return; }
     const mc = m.vw < 0 ? '#3b82f6' : '#ef4444'; x.strokeStyle = mc; x.lineWidth = 3; x.beginPath(); x.arc(px, py, 13, 0, 7); x.stroke(); x.lineWidth = 1;
     x.font = 'bold 13px sans-serif'; const w = x.measureText(m.txt).width + 10, ty = (mi % 2 ? py + 20 : py - 38) < 4 ? py + 20 : mi % 2 ? py + 20 : py - 38; x.fillStyle = mc; x.fillRect(px - w / 2, ty, w, 19); x.fillStyle = '#fff'; x.fillText(m.txt, px - w / 2 + 5, ty + 14); });
   // 2026-12-24 (user): the automatic reading drawn on the chart — ● wave start, ▲n start of M15 leg n, × the lower high that ended a leg

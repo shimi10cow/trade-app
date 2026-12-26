@@ -26,10 +26,14 @@ for e in L:
     for g in grounds(v, t0, x, a4):
         if g[0] != 'tl': continue
         r = g[3]; tf = g[1].split()[-1]; J, Hh_, Hl_, Hc_ = tfbars(tf)
-        k0, k1 = J.searchsorted(r[2], 'right'), J.searchsorted(t0, 'right') - 1
+        # 12/26 fix: the line's points are bar START times (as the chart); J are bar END times. cand_v7's lv_at matches r[2] against J and so
+        # sits one bar early (a close above the line on the chart could count as a break). Here the line is valued as the chart draws it.
+        BLm = {'H1': 60, 'H4': 240, 'D1': 1440}[tf]; ia, ib = J.searchsorted(r[2] + BLm), J.searchsorted(r[4] + BLm)
+        lvp = lambda k: r[3] + (r[5] - r[3]) * (k - ia) / max(1, ib - ia)
+        k0, k1 = ia + 1, J.searchsorted(t0, 'right') - 1
         xc = xw = xd = 0; out_ = False; dmax = 0.0; brk = []
         for k in range(k0, k1):
-            lv = lv_at(r, int(J[k])); bc = v * (Hc_[k] - lv) < 0; bw = v * ((Hl_ if v > 0 else Hh_)[k] - lv) < 0
+            lv = lvp(k); bc = v * (Hc_[k] - lv) < 0; bw = v * ((Hl_ if v > 0 else Hh_)[k] - lv) < 0
             far = (Hh_ if v > 0 else Hl_)[k]; bd = v * (far - lv) < 0          # the whole candle beyond the line
             if bc and not out_: xc += 1; brk.append(int(J[k]))
             if bw and not bc: xw += 1
