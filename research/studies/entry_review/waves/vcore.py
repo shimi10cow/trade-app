@@ -21,6 +21,13 @@ def params(TF):
     W3V = float(os.environ.get('W3V', '0.9' if TF == 'D1' else '1.0'))
     BX = float(os.environ.get('BX', '0')) if TF in os.environ.get('BXTF', 'H4') else 0
     KB = float(os.environ.get('KB', '0.3'))
+    DRM = TF in os.environ.get('DRM', '-').split(',')       # keep the Dow line when the record is only the same wave (double bottom)
+    DRMY = float(os.environ.get('DRMY', '0.5'))
+    RV = TF in os.environ.get('RV', '-').split(',')         # restart when the opposite view reaches 3 inside the pullback
+    RVD = float(os.environ.get('RVD', '99'))                  # RV only when that low comes within RVD ATR of the Dow line
+    NE = float(os.environ.get('NE', '0')) if TF in os.environ.get('NETF', 'H1').split(',') else 0   # near-equal double top / bottom (ATR)
+    NEK = os.environ.get('NEK', '0') == '1'; NEL = os.environ.get('NEL', '0') == '1'
+    SB = TF in os.environ.get('SB', '-').split(',')         # a pullback made inside one single bar is not a wave
     return {k: v for k, v in locals().items() if k not in ('E',)}
 def views(W, A, hmarks, now=None, B=None):
     TF = W.TF; g = params(TF); globals().update(g); atr = W.atr; di = W.di
@@ -44,6 +51,9 @@ def views(W, A, hmarks, now=None, B=None):
             omark = dict(t=p[2], p=p[3], txt='起点', vw=d); out.append(omark)
         for p in A:
             if p[1] == -d:
+                if p[0] in RVF.get(d, {}) and rec is not None and rec[2] <= RVF[d][p[0]] and org is not None and p[0] != org[0] \
+                   and d * (p[3] - (dowref or org)[3]) < RVD * atr[di(p[2])]:
+                    out.append(dict(t=rec[2], p=rec[3], txt=str(n), vw=d)); restart(p); continue
                 if p[0] in FORCE[d] and org is not None and p[0] != org[0]:
                     if rec is not None: out.append(dict(t=rec[2], p=rec[3], txt=str(n), vw=d))
                     restart(p); continue
@@ -59,7 +69,7 @@ def views(W, A, hmarks, now=None, B=None):
                     out.append(dict(t=rec[2], p=rec[3], txt='1', vw=d)); out.append(dict(t=p1[2], p=p1[3], txt='2', vw=d)); restart(p); continue
                 if p1 is None: p1 = p
                 lastopp = p
-                lo = p if lo is None or d * (p[3] - lo[3]) < 0 else lo
+                lo = p if lo is None or d * (p[3] - lo[3]) < (-NE * atr[di(p[2])] if NEL else 0) else lo
                 ref = (corr or org) if TF == 'W1' else (dowref or org)
                 # 12/26 (user, D1 2005-04-21): a break that is not much beyond the 戻り高値 does not end the view (BX ATR on the close)
                 if d * (p[3] - ref[3]) < 0 and fcb(rec[2], p[2] + W.BL, ref[3] - d * BX * atr[di(p[2])], -d):
@@ -75,6 +85,12 @@ def views(W, A, hmarks, now=None, B=None):
                 ih = p; continue
             ih = None
             a = atr[di(p[2])]
+            if NE and d * (p[3] - rec[3]) < NE * a:
+                # 12/26 (user H1 2005-03-15 「ダブルボトムみたいな形…普通に 4 波」, H1 2011-03-23): a new extreme only just past the record is a
+                # double top / bottom: the same wave, and the swing between is not the Dow line
+                if not NEK: rec = p
+                continue
+            dowref0 = dowref
             if (lastopp if DR else lo) is not None: dowref = lastopp if DR else lo        # 12/26 (H4 2016): Dow 押し安値 = the swing just before the record, not the deepest
             # FK (finer swings, off by default): the Dow 押し安値 is the last finer swing low between that swing and this record, if higher
             if B and dowref is not None:
@@ -83,12 +99,14 @@ def views(W, A, hmarks, now=None, B=None):
             # 12/26 (user H4 2005-02-16: 「ローソク足 1 本で高値安値を見ているのは外したい」): a pullback made inside one bar (high → low
             # in 1 bar) followed by only a small push (< KS ATR) is not a wave
             short = lo is not None and MB and (lo[2] - rec[2]) < MB * W.BL and d * (p[3] - rec[3]) < KS * a
+            short = short or (SB and lo is not None and lo[2] == rec[2])   # 12/26 (user H1 2011-03-23 17:00: 「一本で高値安値はやりすぎ」)
             deep = lo is not None and KD and (n == 1 or KDN) and d * (rec[3] - lo[3]) >= KD * a       # 12/26 (W1 2018 / 2023): a deep pullback counts even if the next push is small
             w3 = W3C and n == 3 and oddp and d * (rec[3] - oddp[-1]) < W3V * a  # agreed: wave 3 must go ≥1 ATR past wave 1, else it goes on
             if lo is None or short or (d * (p[3] - rec[3]) < KA * a and not deep) or w3 or (TF == 'W1' and not W.is_wave(rec, lo, d)) \
                or (OV and len(oddp) >= 1 and n == 3 and d * (lo[3] - oddp[-1]) < 0):
                 # not clearly a new wave, or (12/26, user W1 2018 / 2023) a pullback back into the previous impulse's range (Elliott: 4 can't
                 # overlap 1): the same wave goes on
+                if DRM and lo is not None and d * (p[3] - rec[3]) < DRMY * a: dowref = dowref0   # 12/26 (user H1 2005-03-15 「ダブルボトム」): a new extreme only just past the record keeps the Dow line
                 rec = p; lo = None; lastopp = None; p1 = None; continue
             if corr is not None and d * (lo[3] - corr[3]) < KB * a:
                 # pullback back to the same place (or deeper) as the last one: one correction — move the even wave there
@@ -107,12 +125,22 @@ def views(W, A, hmarks, now=None, B=None):
                 nxt = next((x for x in o[i + 1:] if x['txt'] == '起点' or x['txt'].startswith('3')), None)
                 if nxt is None or nxt['txt'] == '起点': m['txt'] += '（仮）'
         return o
+    RVF = {}
+    if RV:
+        # 12/26 (user H4 2024-02 「4 時間レベルの調整が入っているので、そこを起点に 1 から」, H4 2019-11 「ダウもう転換」): the opposite
+        # view's wave 3 (a lower high and a lower low) inside this view's pullback restarts this view from that low
+        AID = {(x[2], x[1]): x[0] for x in A}
+        for v in (1, -1):
+            o = None; RVF[-v] = {}
+            for m in count(v):
+                if m['txt'] == '起点': o = m['t']
+                elif m['txt'] == '3' and o is not None and (m['t'], v) in AID: RVF[-v][AID[(m['t'], v)]] = o
     M = sorted(count(1) + count(-1), key=lambda m: m['t'])
     if getattr(W, 'CONV', False):
         import pagetime
         for m in M: m['t'] = pagetime.page_t(m['t'])
     CFG = dict(TF=TF, pivots=f"{os.environ.get('PK') or 'page Dow files'} ATR7, PIVFIX={os.environ.get('PIVFIX', '0')}", NB=W.NB, MAX=W.MAX, KA=KA, KB=KB, OV=OV, DR=DR, R2=R2, RT=RT, KD=KD, KDN=KDN, W3C=W3C, W3V=W3V,
-               BX=BX, BIG=BIG, MB=MB, KR=KR, NEST=NEST, NESTAT=NESTAT, HTF=HTF)
+               BX=BX, BIG=BIG, MB=MB, KR=KR, DRM=DRM, RV=RV, SB=SB, NE=NE, NEK=NEK, NEL=NEL, NEST=NEST, NESTAT=NESTAT, HTF=HTF)
     return M, CFG
 def known(rows, now, BL):
     # pivots as known at `now`: each pivot's last row confirmed by then (r[4] = the open of the bar whose close makes it known,

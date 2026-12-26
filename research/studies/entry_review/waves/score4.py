@@ -3,7 +3,7 @@
 import json, sys, unicodedata, pandas as pd
 import os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import paths
 SP=paths.OUT+'/'; RS=paths.RES+'/'; DB=paths.DB+'/'
-SNAP=[a for a in sys.argv[1:] if not a.startswith('-')] or ['20261226k']
+SNAP=[a for a in sys.argv[1:] if not a.startswith('-')] or ['20261226m']
 d=lambda t: pd.Timestamp(t*60,unit='s').strftime('%m-%d %H:%M')
 def load(f):
     out={}
@@ -25,7 +25,9 @@ EXTRA={'EURUSD-DWV6-H4-2005-02-08':[(1,'3','2005-02-18 03:00'),(1,'4','2005-02-1
        'EURUSD-DWV-H4-2016-10-15':[(-1,'起点','2016-11-09 11:00'),(-1,'1','2016-11-14 23:00'),(-1,'2','2016-11-15 15:00'),(-1,'3','2016-11-18 23:00'),(-1,'4','2016-11-22 15:00'),(-1,'5','2016-11-24 15:00')]}
 DROP={'EURUSD-DWV6-H4-2005-02-08':lambda u: u[0]>0 and u[1] in ('3','4','5','6','7'),
       'EURUSD-DWV-H4-2016-10-15':lambda u: u[0]<0 and u[2]>=24644820}
-HOLD={'EURUSD-DWV-D1-2012-08-01':{(1,'4')}}                              # user unsure (結果論かも / 10-03 でもいい)
+HOLD={'EURUSD-DWV-D1-2012-08-01':{(1,'4')}}
+# 12/26: the same place answered again in a later item (DWV8, after the Dow fix): inside the later item's span the later answer wins
+LATER={'EURUSD-DWV6-H1-2005-03-02':'EURUSD-DWV8-H1-2005-03-11','EURUSD-DWV6-H1-2019-01-15':'EURUSD-DWV8-H1-2019-01-22','EURUSD-DWV2-H4-2024-02-02':'EURUSD-DWV8-H4-2024-02-14'}                              # user unsure (結果論かも / 10-03 でもいい)
 def fromstart(ms, a):
     # by view: drop points before the first 起点 / 1 inside the item
     out=[]
@@ -45,6 +47,8 @@ for cid,it in L.items():
     if not mine and not notes.get(cid): continue                         # not looked at
     tf=cid.split('-')[2]; a=int((pd.Timestamp(it['when'])-pd.Timestamp(0))//pd.Timedelta('1min')); b=it['t']
     U=[(x.get('vw',1),num(x['note']),x['t1']) for x in mine]
+    if cid in LATER:
+        nw=L[LATER[cid]]; na=int((pd.Timestamp(nw['when'])-pd.Timestamp(0))//pd.Timedelta('1min')); U=[u for u in U if not na<=u[2]<=nw['t']]; b=min(b,na-1)
     U=[u for u in U if not DROP.get(cid,lambda u:False)(u)]+[(v,t,int((pd.Timestamp(s)-pd.Timestamp(0))//pd.Timedelta('1min'))) for v,t,s in EXTRA.get(cid,[])]
     U=[u for u in fromstart(U,a) if (u[0],u[1]) not in HOLD.get(cid,set())]
     M=[(m['vw'],num(m['txt']),m['t']) for m in MK[tf] if a-TOL[tf]<=m['t']<=b and '途中' not in m['txt']]

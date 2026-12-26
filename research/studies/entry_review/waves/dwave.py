@@ -42,7 +42,7 @@ if TF == 'W1':
     g = pd.DataFrame({'t': d1t, 'o': d1.o.to_numpy(), 'h': d1.h.to_numpy(), 'l': d1.l.to_numpy(), 'c': d1.c.to_numpy(), 'w': wk}).groupby('w')
     W = pd.DataFrame({'t': g.t.first(), 'o': g.o.first(), 'h': g.h.max(), 'l': g.l.min(), 'c': g.c.last()}).reset_index(drop=True)
     sys.path.insert(0, os.path.join(paths.ER, '..', '..', 'env_recognition')); import pivots as PV
-    ev = (__import__('pivfix').pivot_events if os.environ.get('PIVFIX') == '1' else PV.pivot_events)(W, start=10); T = W.t.to_numpy()
+    ev = (__import__('pivfix').pivot_events if (os.environ.get('PIVFIX') == '1' and TF in os.environ.get('PFTF', 'W1,D1,H4,H1').split(',')) else PV.pivot_events)(W, start=10); T = W.t.to_numpy()
     rows = [[e['id'], 1 if e['kind'] == 'hi' else -1, int(T[e['idx']]), e['price'], int(T[e['available_idx']])] for e in ev]
     json.dump({'tf': 'W1', 'piv': rows, 'st': []}, open(f'{paths.OUT}/dow_EURUSD_W1.json', 'w'))
     last = {}
@@ -79,7 +79,8 @@ if PK and TF != 'W1':
     if PKC:
         pc = X.c.shift(1); tr = pd.concat([X.h - X.l, (X.h - pc).abs(), (X.l - pc).abs()], axis=1).max(axis=1)
         a50 = tr.rolling(50, min_periods=7).mean().to_numpy(); a7 = np.where(np.isnan(a50), a7, np.minimum(a7, float(PKC) * a50))
-    ev = (__import__('pivfix').pivot_events if os.environ.get('PIVFIX') == '1' else PV.pivot_events)(X, start=10, th=float(PK) * a7)
+    __import__('pivfix').TH = float(PK); __import__('pivfix').Y = float(os.environ.get('PFY', '0')) if TF in os.environ.get('PFYTF', 'H4,H1').split(',') else 0.0
+    ev = (__import__('pivfix').pivot_events if (os.environ.get('PIVFIX') == '1' and TF in os.environ.get('PFTF', 'W1,D1,H4,H1').split(',')) else PV.pivot_events)(X, start=10, th=float(PK) * a7)
     ROWS = [[e['id'], 1 if e['kind'] == 'hi' else -1, int(d1t[e['idx']]), e['price'], int(d1t[e['available_idx']])] for e in ev]
     last = {}
     for r in ROWS: last[r[0]] = r
