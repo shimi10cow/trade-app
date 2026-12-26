@@ -728,7 +728,7 @@ function drawLook(x, G) { const L = S.lookSel; if (!L || (S.rp.on && L.t > S.rp.
   if (L.id.includes('-DW') && !S.alt) { x.lineWidth = 2.5; for (const o of objs()) { if (o.src !== 'dw' || o.chk !== L.id || o.no) continue; const px = G.tx(o.t1), py = G.Y(o.p1); x.strokeStyle = o.vw < 0 ? '#3b82f6' : '#ef4444'; x.lineWidth = 2.5; x.beginPath(); x.arc(px, py, 7, 0, 7); x.stroke(); } x.lineWidth = 1; }
   if (!L.id.includes('-DW')) (L.marks || []).forEach((m, mi) => { if (S.rp.on && m.t > S.rp.t) return; if (m.tf && m.tf !== S.tf) return; const px = G.tx(m.t), py = G.Y(m.p); if (px < 0 || px > G.W - G.padR) return;
     // 12/26 (user): the wave count of the TF on show (m.tf), from its latest start: a small number at the pivot, buy view red, sell view blue
-    if (m.w) { const mc = m.vw < 0 ? '#3b82f6' : '#ef4444'; x.fillStyle = mc; x.beginPath(); x.arc(px, py, 3.5, 0, 7); x.fill(); x.font = 'bold 13px sans-serif'; const tw = x.measureText(m.txt).width;
+    if (m.w) { const mc = m.vw < 0 ? '#93c5fd' : '#fca5a5'; /* 12/26 (user): lighter than the Dow points, same hue */ x.fillStyle = mc; x.beginPath(); x.arc(px, py, 3.5, 0, 7); x.fill(); x.font = 'bold 13px sans-serif'; const tw = x.measureText(m.txt).width;
       x.fillText(m.txt, px - tw / 2, m.hl > 0 ? py - 9 : py + 20); return; }
     const mc = m.vw < 0 ? '#3b82f6' : '#ef4444'; x.strokeStyle = mc; x.lineWidth = 3; x.beginPath(); x.arc(px, py, 13, 0, 7); x.stroke(); x.lineWidth = 1;
     x.font = 'bold 13px sans-serif'; const w = x.measureText(m.txt).width + 10, ty = (mi % 2 ? py + 20 : py - 38) < 4 ? py + 20 : mi % 2 ? py + 20 : py - 38; x.fillStyle = mc; x.fillRect(px - w / 2, ty, w, 19); x.fillStyle = '#fff'; x.fillText(m.txt, px - w / 2 + 5, ty + 14); });
