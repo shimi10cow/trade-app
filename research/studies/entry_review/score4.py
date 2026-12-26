@@ -2,7 +2,7 @@
 # inside the item; points before that are mid-count and not judged. 保留 (the user was unsure) is left out.
 import json, sys, unicodedata, pandas as pd
 SP='/tmp/claude-0/s/784052288241/scratchpad/long20/'; DB='/home/user/trade-app/research/studies/entry_review/db/'
-SNAP=[a for a in sys.argv[1:] if not a.startswith('-')] or ['20261226g']
+SNAP=[a for a in sys.argv[1:] if not a.startswith('-')] or ['20261226h']
 d=lambda t: pd.Timestamp(t*60,unit='s').strftime('%m-%d %H:%M')
 def load(f):
     out={}
@@ -13,7 +13,7 @@ def load(f):
         out[o['id']]=o
     return out
 num=lambda s: unicodedata.normalize('NFKC',str(s)).replace('（仮）','').replace('(仮)','').strip()
-L={it['id']:it for f in ['chk_dwv1.json','chk_dwv2.json','chk_dwv3.json'] for it in json.load(open(SP+f))['look']}
+L={it['id']:it for f in ['chk_dwv1.json','chk_dwv2.json','chk_dwv3.json','chk_dwv4.json'] for it in json.load(open(SP+f))['look']}
 objs=[]; notes={}
 for sn in SNAP:
     for o in load(f'areas_{sn}.jsonl').values(): objs+=[x for x in (o.get('data') or {}).get('objs',[]) if isinstance(x,dict)]
@@ -33,7 +33,7 @@ def fromstart(ms, a):
             if ok: out.append(m)
     return out
 MK={tf:json.load(open(SP+f'vwave_{tf}.json')) for tf in ('W1','D1','H4')}
-SUPER={'EURUSD-DWV-W1-2022-09-01','EURUSD-DWV-D1-2004-12-01','EURUSD-DWV-D1-2006-08-15'}   # answered again in a later item (DWV2): the later answer wins
+SUPER={'EURUSD-DWV-W1-2022-09-01','EURUSD-DWV-D1-2004-12-01','EURUSD-DWV-D1-2006-08-15','EURUSD-DWV3-D1-2006-10-13'}   # answered again in a later item (DWV2): the later answer wins
 V='-v' in sys.argv; tot=[0,0,0]; per={}
 for cid,it in L.items():
     if cid in SUPER: continue
