@@ -1,4 +1,4 @@
-"""Start クロック on the MT5 terminal of one account:  py -m mt5_ea.clock.main_clock   (env as mt5_ea/live/main_live.py)
+"""Start クロック on the MT5 terminal of one account:  py -m mt5_ea.clock.main_clock   (env as mt5_ea/live/main_live.py; demo and real account: one process each)
 
 Reads the settings the live EA keeps on disk (EA_CONFIG_FILE, refreshed from the app every 5 minutes; Telegram /stop writes there too).
 Own files: CLOCK_STATE_FILE, CLOCK_LOG_FILE and an outbox of its own (set EA_OUTBOX_DB to a file of its own).
@@ -38,8 +38,9 @@ def background(h, gas):
 
 
 def main():
-    from mt5_ea.clock.clock import Clock, KEYS, load_json, to_utc
+    from mt5_ea.clock.clock import Clock, KEYS, Settings, to_utc
     from mt5_ea.live import gas
+    from mt5_ea.live.alerts import _single_instance
     from mt5_ea.live.broker import MT5Broker
     kind = os.getenv('EA_ACCOUNT_KIND', 'demo'); cfg_file = os.environ['EA_CONFIG_FILE']
     logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(message)s', force=True,
@@ -47,16 +48,21 @@ def main():
     b = MT5Broker(); a = b.account(); lock = os.getenv('EA_LIVE_LOGIN', '').strip()
     if lock and str(a['login']) != lock: raise SystemExit(f'account {a["login"]} is not EA_LIVE_LOGIN {lock}: refusing to run')
     if (kind == 'live') == (a.get('trade_mode') == 0): raise SystemExit(f'EA_ACCOUNT_KIND={kind} does not fit this account: refusing to run')
-    if kind == 'live' and os.getenv('CLOCK_ALLOW_LIVE') != '1': raise SystemExit('クロックは、まだデモ口座だけです')
-    config = lambda: load_json(cfg_file, {})
+    if not lock: raise SystemExit('EA_LIVE_LOGIN is not set: refusing to run')
+    state = Path(os.getenv('CLOCK_STATE_FILE') or HERE / f'clock_state_{kind}.json'); only = _single_instance(state.with_suffix('.lock'))   # noqa: F841 (held for life)
+    if only is None: print('この口座のクロックはもう動いています', flush=True); raise SystemExit(3)
+    alive = state.with_suffix('.alive')
+    config = Settings(cfg_file)
 
     def note(k, t):
         logging.info('[%s] %s', k, t); c = {**dict(notifySignal=True, notifyEntry=True, notifyExit=True, notifyError=True), **(config().get('notify') or {})}
         (telegram.error(t, c) if k == 'error' else telegram.send(k, t, c))
-    h = Clock(b, config, os.getenv('CLOCK_STATE_FILE') or HERE / 'clock_state.json', kind, note, gas.enqueue)
+    h = Clock(b, config, state, kind, note, gas.enqueue)
     logging.info('clock started: account %s, %d EA-symbol pairs, running=%s', a['login'], len(KEYS), h.running()); last = 0.0
     threading.Thread(target=background, args=(h, gas), daemon=True).start()
     while True:
+        try: alive.touch()                                  # the watcher restarts a clock whose loop has hung (file older than 5 minutes)
+        except OSError: pass
         try:
             if not b.connected():
                 logging.warning('MT5 connection lost'); b.reconnect(a['login']); time.sleep(10); continue

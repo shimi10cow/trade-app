@@ -49,7 +49,26 @@ def load_json(p, default):
 
 
 def save_json(p, x):
-    t = Path(str(p) + '.tmp'); t.write_text(json.dumps(x, ensure_ascii=False, indent=1, default=str), encoding='utf-8'); t.replace(p)
+    tmp = Path(str(p) + '.tmp'); tmp.write_text(json.dumps(x, ensure_ascii=False, indent=1, default=str), encoding='utf-8')
+    for i in range(20):                       # Windows: the rename fails while another process has the file open for a moment
+        try: tmp.replace(p); return
+        except PermissionError:
+            if i == 19: raise
+            time.sleep(0.05)
+
+
+class Settings:
+    """The app settings the live EA keeps in a file. Read once a second at most; a read that fails (the file is being written) keeps the last good
+    settings for 10 seconds, after that nothing is on."""
+    def __init__(self, path): self.path, self.x, self.good, self.tried = path, {}, -1e9, -1e9
+
+    def __call__(self):
+        t = time.monotonic()
+        if t - self.tried >= 0.9:
+            self.tried = t; x = load_json(self.path, None)
+            if isinstance(x, dict): self.x, self.good = x, t
+        return self.x if t - self.good < 10 else {}
+
 
 
 def to_utc(t):

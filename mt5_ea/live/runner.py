@@ -144,7 +144,12 @@ def load_json(p, default):
 
 
 def save_json(p, x):
-    tmp = Path(str(p) + '.tmp'); tmp.write_text(json.dumps(x, ensure_ascii=False, indent=1, default=str), encoding='utf-8'); tmp.replace(p)
+    tmp = Path(str(p) + '.tmp'); tmp.write_text(json.dumps(x, ensure_ascii=False, indent=1, default=str), encoding='utf-8')
+    for i in range(20):                       # Windows: the rename fails while another process has the file open for a moment
+        try: tmp.replace(p); return
+        except PermissionError:
+            if i == 19: raise
+            time.sleep(0.05)
 
 
 class Runner:
@@ -168,8 +173,8 @@ class Runner:
 
     def emergency_stop(self):
         """Telegram /stop: no new orders from now on (positions keep their server-side stops). Also written to the app."""
-        self.config = dict(self.config, running=False); save_json(self.config_file, self.config)
-        self.state['tg_stop'] = True; self.save()
+        self.config = dict(self.config, running=False); self.state['tg_stop'] = True
+        save_json(self.config_file, self.config); self.save()
         self._push_stop()
 
     def _push_stop(self):

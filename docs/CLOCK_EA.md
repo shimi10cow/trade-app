@@ -23,12 +23,19 @@
 ## テスト
 `CLOCK_BARS=<1 分足の parquet の場所> python -m mt5_ea.clock.tests.test_clock`（祝日・発注・先読みなし・模擬運転）
 
-## デスクトップ（PC）への依頼（デモ口座だけ）
-1. **控え**：更新の前に `%USERPROFILE%\TradeEA_data` を丸ごと日付つきの別フォルダへコピーし、今の commit 番号も控える。`EA_*` の環境変数の控えには合言葉が入るので、PC の中だけに置き、GitHub やチャットに出さない。プログラムの控えは GitHub の `backup/before-clock-merge-20261227`（クロックを入れる前）
-2. **更新**：いつもの「新EA 更新」で最新の main にする（動いているデモと本番の両方が一度止まって再起動する。テクニカルは、損失を 2 通りで確かめられない時に注文しない変更だけが入る）
-3. **起動の仕組み**：デモだけ、`py -m mt5_ea.clock.main_clock` を見張りつきで動かす（落ちたら再起動、二重起動なし）。デモの起動・停止・更新のボタンと一緒に動く・止まるようにする
-   - 環境変数はデモのテクニカルと同じ：`EA_ACCOUNT_KIND=demo`・`EA_LIVE_LOGIN`・`EA_MT5_PATH`・`EA_CONFIG_FILE`・`EA_GAS_URL`・`EA_GAS_KEY`・Telegram
-   - クロック専用にするもの：`EA_OUTBOX_DB=clock_outbox_demo.sqlite3`・`CLOCK_STATE_FILE=clock_state_demo.json`・`CLOCK_LOG_FILE=clock_demo.log`（どれも `TradeEA_data` の中）
-4. **確認**：ログに `clock started` が出る／エラーが続かない／FX 9 ペアと US100 の M15 が 230 日分取れる／PC の時計が合っている／US100 の最小ロット・`Asia/Tokyo` などの時間帯が使える。アプリが停止の間は注文が出ないこと
-5. **ロットの確認（注文は出ない）**：クロックを動かす前に、同じ環境変数で `py -m mt5_ea.clock.check_lots` を実行し、「クロック すべて OK」と「テクニカル すべて OK」の両方が出ること。最後に出る秒数（価格データ・注文の準備・PC の時計）も、市場が動いている時に見る。NG が 1 件でもあれば動かさず、出力を全部ユーザーに渡す
-6. **本番では起動しない**（`CLOCK_ALLOW_LIVE` は設定しない）
+## デスクトップ（PC）への依頼（デモと本番の両方）
+1. **控え**：更新の前に `%USERPROFILE%\TradeEA_data` を丸ごと日付つきの別フォルダへコピーし、今の commit 番号も控える。合言葉が入るファイルは PC の外に出さない。プログラムの控えは GitHub の `backup/before-clock-merge-20261227`（クロックを入れる前）
+2. **更新**：「新EA 更新」で最新の main にする（デモと本番の両方が一度止まって再起動する）。`start_live_ea.ps1` の変更は、次に START した時から効く
+3. **ロットの確認（注文は出ない）**：市場が動いている時間に、デモと本番それぞれの `EA_ACCOUNT_KIND`・`EA_LIVE_LOGIN`・`EA_MT5_PATH`・`EA_CONFIG_FILE` で `py -m mt5_ea.clock.check_lots`。「クロック すべて OK」と「テクニカル すべて OK」の両方が出ること。NG が 1 件でもあれば、その口座のクロックは起動しない
+4. **起動の仕組み**：`start_live_ea.ps1` の見張り役が、テクニカルの `main_live` と並べて `py -m mt5_ea.clock.main_clock` を子として動かす（デモと本番で 1 つずつ）
+   - 環境変数はその口座のテクニカルと同じ。クロック専用にするもの：`EA_OUTBOX_DB=clock_outbox_{demo|live}.sqlite3`・`CLOCK_STATE_FILE=clock_state_{demo|live}.json`・`CLOCK_LOG_FILE=clock_{demo|live}.log`（どれも `TradeEA_data` の中）。**`EA_OUTBOX_DB` の変更がテクニカルの側に残らないこと**
+   - 片方が落ちたら、落ちた方だけ起動し直す（もう片方は止めない）。MT5 が閉じた時は両方を止めて、MT5 → 両方の順に起動し直す
+   - `clock_state_{demo|live}.alive` はクロックが動いている間ずっと更新される。起動から 10 分たっていて 5 分以上更新が無ければ、固まっているのでクロックだけ起動し直す
+   - STOP・更新・ウィンドウの × で、クロックも一緒に止まる。終了コード 3 は「もう動いている」
+   - 裁量の通知・方向性・MT5 取り込みのプログラムと起動のしかたは変えない
+5. **起動後の確認**（デモ・本番）：`clock started` が出る／エラーが続かない／python が口座ごとに `main_live` 1 つと `main_clock` 1 つだけ／STOP で両方消えて START で両方戻る／クロックだけ終了させるとクロックだけ戻る／裁量の通知の窓と方向性の更新が今までどおり動く
+
+## 一緒に動くもの
+- クロックの番号は 790000〜。テクニカル（770000〜）と予約（780000）は、互いのポジションを見ない・閉じない
+- アプリの設定ファイルは、テクニカルが書いてクロックが読む。全体停止と Telegram の停止は両方に効く
+- 口座は共通なので、有効証拠金・10% 半分・証拠金の余力は、両方の損益を合わせた額で決まる
