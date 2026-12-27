@@ -810,4 +810,5 @@
   - ここに 1時間 7 波から先の切り：149 件（25%）が消え、残り 1765 件 33%（偶 35・奇 32）。
   - 表を作り直した：`results/wave_ownopp_wide_tlc.md`・`wave_target_wide_tlc.md`・`wave_ground_wide_tlc.md`。以後はこれを使う。
 - **12/27 あなた「OK、両方標準にしてください」** → CONFLO=1・TLAFTER=1 を STD_ENV.sh と runwide.sh に入れた。1時間 n≥7 の切りは `wavecls/stdcut.py`（labels から）。今の基準は wide_tlc/wide_std.json（1765 件、33%）。EA・アプリは変えていない。
+- **12/27 あなた「一旦表作り直しといて」** → 今の基準（1765 件）を `results/wide_std/`（wide.json・labels.json）に置き、表を作り直した：`results/wave_ownopp_wide_std.md`・`wave_target_wide_std.md`・`wave_ground_wide_std.md`。以後の表はこれを使う。
 
