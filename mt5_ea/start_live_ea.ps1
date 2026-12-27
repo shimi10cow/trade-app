@@ -1,6 +1,7 @@
 ﻿# Start the new live EA for one account kind (demo | live) and keep it running (2026-10-24).
 # This window is the watcher: it restarts the EA if it stops, restarts MT5 if MT5 closes, and keeps the PC awake.
 # Closing this window (or STOP_LIVE_EA_*.bat) stops the EA. Open positions keep their stop-loss on the MT5 server.
+# 2026-12-27: also keeps the clock EA (mt5_ea.clock.main_clock) running next to it, one per account (docs/CLOCK_EA.md).
 param([string]$Kind = "demo")
 $ErrorActionPreference = "Stop"
 Set-Location (Split-Path -Parent $PSScriptRoot)        # repository folder (mt5_ea's parent)
@@ -35,8 +36,17 @@ function Say([string]$text, [string]$color = "Gray") {
     Add-Content -Path $watchLog -Value $line -Encoding UTF8
 }
 
+# The clock EA has files of its own (given to the clock process only, see Start-Program)
+$clockEnv = @{
+    EA_OUTBOX_DB     = Join-Path $data ("clock_outbox_{0}.sqlite3" -f $Kind)
+    CLOCK_STATE_FILE = Join-Path $data ("clock_state_{0}.json" -f $Kind)
+    CLOCK_LOG_FILE   = Join-Path $data ("clock_{0}.log" -f $Kind)
+}
+$clockAlive = Join-Path $data ("clock_state_{0}.alive" -f $Kind)   # touched every second by a healthy clock
+$clockOff = Join-Path $data ("clock_off_{0}.txt" -f $Kind)         # while this file exists the clock is not started (lots check not passed)
+
 # Keep old logs small: move a log over 20 MB aside (one old copy is kept)
-foreach ($f in @($env:EA_LOG_FILE, $watchLog)) {
+foreach ($f in @($env:EA_LOG_FILE, $watchLog, $clockEnv.CLOCK_LOG_FILE)) {
     if ((Test-Path $f) -and (Get-Item $f).Length -gt 20MB) { Move-Item $f ($f + ".1") -Force }
 }
 
@@ -84,27 +94,63 @@ if ($Kind -eq "demo" -and $env:EA_ALERTS_AUTO -ne "0") {
     if (Test-Path $alertsBat) { Start-Process cmd.exe -ArgumentList "/c", "`"$alertsBat`"" -WorkingDirectory $PSScriptRoot; Say "discretionary alerts window started (closes by itself if one is already running)" Cyan }
 }
 
-$wait = 30
+# The two programs of this account. Each one is restarted on its own; the other keeps running.
+$programs = @(
+    [pscustomobject]@{ Name = "the EA"; Module = "mt5_ea.live.main_live"; Env = @{}; OffFile = $null; AliveFile = $null; Proc = $null; Started = $null; Wait = 30; Next = [datetime]::MinValue; Stale = 0; ToldOff = $false }
+    [pscustomobject]@{ Name = "the clock"; Module = "mt5_ea.clock.main_clock"; Env = $clockEnv; OffFile = $clockOff; AliveFile = $clockAlive; Proc = $null; Started = $null; Wait = 30; Next = [datetime]::MinValue; Stale = 0; ToldOff = $false }
+)
+
+function Start-Program($p) {
+    Say ("starting {0}" -f $p.Name) Cyan
+    $saved = @{}
+    foreach ($n in @($p.Env.Keys)) { $saved[$n] = [Environment]::GetEnvironmentVariable($n); [Environment]::SetEnvironmentVariable($n, $p.Env[$n]) }
+    try {
+        $p.Started = Get-Date; $p.Stale = 0
+        $p.Proc = Start-Process py -ArgumentList "-m", $p.Module -NoNewWindow -PassThru
+        $null = $p.Proc.Handle                                # keep the handle so the exit code can be read later
+    } finally {
+        foreach ($n in @($saved.Keys)) { [Environment]::SetEnvironmentVariable($n, $saved[$n]) }    # never leaks into the other program
+    }
+}
+
+function Stop-Program($p) {
+    if ($p.Proc -and -not $p.Proc.HasExited) { taskkill /T /F /PID $p.Proc.Id | Out-Null; $p.Proc.WaitForExit(10000) | Out-Null }
+    $p.Proc = $null; $p.Next = [datetime]::MinValue
+}
+
+# True when the program has run for 10 minutes and its sign of life is over 5 minutes old, seen twice in a row (so waking the PC from sleep does not count)
+function Is-Hung($p) {
+    if (-not $p.AliveFile -or ((Get-Date) - $p.Started).TotalMinutes -lt 10) { return $false }
+    $f = Get-Item $p.AliveFile -ErrorAction SilentlyContinue
+    if ($f -and ((Get-Date) - $f.LastWriteTime).TotalMinutes -lt 5) { $p.Stale = 0; return $false }
+    $p.Stale++
+    return ($p.Stale -ge 2)
+}
+
 while ($true) {
-    Ensure-Mt5
-    Say "starting the EA" Cyan
-    $started = Get-Date; $mt5Closed = $false
-    $ea = Start-Process py -ArgumentList "-m", "mt5_ea.live.main_live" -NoNewWindow -PassThru
-    $null = $ea.Handle                                        # keep the handle so the exit code can be read later
-    while (-not $ea.HasExited) {
-        Start-Sleep 20
-        if (-not (Mt5Running)) {
-            Say "MT5 closed: restarting MT5 and the EA" Yellow
-            taskkill /T /F /PID $ea.Id | Out-Null
-            $mt5Closed = $true
-            break
+    if (-not (Mt5Running)) {
+        if ($programs | Where-Object { $_.Proc }) { Say "MT5 closed: restarting MT5 and both programs" Yellow }
+        foreach ($p in $programs) { Stop-Program $p }
+        Ensure-Mt5
+    }
+    foreach ($p in $programs) {
+        if ($p.Proc -and $p.Proc.HasExited) {
+            # A run that lasted over 10 minutes resets the wait; quick failures wait longer each time (up to 5 minutes)
+            if (((Get-Date) - $p.Started).TotalMinutes -gt 10) { $p.Wait = 30 } else { $p.Wait = [Math]::Min($p.Wait * 2, 300) }
+            Say ("{0} stopped (exit {1}): starting again in {2} s" -f $p.Name, $p.Proc.ExitCode, $p.Wait) Yellow
+            $p.Proc = $null; $p.Next = (Get-Date).AddSeconds($p.Wait)
+        } elseif ($p.Proc -and (Is-Hung $p)) {
+            Say ("{0} shows no sign of life for 5 minutes: restarting it" -f $p.Name) Yellow
+            Stop-Program $p
+        }
+        if (-not $p.Proc -and (Get-Date) -ge $p.Next) {
+            if ($p.OffFile -and (Test-Path $p.OffFile)) {
+                if (-not $p.ToldOff) { Say ("{0} is not started while {1} exists" -f $p.Name, (Split-Path -Leaf $p.OffFile)) Yellow; $p.ToldOff = $true }
+                continue
+            }
+            $p.ToldOff = $false
+            Start-Program $p
         }
     }
-    $ea.WaitForExit(10000) | Out-Null
-    if ($mt5Closed) { continue }                              # restart MT5 right away (top of the loop)
-    $code = if ($ea.HasExited) { $ea.ExitCode } else { "?" }
-    # A run that lasted over 10 minutes resets the wait; quick failures wait longer each time (up to 5 minutes)
-    if (((Get-Date) - $started).TotalMinutes -gt 10) { $wait = 30 } else { $wait = [Math]::Min($wait * 2, 300) }
-    Say ("the EA stopped (exit {0}): starting again in {1} s" -f $code, $wait) Yellow
-    Start-Sleep $wait
+    Start-Sleep 10
 }
