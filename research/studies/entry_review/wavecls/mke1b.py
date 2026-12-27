@@ -13,9 +13,9 @@ import pandas as pd
 ER = '/home/user/trade-app/research/studies/entry_review'; SPD = '/tmp/claude-0/s/784052288241/scratchpad'
 yr = lambda t: pd.Timestamp(int(t) * 60, unit='s').year; HO = (2008, 2015, 2020)
 dts = lambda t: pd.Timestamp(int(t) * 60, unit='s').strftime('%m-%d %H:%M')
-E = json.load(open(f'{ER}/results/wide_e1d/wide.json'))
+W_ = os.environ.get('E1DIR', 'wide_e1d'); E = json.load(open(f'{ER}/results/{W_}/wide.json'))
 LOG = {}; PRE = {}
-for fn_ in glob.glob(f'{SPD}/wide_e1d/wide_*_diag.json'):
+for fn_ in glob.glob(f'{SPD}/{W_}/wide_*_diag.json'):
     d_ = json.load(open(fn_))
     for r in d_['log']: LOG[(r['te'], r['v'])] = r
     PRE.update(d_['pre'])
@@ -77,4 +77,4 @@ for i, ((e, pre, d), kind) in enumerate(sorted(pick, key=lambda p: p[0][0]['te']
     x['pts'] = pts
     x['id'] = f"EURUSD-WE2-{pd.Timestamp(int(e['te']) * 60, unit='s').strftime('%Y-%m-%d-%H%M')}"; x['q'] = x['text'] = x['kind'] = kind
     out.append(x)
-json.dump(out, open(f'{ER}/results/chk_e1b_20261227.json', 'w'), ensure_ascii=False); print('出す', len(out))
+json.dump(out, open(f'{ER}/results/' + os.environ.get('E1OUT', 'chk_e1b_20261227.json'), 'w'), ensure_ascii=False); print('出す', len(out))
