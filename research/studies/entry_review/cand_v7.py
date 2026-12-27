@@ -377,7 +377,7 @@ def episodes(viewf,name,a,b):
     E=[]; v_end={1:-1e9,-1:-1e9}
     for i in range(MJ.searchsorted(a),MJ.searchsorted(b)):
         t=int(MJ[i])
-        if i%4: continue
+        if i%4 and not TOUCH15: continue   # 12/27 TOUCH15=1 (user: 「15分ごとに確認してなかったのがマジで欠陥」): look for a touch on every M15 bar, not once an hour
         for v in (1,-1):
             if t<v_end[v] or (VIEW not in('any','rule2') and viewf(name,t) not in (v,2)) or (VIEW=='rule2' and not _ok2(v,t)): continue   # 12/25: VIEW=any = no view gate, both sides
             a4=A4[HJ.searchsorted(t,'right')-1]; x=(Ml if v>0 else Mh)[i-3:i+1]; x=x.min() if v>0 else x.max()
@@ -402,7 +402,7 @@ def episodes(viewf,name,a,b):
             E.append(e)
             if not (TRIG==7 and e['trig']=='時間切れ'): v_end[v]=te+60   # 12/25: a touch that never triggered does not block the next touch for 2 days
     return E
-NEWEP=int(os.environ.get('NEWEP','0')); E1FIRST=int(os.environ.get('E1FIRST','0')); FIRST={}; SKIP=[]; WHY=['']; E1DIAG=int(os.environ.get('E1DIAG','0')); LOG=[]
+NEWEP=int(os.environ.get('NEWEP','0')); E1FIRST=int(os.environ.get('E1FIRST','0')); FIRST={}; SKIP=[]; WHY=['']; E1DIAG=int(os.environ.get('E1DIAG','0')); TOUCH15=int(os.environ.get('TOUCH15','0')); LOG=[]
 E_=[]; USED.clear()
 VIEW=os.environ.get('VIEW','u')
 if VIEW=='any': pass   # 12/25: u = your view (from marks), h4 = the H4 Dow, v1 = view_v1.json (H4 Dow + waits)
