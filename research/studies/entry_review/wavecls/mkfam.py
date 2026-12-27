@@ -9,8 +9,8 @@ os.environ.update(BRF='0', H1S='0', FX='2', M15TL='0')
 exec(open('mkfull.py').read().split("K=json.load(open('std.json'))")[0])
 sys.path.insert(0, '/home/user/trade-app/research/studies/entry_review/waves')
 import vnow, pagetime, pandas as pd
-ER = '/home/user/trade-app/research/studies/entry_review'
-C = {(e['te'], e['v']): e for e in json.load(open(f'{ER}/results/wide_lv/wide.json'))}
+ER = '/home/user/trade-app/research/studies/entry_review'; WB = os.environ.get('WB', 'wide_lv')   # 12/27: the base population folder
+C = {(e['te'], e['v']): e for e in json.load(open(f'{ER}/results/{WB}/wide.json'))}
 X = json.load(open(f'{ER}/results/tl_family.json'))
 DWF = {tf: json.load(open(f'review/data/dow_EURUSD_{tf}.json')) for tf in ('M15', 'H1', 'H4', 'D1')}
 yr = lambda t: pd.Timestamp(t * 60, unit='s').year

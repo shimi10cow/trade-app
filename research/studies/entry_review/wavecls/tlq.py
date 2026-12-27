@@ -7,8 +7,8 @@ for kv in open('/home/user/trade-app/research/studies/entry_review/STD_ENV.sh').
     k, v = kv.split('='); os.environ[k] = v
 os.environ.update(BRF='0', H1S='0', FX='2', M15TL='0')
 exec(open('mkfull.py').read().split("K=json.load(open('std.json'))")[0])
-ER = '/home/user/trade-app/research/studies/entry_review'
-L = json.load(open(f'{ER}/results/wide_nt/labels.json')); C = {(c['te'], c['v']): c for c in json.load(open(f'{ER}/results/wide_nt/wide.json'))}
+ER = '/home/user/trade-app/research/studies/entry_review'; WB = os.environ.get('WB', 'wide_lv')   # 12/27: the base population folder
+L = json.load(open(f'{ER}/results/{WB}/labels.json')); C = {(c['te'], c['v']): c for c in json.load(open(f'{ER}/results/{WB}/wide.json'))}
 BAR = {'H1': (H1J, None), 'H4': (HJ, None)}
 import numpy as np
 H1h = None

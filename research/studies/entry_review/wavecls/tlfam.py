@@ -1,7 +1,7 @@
 # 12/27 (user: 「最初、角度が緩い水平に近めのラインで引いていた。トレンドが伸びた。角度を急にした。その急なやつをブレイクしてきた。じゃあ角度緩い方に
 # ぶつかった。これをエントリーすべきかはケースバイケース。この判定をしたい。急なやつをブレイクしてきた点を次のラインの引く対象にしていいのかは、
 # 転換が起きているか（ABC や 1・2・3 波）かな。全体設計して」 → 「OK、それで作って」).
-# Stage 1 of that design: name every 推進TL touch of the wide population (standard = LVFIX=1, M15TL=0, results/wide_lv/).
+# Stage 1 of that design: name every 推進TL touch of the wide population (standard = LVFIX=1, M15TL=0, results/{WB}/).
 #   pos   立場: 1本だけ (no other same-direction line of that TF alive at the touch), 一番新しい (older ones still alive), 緩い方・急な線は割れた (a newer, steeper
 #         same-direction line was drawn after this one and was broken before the touch), 緩い方・急な線は生きている.
 #   stage what happened against the line: a counter move (buy line: down) that started after this line's 2nd point (gentle line: after the
@@ -19,8 +19,8 @@ for kv in open('/home/user/trade-app/research/studies/entry_review/STD_ENV.sh').
 os.environ.update(BRF='0', H1S='0', FX='2', M15TL='0')
 exec(open('mkfull.py').read().split("K=json.load(open('std.json'))")[0])
 import numpy as np, datetime
-ER = '/home/user/trade-app/research/studies/entry_review'
-L = json.load(open(f'{ER}/results/wide_lv/labels.json')); C = {(c['te'], c['v']): c for c in json.load(open(f'{ER}/results/wide_lv/wide.json'))}
+ER = '/home/user/trade-app/research/studies/entry_review'; WB = os.environ.get('WB', 'wide_lv')   # 12/27: the base population folder
+L = json.load(open(f'{ER}/results/{WB}/labels.json')); C = {(c['te'], c['v']): c for c in json.load(open(f'{ER}/results/{WB}/wide.json'))}
 DWF = {tf: json.load(open(f'review/data/dow_EURUSD_{tf}.json')) for tf in ('M15', 'H1', 'H4', 'D1')}
 LO = {'D1': 'H4', 'H4': 'H1', 'H1': 'M15'}
 slope = lambda r: (r[5] - r[3]) / max(1, r[4] - r[2])

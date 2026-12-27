@@ -6,8 +6,9 @@ import vnow, pagetime
 R = os.path.join(HERE, '..', 'results', os.environ.get('WNAME', 'wide'))
 F = ['BR', 'H1S', 'FX3', 'RUNW', 'RUNMAX', 'IMPX', 'CTR', 'OPP', 'LH', 'HZX']
 key = lambda e: (e['te'], e['v'])
-E = json.load(open(f'{R}/wide.json')); K = {f: {key(e) for e in json.load(open(f'{R}/{f}.json'))} for f in F}
-STD = {key(e) for e in json.load(open(f'{R}/std.json'))}
+E = json.load(open(f'{R}/wide.json')); F = [f for f in F if os.path.exists(f'{R}/{f}.json')]   # 12/27: WONLY runs have no filter variants
+K = {f: {key(e) for e in json.load(open(f'{R}/{f}.json'))} for f in F}
+STD = {key(e) for e in json.load(open(f'{R}/std.json'))} if os.path.exists(f'{R}/std.json') else set()
 def state(M, v, te):
     run = [m for m in M if m['vw'] == v and '途中' in m['txt'] and m['t'] <= te]
     pb = [m for m in M if m['vw'] == v and 'なら' in m['txt'] and m['t'] <= te]
