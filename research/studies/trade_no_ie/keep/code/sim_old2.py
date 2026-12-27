@@ -1,0 +1,65 @@
+import io,contextlib
+src=open('score24.py').read().split("mkt=set(")[0]
+with contextlib.redirect_stdout(io.StringIO()):
+    exec(src); import cl; from rest import sig,SG
+    from s1 import px as PXF,cap,days as Dd
+Cs=[d for d in C if d<=L1]; hol=set(USH)
+q=cl.cser('NASDAQ100','America/New_York',16); q=q[[x.date() not in hol or x.date()==dt.date(2025,1,9) for x in q.index]]; kk=np.array([x.date() for x in q.index]); lag=lambda s:{x:s.values[np.searchsorted(kk,x)-1] for x in Cs}
+lo=lag(q<=q.rolling(20).min()); hi=lag(q>=q.rolling(20).max()); m5=lag(q.pct_change(5)*100); sJ=sig('NY16',SG['GBP'],1,60,1); sK=sig('NY16',SG['EUR'],3,60,1); sK1=sig('JST31',{'GBP/JPY':1},3,14,1); sF=sig('NY17',{'EUR/USD':1},1,60,1)
+old={k:len(v) for k,v in R_.items()}
+for n in('F','N','L','J','K1','K2'): R_[n].clear()
+for d in C:
+    if d>Lc: continue
+    ye=d.month==12 and d.day>=15; m=d<=L1
+    if d in T(-3) or ye: add('F',d,(E,s_),(G,s_))
+    elif m and lo[d]==True: add('F',d,(E,s_),(G,s_),(Au,s_))
+    elif m and d.weekday() in(3,4) and sF[d]<=-1.8: add('F',d,(E,s_))
+    if m:
+        if m5[d]<=-5.1: add('N',d,(G,s_),(Au,s_))
+        if d.day>=25 and hi[d]==True: add('L',d,('GBP/JPY',b_))
+        if sJ[d]<=-.88: add('J',d,(G,s_))
+        if d.weekday()<4 and sK1[d]<=-1.44: add('K1',d,(EJ,b_))
+        if sK[d]>=1.0: add('K2',d,(EJ,s_))
+pickle.dump({k:v for k,v in R_.items()},open('w25/R_new.pkl','wb'))
+A['k']=list(zip(A.date,A.pair,A.dir)); tot=[0,0,0]
+for n in sorted(set(A.strategy)):
+    a={x for x in A[(A.strategy==n)&(A.date<=L1)].k}; f={x for x in R_[n] if x[0]<=L1}; tot[0]+=len(a&f); tot[1]+=len(f); tot[2]+=len(a); print(n,f'的中{len(a&f)} 発火{len(f)} 実際{len(a)}',end=' | ')
+print('\n合計 的中/発火/実際',tot)
+# simulate
+SPT=dict(A=('JST',-55,590),A2=('LDN',540,1260),A3=('JST',570,595),B=('JST',595,900),C=('NY',60,420),D=('LDN',600,960),E=('JST',1320,2040),F=('LDN',900,960),G1=('JST',480,660),G2=('JST',1080,1320),G3=('JST',600,720),G4=('JST',1110,1260),G5=('JST',510,750),G6=('JST',480,780),H=('JST',480,1740),J=('NY',0,180),K1=('NY',660,1380),K2=('NY',60,420),L=('LDN',540,1020),N=('LDN',900,960),N2=('LDN',840,960))
+lots=pickle.load(open('w25/lots.pkl','rb')); sp={UJ:2.2,E:1.6,G:2.4,Au:2.2,CH:2.1,EJ:2.8,'GBP/JPY':3.6,EG:1.6,'EUR/AUD':2.8,'NASDAQ100':2}; cl_={p:DY[p].c for p in DY}
+def conv(p,d):
+    g=lambda x:float(cl_[x].get(d,np.nan)); u=g(UJ)
+    return 1000 if p.endswith('JPY') else u if p=='NASDAQ100' else 10*u/g(CH) if p==CH else 10*u*g(G) if p==EG else 10*u*g(Au) if p=='EUR/AUD' else 10*u
+rows=[]
+for n,(tz,a,b) in SPT.items():
+    for p in {x[1] for x in R_[n]}:
+        ev=sorted(x for x in R_[n] if x[1]==p and x[0]<=Lc); ds=[x[0] for x in ev]; of=np.array([a,430 if n=='A' else a,b,1860 if p=='NASDAQ100' else b]); V=PXF(p,ds,tz,of)
+        if tz!='NY':
+            q_=np.array([dt.date(2025,3,10)<=d<=dt.date(2025,3,28) or dt.date(2026,3,9)<=d<=dt.date(2026,3,27) for d in ds])
+            if q_.any(): V[q_]=PXF(p,ds,tz,of+60)[q_]
+        for x,v in zip(ev,V):
+            en=v[1] if n=='A' and x[0].weekday()==0 else v[0]; s=1 if x[2]=='buy' else -1; ref={UJ:157.8,EJ:185.8}.get(p); z=s*(v[3]-en)*((en/100/ref) if ref else 1)-sp[p]
+            if n=='B' and not np.isnan(z): z=max(z,-42.2)
+            rows.append((x[0],p,x[2],n,z,conv(p,x[0])))
+# S
+with contextlib.redirect_stdout(io.StringIO()): import sm
+for (d,p),(m,at,v,c) in sm.M.items():
+    sh_=int(dt.date(2025,3,10)<=d<=dt.date(2025,3,28) or dt.date(2026,3,9)<=d<=dt.date(2026,3,27)); k=[h for h,x in zip(range(15,24),m) if h>=16 and abs(x)>=.91]
+    if k: h=k[0]; s=1 if m[h-15]>0 else -1; ref={UJ:157.8,EJ:185.8}.get(p); w=v[h+8]; rows.append((d,p,'buy' if s>0 else 'sell','S',s*(v[min(c,h*60+360)//60+8]-w)*((w/100/ref) if ref else 1)-sp[p],conv(p,d)))
+S_=pd.DataFrame(rows,columns='date pair dir s z cv'.split()); bad=S_.z.isna().sum(); S_=S_.dropna()
+from lev import base
+LV=pickle.load(open('w25/lev.pkl','rb')); FX_=dict(C=.1,D=.1,H=.1,S=.2)
+bal=1e6; tr=[]
+for d,g in S_.sort_values('date').groupby('date'):
+    pl=0
+    for r in g.itertuples():
+        l=np.floor(bal*.2/1e6*10+1e-9)/10 if r.pair=='NASDAQ100' else np.floor(FX_[r.s]*bal/1e6*100+1e-9)/100 if r.s in FX_ else np.floor(LV.get((r.s,r.pair),5)*bal/1e5/base(r.pair,d)*100+1e-9)/100; x=l*r.z*r.cv; pl+=x; tr.append((d,r.pair,r.dir,r.s,l,x))
+    bal+=pl
+X=pd.DataFrame(tr,columns='date pair dir s lot pl'.split()); X.to_csv('w25/sim.csv',index=False)
+print('価格なし',bad,'再現 件数',len(X),'実際',len(A)); Xy=X.groupby([d.year for d in X.date]).pl.agg(['size','sum']); Ay=A.groupby('yr').pl.agg(['size','sum']); print(Xy.round(0),Ay.round(0),'最終残高 再現',round(bal),'実際',round(1e6+A.pl.sum()))
+m1=X.groupby([d.strftime('%y%m') for d in X.date]).pl.sum()/1e4; m2=A.groupby([d.strftime('%y%m') for d in A.date]).pl.sum()/1e4; print(pd.DataFrame({'再現':m1,'実際':m2}).round(1).T.to_string()); print('月次相関',round(np.corrcoef(m1,m2)[0,1],3))
+print(pd.DataFrame({'再現':X.groupby('s').pl.sum()/1e4,'実際':A.groupby('strategy').pl.sum()/1e4}).round(1).T.to_string())
+
+Z=X.merge(A.assign(k2=1)[['date','pair','dir','strategy','lot','pl']].rename(columns={'strategy':'s','lot':'実ロット','pl':'実損益'}),on=['date','pair','dir','s'],how='outer',indicator=True); print(Z._merge.value_counts().to_dict()); h=Z[Z._merge=='both']; print('損益の相関',round(h[['pl','実損益']].corr().iloc[0,1],3),'同じ取引どうしの損益合計(万)',round(h.pl.sum()/1e4,1),round(h['実損益'].sum()/1e4,1)); print('勝ち負けの一致',round((np.sign(h.pl)==np.sign(h['実損益'])).mean(),3))
+Z['状態']=Z._merge.map({'both':'一致','left_only':'ルールだけ(実際は取引なし)','right_only':'実際だけ(ルールで出ない・価格なし)'}).astype(str); Z=Z.drop(columns='_merge').rename(columns={'date':'日付','pair':'ペア','dir':'売買','s':'記号','lot':'再現ロット','pl':'再現損益'}); Z['再現損益']=Z['再現損益'].round(); Z['再現ロット']=Z['再現ロット'].round(2); Z.sort_values(['日付','記号']).to_csv('/home/user/fx_trade_analysis/reproduction_vs_actual.csv',index=False,encoding='utf-8-sig')
