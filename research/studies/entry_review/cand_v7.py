@@ -164,11 +164,14 @@ def dbneck(v,t):
         a_,b=Lo[y-1],Lo[y]; ka,kb=HJ.searchsorted(a_[2]),HJ.searchsorted(b[2])
         if not 6<=kb-ka<=60: continue
         A=A4[min(kb,len(A4)-1)]; p1,p2=v*a_[3],v*b[3]
-        if not 0<=p2-p1<=0.5*A: continue
+        d2=(p2-p1)/A; lc=Hc if v>0 else -Hc   # DBN=3 (12/27 user: 「データ見て幅決めたい」): 2nd low up to 1.5 ATR above, or below the 1st by a wick only
+        if DBN>=3:                              #  (no H4 close below the 1st low from it to the 2nd), the move before >= 4 ATR with no upper limit;
+            if d2>1.5 or (d2<0 and (lc[ka:kb+1]<p1).any()): continue   #  the kind carries the numbers (r = move before, d = 2nd - 1st, ATR)
+        elif not 0<=d2<=0.5: continue
         neck=hh[ka:kb+1].max(); ext=min(p1,p2)
         if neck-max(p1,p2)<A or neck-ext>=6*A: continue
         k0=max(0,ka-60); rise=(hh[k0:ka+1].max()-ext)/A
-        if not 4<=rise<8: continue
+        if rise<4 or (DBN<3 and rise>=8): continue
         if DBN>=2 and S4[T4.searchsorted(a_[2],'right')-1][1]!=-v: continue
         born=None
         for k in range(kb+1,min(kb+31,j+1)):
@@ -177,7 +180,7 @@ def dbneck(v,t):
         if born is None or t-HJ[born]>30*1440: continue
         nk=v*neck
         if (v*(Hc[born:j+1]-nk)<-0.3*A4[j]).any(): continue
-        if all(abs(nk-q)>0.3*A4[j] for q,_ in out): out.append((float(nk),'ダブルボトムのネック'))
+        if all(abs(nk-q)>0.3*A4[j] for q,_ in out): out.append((float(nk),'ダブルボトムのネック'+(f'|r{rise:.1f}|d{d2:.2f}|{int(HJ[ka])}|{int(HJ[kb])}' if DBN>=3 else '')))
     return out
 def grounds(v,t,x,a4):
     """the grounds touched at t (within 0.3 ATR4 of the pullback extreme x), each with what is needed to check it later"""
