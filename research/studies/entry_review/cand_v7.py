@@ -5,7 +5,7 @@ import sys,os
 R1=int(os.environ.get('R1','-1')); R2=int(os.environ.get('R2','0')); R3=int(os.environ.get('R3','0')); R4=float(os.environ.get('R4','0'))
 os.environ['REC']='1'; sys.argv=['x','D1,H4,H1']
 exec(open('/tmp/claude-0/-home-user-trade-app/13978ff6-6519-5f05-b953-f01dd0dd89a9/scratchpad/long20/cand_v6.py').read().split("yrs=sum((b-a)")[0])
-H1J,_,_,H1c,_=bars('1h',60); _DJ2,Dh,Dl,Dc,AD=bars('1D',1440); print('D1 same',len(_DJ2)==len(DJ) and bool((_DJ2==DJ).all()),file=sys.stderr)
+H1J,H1h,H1l,H1c,_=bars('1h',60); _H4J,H4h,H4l,_,_=bars('4h',240); _DJ2,Dh,Dl,Dc,AD=bars('1D',1440); print('D1 same',len(_DJ2)==len(DJ) and bool((_DJ2==DJ).all()),file=sys.stderr)
 if os.environ.get('WINS'):   # 12/25: other periods, e.g. WINS=2006:2007,2012:2013 (years, Jan 1 to Jan 1 UTC)
     import calendar as _cal
     WIN=[(w,_cal.timegm((int(w.split(':')[0]),1,1,0,0,0))//60,_cal.timegm((int(w.split(':')[1]),1,1,0,0,0))//60) for w in os.environ['WINS'].split(',')]
@@ -137,7 +137,7 @@ def tl_conf(r,v):
                 if v*(Cc[k]-hi)>CM*A4[HJ.searchsorted(int(J[k]),'right')-1]: ok=int(J[k]); break
             _CONF[key]=ok
     return _CONF[key]
-CONFTF=int(os.environ.get('CONFTF','0')); CM=float(os.environ.get('CM','0')); TLAGE=float(os.environ.get('TLAGE','0'))
+CONFTF=int(os.environ.get('CONFTF','0')); CM=float(os.environ.get('CM','0')); TLAGE=float(os.environ.get('TLAGE','0')); TLRUN=float(os.environ.get('TLRUN','0'))
 def grounds(v,t,x,a4):
     """the grounds touched at t (within 0.3 ATR4 of the pullback extreme x), each with what is needed to check it later"""
     out=[]
@@ -153,6 +153,15 @@ def grounds(v,t,x,a4):
                 if TLAGE>0:   # 12/27 L1 (user: 「トレンドが走った後の古い線は使わない」; 三角保ち合いの線・近い2点の線を後で使う): age = bars from the 2nd point to now / bars between the points
                     J_=_TFJ[tf]; ia,ib,it=J_.searchsorted(r[2]),J_.searchsorted(r[4]),J_.searchsorted(t,'right')-1
                     if (it-ib)/max(1,ib-ia)>TLAGE: continue
+                if TLRUN>0:   # 12/27 走り倍率 (user: 「トレンドが走って、そこから戻ってきたところで使うのは、そのトレンドを見てるわけじゃないからダメ」; WM1 9/11 使わない):
+                    # (best price after the 2nd point until now − the 2nd point) ÷ (best price between the points − the 1st point), on the line's TF bars; above TLRUN: no ground
+                    tfb={'H1':(H1J,H1h,H1l),'H4':(_H4J,H4h,H4l),'D1':(_DJ2,Dh,Dl)}.get(tf)
+                    if tfb:
+                        J_,hh,ll=tfb; ia,ib,it=J_.searchsorted(r[2]),J_.searchsorted(r[4]),J_.searchsorted(t,'right')-1
+                        hy=hh if v>0 else -ll
+                        if it>ib:
+                            leg=hy[ia:ib+1].max()-v*r[3]; run=hy[ib:it].max()-v*r[5]
+                            if leg>0 and run/leg>TLRUN: continue
                 out.append(('tl','推進TL '+tf,None,r))
     return out
 def alive_at(g,v,t0,te):
