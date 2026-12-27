@@ -60,7 +60,36 @@ for tf,(rule,bar,look,grace,life) in P.items():
                 opp=[z for z in piv if z[1]==-r[1] and z[4]<=r[4] and (pr[2]<z[2]<r[2])]
                 if opp: EV.append((max(opp,key=lambda z:z[2]),r[4],'f'))
         lastk[r[1]]=r
+    OUTMAX=float(__import__('os').environ.get('CDOUT','2.0'))   # 12/27: 1 ATR missed 4 of the user's redraws (a sideways pullback after a steep 2nd point), 2 ATR gets them
+    def confirm2(L):   # 12/27 CONFDRAW=2 (user's 15 redraws: same 1st point, 2nd point = the outer low that broke the line before it was drawn):
+        # walk bar by bar from the 2nd point; a bar whose low (buy) goes beyond the line moves the 2nd point out to it (bodies between must stay inside,
+        # at most CDOUT x ATR beyond the first line); the line is drawn at the first close beyond the high between the 1st and the current 2nd point
+        s_=L[6]; a,b0=L[9],L[10]; b=b0; y=l if s_>0 else -h; yb=np.minimum(o,c) if s_>0 else -np.maximum(o,c); hy=h if s_>0 else -l; cy=c if s_>0 else -c
+        sl0=(y[b0]-y[a])/(b0-a); hi=hy[a:b+1].max(); jend=min(len(J),J.searchsorted(L[0]+life,'left'))
+        DBG=str(int(J[a])) in __import__('os').environ.get('CDDBG','').split(',')
+        for j in range(b+1,jend):
+            sl=(y[b]-y[a])/(b-a); ln_=y[a]+sl*(j-a)
+            if yb[j]<ln_-0.02*A[j]:                                  # a body beyond the line: move the 2nd point out
+                ii=np.arange(b0,j+1); idx=np.arange(a,j+1); k2=None; why='none'
+                for c2 in ii[np.argsort((y[ii]-y[a])/(ii-a),kind='stable')]:   # outermost first; the first one every candle up to now agrees with
+                    sl2=(y[c2]-y[a])/(c2-a); vv=y[a]+sl2*(idx-a)
+                    if (vv-y[idx]).max()<=TOLW*A[j] and (yb[idx]>=vv-0.02*A[j]).all(): k2=int(c2); break
+                if k2 is not None:
+                    why=('first' if y[k2]<=y[a] else 'far' if (y[a]+sl0*(k2-a))-y[k2]>OUTMAX*A[j] else 'flat' if abs(sl2)*10<FLAT*A[j] else '')
+                if DBG: print('CDDBG',J[j],'move to',J[k2] if k2 is not None else 0,why or 'ok')
+                if why: return False
+                b=k2; hi=hy[a:k2+1].max()
+            elif cy[j]>hi and J[j]+bar>=L[0]:
+                if DBG: print('CDDBG',J[j],'drawn, 2nd',J[b])
+                L[0]=int(J[j])+bar; L[10]=b; L[4]=int(J[b]); L[5]=float(l[b] if s_>0 else h[b]); L[7]=0; L[1]=L[0]+life
+                vv=lambda jj: L[3]+(L[5]-L[3])*(jj-a)/(b-a)
+                for jj in range(j+1,min(J.searchsorted(L[0]+life),len(J))):
+                    if (max(o[jj],c[jj])<vv(jj)) if s_>0 else (min(o[jj],c[jj])>vv(jj)): L[7]=int(J[jj])+bar; L[1]=L[7]+grace; break
+                return True
+            else: hi=max(hi,hy[j])
+        return False
     def confirm(L):   # 12/27 CONFDRAW: move the line's start to the first close beyond the high between its points; False if that never comes in time
+        if CONFDRAW>=2: return confirm2(L)
         s_=L[6]; a,b=L[9],L[10]; hi=(h[a:b+1].max() if s_>0 else -l[a:b+1].min()); cy=c if s_>0 else -c
         j1=min(len(J),J.searchsorted(L[7]-bar,'left') if L[7] else J.searchsorted(L[0]+life,'left'))
         w=np.nonzero(cy[b+1:j1]>hi)[0]

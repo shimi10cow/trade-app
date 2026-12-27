@@ -137,7 +137,7 @@ def tl_conf(r,v):
                 if v*(Cc[k]-hi)>CM*A4[HJ.searchsorted(int(J[k]),'right')-1]: ok=int(J[k]); break
             _CONF[key]=ok
     return _CONF[key]
-CONFTF=int(os.environ.get('CONFTF','0')); CM=float(os.environ.get('CM','0'))
+CONFTF=int(os.environ.get('CONFTF','0')); CM=float(os.environ.get('CM','0')); TLAGE=float(os.environ.get('TLAGE','0'))
 def grounds(v,t,x,a4):
     """the grounds touched at t (within 0.3 ATR4 of the pullback extreme x), each with what is needed to check it later"""
     out=[]
@@ -150,6 +150,9 @@ def grounds(v,t,x,a4):
             if r[6]==v and r[0]<=t<r[1] and (not r[7] or r[7]>t) and -0.3*a4<=v*(x-lv_at(r,t))<=0.3*a4:
                 if R2 and nbreaks(r,t,tf,v)>=2: continue
                 if FX>=2 and tl_conf(r,v)>t: continue
+                if TLAGE>0:   # 12/27 L1 (user: 「トレンドが走った後の古い線は使わない」; 三角保ち合いの線・近い2点の線を後で使う): age = bars from the 2nd point to now / bars between the points
+                    J_=_TFJ[tf]; ia,ib,it=J_.searchsorted(r[2]),J_.searchsorted(r[4]),J_.searchsorted(t,'right')-1
+                    if (it-ib)/max(1,ib-ia)>TLAGE: continue
                 out.append(('tl','推進TL '+tf,None,r))
     return out
 def alive_at(g,v,t0,te):
