@@ -27,11 +27,11 @@ def lab(M):
     if br:
         a = max(br, key=lambda a: a['t']); prev = [b for b in A if b['t'] < a['t']][-2:]
         if len(prev) == 2 and all(b['n'] <= 2 for b in prev):
-            pts = sum((b['pts'] for b in prev), []); return dict(st='抜け', w=a['v'], n=a['n'], hi=max(pts), lo=min(pts))
+            pts = sum((b['pts'] for b in prev), []); return dict(st='抜け', w=a['v'], n=a['n'], hi=max(pts), lo=min(pts), t0=prev[0]['t'], tb=a['t'])
         return dict(st='トレンド', w=a['v'], n=a['n'])
     last = A[-2:]
     if all(b['n'] <= 2 for b in last):
-        pts = sum((b['pts'] for b in last), []); return dict(st='レンジ中', hi=max(pts), lo=min(pts))
+        pts = sum((b['pts'] for b in last), []); return dict(st='レンジ中', hi=max(pts), lo=min(pts), t0=last[0]['t'])
     return dict(st='トレンド中の押し')
 def one(x):
     import vnow, pagetime
