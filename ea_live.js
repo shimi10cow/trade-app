@@ -65,7 +65,7 @@
   // [code, what, symbols, default multiple]; the same defaults as LEV in mt5_ea/house/house.py
   const HOUSE = [['A', '五十日の仲値', 'USDJPY', 5], ['A2', '月末水曜', 'USDJPY', 5], ['A3', '金曜の仲値', 'USDJPY', 5], ['A4', '年末の仲値', 'USDJPY', 5], ['B', '仲値の後の売り', 'USDJPY', 5],
     ['C', '金曜の欧州朝', 'EURUSD・GBPUSD', 1.5], ['D', '月末フィキシング', 'GBPUSD・AUDUSD・USDCHF', 1.5], ['E', '月末のドルフラン', 'USDCHF', 5], ['F', '値決め前のドル買い', 'EURUSD・GBPUSD・AUDUSD', 5],
-    ['G1', '祝日の朝', 'USDJPY', 5], ['G2', '米祝日明け', 'USDJPY', 5], ['G3', '最終金曜', 'USDJPY', 5], ['G4', '月末3日前の夕方', 'USDJPY', 5], ['G5', '株の翌朝の戻り', 'USDJPY', 5], ['G6', '米祝日の豪ドル', 'AUDUSD', 5],
+    ['G1', '祝日の朝', 'USDJPY', 10], ['G2', '米祝日明け', 'USDJPY', 10], ['G3', '最終金曜', 'USDJPY', 10], ['G4', '月末3日前の夕方', 'USDJPY', 10], ['G5', '株の翌朝の戻り', 'USDJPY', 10], ['G6', '米祝日の豪ドル', 'AUDUSD', 5],
     ['H', '株の大きな動きの戻り', 'US100・USDJPY・USDCHF', 1.5], ['J', 'ポンドの続き', 'GBPUSD', 2.5], ['K1', '円の戻り', 'EURJPY', 2.5], ['K2', 'ユーロの戻り', 'EURJPY', 2.5], ['L', '月末のポンド円', 'GBPJPY', 2.5],
     ['N', '株急落後のドル買い', 'GBPUSD・AUDUSD', 1], ['N2', '月末の最後の2時間', 'GBPUSD・AUDUSD・USDCHF・EURGBP', 1], ['O', 'ユーロの続き', 'EURUSD', 5], ['S', '3時間の勢い', 'FX 9ペア', 3]];
   const HOUSE_LEV = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 7, 8, 9, 10];
@@ -236,11 +236,11 @@
       <div style="font-size:12px;font-weight:700;color:#cbd5e1;margin:14px 0 4px">トレードの家と合わせた結果</div>
       <table style="width:100%;border-collapse:collapse;font-size:11px;text-align:right">
         <tr style="color:#94a3b8;border-bottom:1px solid #334155"><th style="text-align:left;padding:4px"></th><th>今の EA</th><th>家</th><th>合算</th></tr>
-        ${[['年の利益（資金100万円）', '131 万円', '117 万円', '268 万円', 1], ['最大 DD（資金100万円）', '25 万円', '20 万円', '26 万円', 2], ['最大 DD（複利）', '-21.6%', '-19.0%', '-22.9%', 2], ['PF', '1.88', '1.86', '1.87'], ['勝率', '44%', '58%', '53%'], ['年のトレード', '369 回', '613 回', '982 回'], ['負けた月', '14%', '14%', '6%']].map(x =>
+        ${[['年の利益（資金100万円）', '131 万円', '138 万円', '289 万円', 1], ['最大 DD（資金100万円）', '25 万円', '23 万円', '29 万円', 2], ['最大 DD（複利）', '-21.6%', '-21.1%', '-24.5%', 2], ['PF', '1.88', '1.90', '1.89'], ['勝率', '44%', '58%', '53%'], ['年のトレード', '369 回', '613 回', '982 回'], ['負けた月', '14%', '13%', '7%']].map(x =>
           `<tr style="border-bottom:1px solid #1e293b"><td style="text-align:left;padding:6px 4px">${x[0]}</td>${[1, 2, 3].map(i => `<td style="white-space:nowrap;font-weight:700;color:${x[4] === 1 ? '#4ade80' : x[4] === 2 ? '#f87171' : '#e2e8f0'}">${x[i]}</td>`).join('')}</tr>`).join('')}</table>
       <div style="font-size:12px;font-weight:700;color:#cbd5e1;margin:14px 0 4px">今の EA のリスク別 最大 DD</div>
       <table style="width:100%;border-collapse:collapse;font-size:11px;text-align:right">
-        <tr style="color:#94a3b8;border-bottom:1px solid #334155"><th style="text-align:left;padding:4px">リスク</th><th>今の EA だけ</th><th>家と合算</th></tr>${[['0.5%', '-13.8%', '-20.0%'], ['1%', '-21.6%', '-22.9%'], ['1.5%', '-28.3%', '-26.5%'], ['2%', '-35.4%', '-29.9%']].map(x => `<tr style="border-bottom:1px solid #1e293b"><td style="text-align:left;padding:6px 4px">${x[0]}</td><td style="color:#f87171">${x[1]}</td><td style="color:#f87171">${x[2]}</td></tr>`).join('')}</table>`;
+        <tr style="color:#94a3b8;border-bottom:1px solid #334155"><th style="text-align:left;padding:4px">リスク</th><th>今の EA だけ</th><th>家と合算</th></tr>${[['0.5%', '-13.8%', '-20.7%'], ['1%', '-21.6%', '-24.5%'], ['1.5%', '-28.3%', '-28.6%'], ['2%', '-35.4%', '-32.4%']].map(x => `<tr style="border-bottom:1px solid #1e293b"><td style="text-align:left;padding:6px 4px">${x[0]}</td><td style="color:#f87171">${x[1]}</td><td style="color:#f87171">${x[2]}</td></tr>`).join('')}</table>`;
   }
   // money lost by one losing trade at the minimum lot (2026-11-19: median stop width of the trades since 2023 from the live code, XM KIWAMI specs, prices 2026-11-04, 1 USD = 158.4 JPY)
   // [EA, loss at the minimum lot, median stop width]. Live settings: gold 右肩 = above the right shoulder, buy only (§103);

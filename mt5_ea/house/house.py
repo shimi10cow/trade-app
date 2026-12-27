@@ -3,7 +3,7 @@ M15 step), on the same MT5 account, sharing the app settings file, Telegram and 
 
 Settings (app -> config.house): {"eas": {"A": {"mode": "auto" | "signal" | "off", "lev": 5, "syms": {"USDJPY": true}}, ...}, "dd_half": false, "holidays": {...}}.
 Nothing is traded unless config.running is on, the EA's mode is auto and the symbol is on. lev = position size as a multiple of the account equity.
-dd_half (off by default: in the backtest it cost profit without a smaller drawdown): half size while the equity is 10 % or more below its peak.
+dd_half (off by default: in the backtest with the current EAs it cost 22 of 289 a year for a drawdown 1.8 smaller): half size while the equity is 10 % or more below its peak.
 Safety: every order carries a stop (150 pips, B 40 pips, NASDAQ 5 %); the closing time is also written in the order comment, so a restart or a lost
 state file never leaves a trade open; closing goes on even when the EA is stopped; no order is sent more than LATE seconds after its time.
 """
@@ -24,7 +24,7 @@ MAGIC_BASE = 790000                                  # live EAs 770000-, reserva
 KEYS = [(ea, s) for ea in R.EAS for s in R.EAS[ea]]
 MAGIC = {k: MAGIC_BASE + i for i, k in enumerate(KEYS)}      # append only: never reorder R.EAS
 KEY_OF = {v: k for k, v in MAGIC.items()}
-LEV = dict(A=5, A2=5, A3=5, A4=5, B=5, C=1.5, D=1.5, E=5, F=5, G1=5, G2=5, G3=5, G4=5, G5=5, G6=5, H=1.5, J=2.5, K1=2.5, K2=2.5, L=2.5, N=1, N2=1, O=5, S=3)
+LEV = dict(A=5, A2=5, A3=5, A4=5, B=5, C=1.5, D=1.5, E=5, F=5, G1=10, G2=10, G3=10, G4=10, G5=10, G6=5, H=1.5, J=2.5, K1=2.5, K2=2.5, L=2.5, N=1, N2=1, O=5, S=3)
 FACTOR = {('F', 'AUDUSD'): 0.5, ('H', 'US100'): 0.55}       # the author's smaller size for these two
 LEV_MAX = 10.0
 SL_PIPS, SL_PIPS_B, SL_NQ = 150, 40, 0.05
