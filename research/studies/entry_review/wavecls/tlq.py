@@ -3,7 +3,7 @@
 #   xc = closes beyond the line (episodes), xd = bars wholly beyond it (12/26: 「ローソク足が線から完全に離れる」), dmax = the deepest close beyond (ATR4), xw = bars whose wick went beyond but closed back (pierces), and the rule's own count nbreaks (closes past 0.05 ATR4 after the 2nd point).
 # Output results/tl_quality.json and a short table. Run from the scratchpad.
 import os, json, sys
-for kv in open('/home/user/trade-app/research/studies/entry_review/STD_ENV.sh').read().split('export ')[1].split():
+for kv in open('/home/user/trade-app/research/studies/entry_review/STD_ENV.sh').read().split('export ')[1].split('#')[0].split():
     k, v = kv.split('='); os.environ[k] = v
 os.environ.update(BRF='0', H1S='0', FX='2', M15TL='0')
 exec(open('mkfull.py').read().split("K=json.load(open('std.json'))")[0])
