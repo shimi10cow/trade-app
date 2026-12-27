@@ -811,4 +811,7 @@
   - 表を作り直した：`results/wave_ownopp_wide_tlc.md`・`wave_target_wide_tlc.md`・`wave_ground_wide_tlc.md`。以後はこれを使う。
 - **12/27 あなた「OK、両方標準にしてください」** → CONFLO=1・TLAFTER=1 を STD_ENV.sh と runwide.sh に入れた。1時間 n≥7 の切りは `wavecls/stdcut.py`（labels から）。今の基準は wide_tlc/wide_std.json（1765 件、33%）。EA・アプリは変えていない。
 - **12/27 あなた「一旦表作り直しといて」** → 今の基準（1765 件）を `results/wide_std/`（wide.json・labels.json）に置き、表を作り直した：`results/wave_ownopp_wide_std.md`・`wave_target_wide_std.md`・`wave_ground_wide_std.md`。以後の表はこれを使う。
+- **12/27 あなた「レンジは幅で決めず波ベースで検証して大丈夫。3 波まで続いたっていうのはでかい。ゆくゆくは、レンジなら推進TL にぶつかるまで待機でもいい」**
+  - `wavecls/rangelab.py`（4H・日足、入った時点の数え）：数え＝1 つの目線の起点から次の起点まで。レンジ中＝最後の 2 回の数え（両方の目線）がどちらも 2 波までで途切れ、今 3 波以上の数えがない。抜け＝今の数えが 3 波以上で、その前の 2 回が 2 波までで途切れていた。箱＝その 2 回の波の点の一番高い所・一番安い所。→ results/wide_std/range.json、表は `wavecls/table12.py` → results/range_wide_std.md。
+  - 後でやること：レンジ中は推進TL に触れるまで待つ（docs/PLAN_20261227.md）。
 
