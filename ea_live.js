@@ -239,7 +239,7 @@
       <div style="font-size:12px;font-weight:700;color:#cbd5e1;margin:14px 0 4px">クロックと合わせた結果</div>
       <table style="width:100%;border-collapse:collapse;font-size:11px;text-align:right">
         <tr style="color:#94a3b8;border-bottom:1px solid #334155"><th style="text-align:left;padding:4px"></th><th>テクニカル</th><th>クロック</th><th>合算</th></tr>
-        ${[['年の利益（資金100万円）', '131 万円', '138 万円', '289 万円', 1], ['最大 DD（資金100万円）', '25 万円', '23 万円', '29 万円', 2], ['最大 DD（複利）', '-21.6%', '-21.1%', '-24.5%', 2], ['PF', '1.88', '1.90', '1.89'], ['勝率', '44%', '58%', '53%'], ['年のトレード', '369 回', '613 回', '982 回'], ['負けた月', '14%', '13%', '7%']].map(x =>
+        ${[['年の利益（資金100万円）', '131 万円', '138 万円', '289 万円', 1], ['平均年利（複利）', '+239%', '+273%', '+1,346%', 1], ['最大 DD（資金100万円）', '25 万円', '23 万円', '29 万円', 2], ['最大 DD（複利）', '-21.6%', '-21.1%', '-24.5%', 2], ['PF', '1.88', '1.90', '1.89'], ['勝率', '44%', '58%', '53%'], ['年のトレード', '369 回', '613 回', '982 回'], ['負けた月', '14%', '13%', '7%']].map(x =>
           `<tr style="border-bottom:1px solid #1e293b"><td style="text-align:left;padding:6px 4px">${x[0]}</td>${[1, 2, 3].map(i => `<td style="white-space:nowrap;font-weight:700;color:${x[4] === 1 ? '#4ade80' : x[4] === 2 ? '#f87171' : '#e2e8f0'}">${x[i]}</td>`).join('')}</tr>`).join('')}</table>
       <div style="font-size:12px;font-weight:700;color:#cbd5e1;margin:14px 0 4px">テクニカルのリスク別 最大 DD</div>
       <table style="width:100%;border-collapse:collapse;font-size:11px;text-align:right">
