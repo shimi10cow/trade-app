@@ -320,7 +320,7 @@ if TRIG==7: trig=trig5
 
 _lv=base
 yrs=sum((b-a)/525600 for _,a,b in WIN)
-CTM15=float(os.environ.get('CTM15','-1')); CTH1C=int(os.environ.get('CTH1C','0'))   # CTH1C=1: the same test on H1 closes instead of M15 closes (user: 「1時間足の調整TL やから、1時間足の終値でどれぐらい離れて確定するか」)
+CTM15=float(os.environ.get('CTM15','-1')); CTOFF=int(os.environ.get('CTOFF','0')); CTH1C=int(os.environ.get('CTH1C','0'))   # CTH1C=1: the same test on H1 closes instead of M15 closes (user: 「1時間足の調整TL やから、1時間足の終値でどれぐらい離れて確定するか」)
 if CTM15>=0:   # 12/27 (user: 「推進TL と調整TL の割れの定義を変えよう。調整TL、特に 1時間は、実体で明確に抜けてきたらエントリーしてもいい。その足と同時に 15 分足の転換も起きていれば」):
     # the H1 correction TL also counts as broken once an M15 bar closes CTM15 ATR4 or more beyond it (after its 2nd point). The 4H one and every propulsion TL keep the old break (a whole body of that TF's bar).
     _ct_ok0=ct_ok
@@ -340,8 +340,10 @@ if CTM15>=0:   # 12/27 (user: 「推進TL と調整TL の割れの定義を変�
 def _accept(e):
     """all the rules that come after the trigger (12/25): the pullback's correction TLs, the stage rules, grounds still holding at the entry"""
     WHY[0]=''   # 12/27 E1: why the first M15 turn was not taken (shown on the review page)
-    if not ct_ok(e['v'],e['te'],'H4',e['t0']): WHY[0]='4H の調整TL がまだ割れていない'; return False
-    if not ct_ok(e['v'],e['te'],'H1',e['t0'],*((e['a4'],) if CTM15>=0 else ())): WHY[0]='1時間の調整TL がまだ割れていない'; return False
+    if CTOFF:   # 12/27 段 C（あなた「エリアによって、この条件で入っていいかは変わる」）: the correction-TL test only recorded (ct4 / ct1), not required
+        e['ct4']=bool(ct_ok(e['v'],e['te'],'H4',e['t0'])); e['ct1']=bool(ct_ok(e['v'],e['te'],'H1',e['t0'],*((e['a4'],) if CTM15>=0 else ())))
+    if not CTOFF and not ct_ok(e['v'],e['te'],'H4',e['t0']): WHY[0]='4H の調整TL がまだ割れていない'; return False
+    if not CTOFF and not ct_ok(e['v'],e['te'],'H1',e['t0'],*((e['a4'],) if CTM15>=0 else ())): WHY[0]='1時間の調整TL がまだ割れていない'; return False
     if BR and BRF and not (stage(e['v'],e['t0'])!='伸び切り' or h4ct_broken(e['v'],e['t0'],e['te'])): return False
     if int(os.environ.get('WPT','0'))==2:   # 12/25 H4 の波 #7: count the waves from the first point of the unbroken H4 propulsion TL; 5th wave or later (WPN pullbacks) = too late
         _WPT_ON[0]=True; n2=npull(e['v'],e['t0']); _WPT_ON[0]=False
@@ -481,7 +483,7 @@ elif VIEW=='h4x':
 else:
     def _vf(n,t): return uview(t)
 for name,a,b in WIN: E_+=episodes(_vf,name,a,b)
-ent=[e for e in E_ if e['trig'] not in('失敗','時間切れ') and ct_ok(e['v'],e['te'],'H4',e['t0']) and ct_ok(e['v'],e['te'],'H1',e['t0'],*((e['a4'],) if CTM15>=0 else ()))]
+ent=[e for e in E_ if e['trig'] not in('失敗','時間切れ') and (CTOFF or ct_ok(e['v'],e['te'],'H4',e['t0'])) and (CTOFF or ct_ok(e['v'],e['te'],'H1',e['t0'],*((e['a4'],) if CTM15>=0 else ())))]
 if BR and BRF: ent=[e for e in ent if stage(e['v'],e['t0'])!='伸び切り' or h4ct_broken(e['v'],e['t0'],e['te'])]
 if FX:
     def _ok(e):
@@ -545,7 +547,7 @@ if os.environ.get('DUMP') and E1DIAG:
         e['pre']=pre
     json.dump(dict(log=LOG,pre={f"{e['te']}_{e['v']}":e['pre'] for e in ent}),open(os.environ['DUMP'].replace('.json','_diag.json'),'w'),ensure_ascii=False)
 if os.environ.get('DUMP') and E1FIRST: json.dump(SKIP,open(os.environ['DUMP'].replace('.json','_skip.json'),'w'))
-if os.environ.get('DUMP'): json.dump([dict(v=e['v'],t0=e['t0'],te=e['te'],line=e['line'],trig=str(e.get('trig','')),tdx=e.get('tdx'),ldx=e.get('ldx'),gnear=e.get('gnear'),**_outcome(e),**_feat(e)) for e in ent],open(os.environ['DUMP'],'w'))
+if os.environ.get('DUMP'): json.dump([dict(v=e['v'],t0=e['t0'],te=e['te'],line=e['line'],trig=str(e.get('trig','')),tdx=e.get('tdx'),ldx=e.get('ldx'),gnear=e.get('gnear'),ct4=e.get('ct4'),ct1=e.get('ct1'),**_outcome(e),**_feat(e)) for e in ent],open(os.environ['DUMP'],'w'))
 if os.environ.get('TAB'):
     import collections
     T=collections.Counter(); G=collections.Counter()
@@ -635,7 +637,7 @@ if os.environ.get('TDIAG'):
         m=[e for e in E_ if e['v']==s and e['t0']-4*60<=o['t1']<=e['te']+8*60]
         if not m: continue
         e=min(m,key=lambda e:abs(e['t0']-o['t1']))
-        ok=e['trig'] not in('失敗','時間切れ') and ct_ok(e['v'],e['te'],'H4',e['t0']) and ct_ok(e['v'],e['te'],'H1',e['t0'],*((e['a4'],) if CTM15>=0 else ()))
+        ok=e['trig'] not in('失敗','時間切れ') and (CTOFF or ct_ok(e['v'],e['te'],'H4',e['t0'])) and (CTOFF or ct_ok(e['v'],e['te'],'H1',e['t0'],*((e['a4'],) if CTM15>=0 else ())))
         if ok: continue
         C=[r for r in CT['M15'] if (r[5]-r[3])*s<0 and r[2]>=e['t0']-2*1440 and r[7] and e['t0']-4*60<r[7]<=e['t0']+2*1440]
         C2=[r for r in CT['M15'] if (r[5]-r[3])*s<0 and r[7] and e['t0']-4*60<r[7]<=e['t0']+2*1440]
