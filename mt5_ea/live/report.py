@@ -92,7 +92,7 @@ def live_trades(data, refs):
     T = pd.DataFrame(data.get('trades') or [])
     if not len(T):
         return T
-    T = T[~T.EA.astype(str).str.startswith('RES:')].copy()
+    T = T[~T.EA.astype(str).str.match(r'RES:|CL[A-Z]\d?@')].copy()      # reservations and the clock EAs (mt5_ea/clock) are not in this report
     for c in ('EntryPrice', 'SLPrice', 'TPPrice', 'ExitPrice', 'Profit', 'R', 'Lot', 'RiskJPY', 'Slip', 'Spread'):
         T[c] = pd.to_numeric(T.get(c), errors='coerce')
     T['excluded'] = T.get('Excluded', pd.Series('', index=T.index)).fillna('').astype(str).str.strip().str.lower().replace({'nan': '', 'none': ''}) != ''

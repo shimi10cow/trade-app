@@ -111,7 +111,7 @@
   async function load() {
     if (!appKey()) return;
     try {
-      const r = await fetch(GAS_URL + '?action=eaGetDashboard&key=' + encodeURIComponent(appKey()) + '&limit=200').then(x => x.json());
+      const r = await fetch(GAS_URL + '?action=eaGetDashboard&key=' + encodeURIComponent(appKey()) + '&limit=1500').then(x => x.json());
       if (r && r.success === false) { S.err = r.error || '読み込みに失敗'; render(); return; }
       S.dash = r; S.err = ''; try { localStorage.setItem(CACHE_LS, JSON.stringify(r)); } catch (e) {}
     } catch (e) { S.err = '通信できません（前回の表示）'; }
@@ -235,12 +235,12 @@
 
       <div style="font-size:12px;font-weight:700;color:#cbd5e1;margin:14px 0 4px">クロックと合わせた結果</div>
       <table style="width:100%;border-collapse:collapse;font-size:11px;text-align:right">
-        <tr style="color:#94a3b8;border-bottom:1px solid #334155"><th style="text-align:left;padding:4px"></th><th>チャート</th><th>クロック</th><th>合算</th></tr>
+        <tr style="color:#94a3b8;border-bottom:1px solid #334155"><th style="text-align:left;padding:4px"></th><th>テクニカル</th><th>クロック</th><th>合算</th></tr>
         ${[['年の利益（資金100万円）', '131 万円', '138 万円', '289 万円', 1], ['最大 DD（資金100万円）', '25 万円', '23 万円', '29 万円', 2], ['最大 DD（複利）', '-21.6%', '-21.1%', '-24.5%', 2], ['PF', '1.88', '1.90', '1.89'], ['勝率', '44%', '58%', '53%'], ['年のトレード', '369 回', '613 回', '982 回'], ['負けた月', '14%', '13%', '7%']].map(x =>
           `<tr style="border-bottom:1px solid #1e293b"><td style="text-align:left;padding:6px 4px">${x[0]}</td>${[1, 2, 3].map(i => `<td style="white-space:nowrap;font-weight:700;color:${x[4] === 1 ? '#4ade80' : x[4] === 2 ? '#f87171' : '#e2e8f0'}">${x[i]}</td>`).join('')}</tr>`).join('')}</table>
-      <div style="font-size:12px;font-weight:700;color:#cbd5e1;margin:14px 0 4px">チャートのリスク別 最大 DD</div>
+      <div style="font-size:12px;font-weight:700;color:#cbd5e1;margin:14px 0 4px">テクニカルのリスク別 最大 DD</div>
       <table style="width:100%;border-collapse:collapse;font-size:11px;text-align:right">
-        <tr style="color:#94a3b8;border-bottom:1px solid #334155"><th style="text-align:left;padding:4px">リスク</th><th>チャートだけ</th><th>クロックと合算</th></tr>${[['0.5%', '-13.8%', '-20.7%'], ['1%', '-21.6%', '-24.5%'], ['1.5%', '-28.3%', '-28.6%'], ['2%', '-35.4%', '-32.4%']].map(x => `<tr style="border-bottom:1px solid #1e293b"><td style="text-align:left;padding:6px 4px">${x[0]}</td><td style="color:#f87171">${x[1]}</td><td style="color:#f87171">${x[2]}</td></tr>`).join('')}</table>`;
+        <tr style="color:#94a3b8;border-bottom:1px solid #334155"><th style="text-align:left;padding:4px">リスク</th><th>テクニカルだけ</th><th>クロックと合算</th></tr>${[['0.5%', '-13.8%', '-20.7%'], ['1%', '-21.6%', '-24.5%'], ['1.5%', '-28.3%', '-28.6%'], ['2%', '-35.4%', '-32.4%']].map(x => `<tr style="border-bottom:1px solid #1e293b"><td style="text-align:left;padding:6px 4px">${x[0]}</td><td style="color:#f87171">${x[1]}</td><td style="color:#f87171">${x[2]}</td></tr>`).join('')}</table>`;
   }
   // money lost by one losing trade at the minimum lot (2026-11-19: median stop width of the trades since 2023 from the live code, XM KIWAMI specs, prices 2026-11-04, 1 USD = 158.4 JPY)
   // [EA, loss at the minimum lot, median stop width]. Live settings: gold 右肩 = above the right shoulder, buy only (§103);
@@ -691,7 +691,7 @@
         ${S.saving || S.err ? `<div style="font-size:11px;color:${/でき|失敗|通信/.test(S.saving + S.err) ? '#f87171' : '#94a3b8'}">${esc(S.saving || S.err)}</div>` : ''}
       </div>
       <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;background:#111c31;border:1px solid #26364f;border-radius:12px;padding:5px;margin-top:4px">
-        <button onclick="eaClockTab(false)" style="${tab(!S.clockTab)}">チャート</button><button onclick="eaClockTab(true)" style="${tab(S.clockTab)}">クロック${live ? '（デモのみ）' : ''}</button></div>
+        <button onclick="eaClockTab(false)" style="${tab(!S.clockTab)}">テクニカル</button><button onclick="eaClockTab(true)" style="${tab(S.clockTab)}">クロック${live ? '（デモのみ）' : ''}</button></div>
       ${S.clockTab ? `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px"><span style="font-size:11px;color:#94a3b8">${hOn} / ${HCARDS.length} が ON</span><span style="display:flex;gap:6px"><button onclick="eaClockAll('auto')" style="${btn};width:auto;padding:7px 12px;${offBtn}">全部 ON</button><button onclick="eaClockAll('off')" style="${btn};width:auto;padding:7px 12px;${offBtn}">全部停止</button></span></div>
       ${clockTools(c.clock)}
       <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">${clockGrid(c.clock)}</div>
@@ -816,7 +816,7 @@
       // totals in yen: 1R is not the same money in the two groups
       const isCl = t => HKEYS.indexOf(String(t.EA)) >= 0, sumRow = (l, g) => { const P = g.map(t => Number(t.Profit) || 0), up = P.filter(x => x > 0), dn = -P.filter(x => x < 0).reduce((a, b) => a + b, 0), tot = P.reduce((a, b) => a + b, 0), win = up.reduce((a, b) => a + b, 0);
         return `<tr style="border-bottom:1px solid #1e293b"><td style="text-align:left;padding:7px 4px;font-weight:700">${l}</td><td>${P.length}</td><td>${P.length ? Math.round(up.length / P.length * 100) + '%' : '—'}</td><td>${dn > 0 ? (win / dn).toFixed(2) : P.length ? '∞' : '—'}</td><td style="font-weight:700;color:${tot > 0 ? '#4ade80' : tot < 0 ? '#f87171' : '#94a3b8'}">${P.length ? yen(tot) : '—'}</td></tr>`; };
-      const sums = sumRow('チャート', xs.filter(t => !isCl(t))) + sumRow('クロック', xs.filter(isCl)) + sumRow('合算', xs);
+      const sums = sumRow('テクニカル', xs.filter(t => !isCl(t))) + sumRow('クロック', xs.filter(isCl)) + sumRow('合算', xs);
       const th = '<tr style="color:#94a3b8;border-bottom:1px solid #334155"><th style="text-align:left;padding:4px">EA</th><th>判定</th><th>回数</th>';
       return `<div class="section" style="margin-bottom:14px"><div class="section-title" style="margin-bottom:8px">🤖 EA の成績（${ACC_JA[V.anAcc]}口座 · 実際 / <span style="color:#64748b">バックテスト</span>）</div>
         <table style="width:100%;border-collapse:collapse;font-size:12px;text-align:right;white-space:nowrap;margin-bottom:12px"><tr style="color:#94a3b8;font-size:11px;border-bottom:1px solid #334155"><th style="text-align:left;padding:4px"></th><th>回数</th><th>勝率</th><th>PF</th><th>損益</th></tr>${sums}</table>
