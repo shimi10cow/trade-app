@@ -146,7 +146,7 @@ def tl_conf(r,v):
             _CONF[key]=ok
     return _CONF[key]
 CONFTF=int(os.environ.get('CONFTF','0')); CM=float(os.environ.get('CM','0')); TLAGE=float(os.environ.get('TLAGE','0')); TLRUN=float(os.environ.get('TLRUN','0')); TLAWAY=float(os.environ.get('TLAWAY','0')); CONFLO=int(os.environ.get('CONFLO','0')); TLAFTER=int(os.environ.get('TLAFTER','0'))
-DBN=int(os.environ.get('DBN','0'))
+DBN=int(os.environ.get('DBN','0')); DBREV=int(os.environ.get('DBREV','0'))
 def dbneck(v,t):
     """12/27 the neck of an H4 double bottom (buy; top for sell), exactly as mt5_ea/live/eas/dsc.py's W scene (user: 「前に決めたやつでやれ」):
     two consecutive H4 lows 6..60 H4 bars apart, the 2nd 0..0.5 ATR above the 1st (切り上げ), the neck = the highest H4 high between them,
@@ -173,6 +173,9 @@ def dbneck(v,t):
         k0=max(0,ka-60); rise=(hh[k0:ka+1].max()-ext)/A
         if rise<4 or (DBN<3 and rise>=8): continue
         if DBN>=2 and S4[T4.searchsorted(a_[2],'right')-1][1]!=-v: continue
+        if DBREV:   # 12/27 (user: 「ネックはもう逆に転換したら一旦使わないでいい」): not once the H4 Dow, after turning to v, has turned back against v
+            _st=[S4[k][1] for k in range(T4.searchsorted(a_[2],'right')-1,T4.searchsorted(t,'right'))]
+            if v in _st and -v in _st[_st.index(v):]: continue
         born=None
         for k in range(kb+1,min(kb+31,j+1)):
             if v*Hc[k]<ext: break
