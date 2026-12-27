@@ -1,0 +1,32 @@
+<title>エントリーエリアの振り返り</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+:root{--bg:#0a0f1a;--panel:#111827;--line:#263247;--fg:#e2e8f0;--mute:#8a98ad;--buy:#f43f5e;--sell:#3b82f6;--acc:#22d3ee;--ok:#34d399;--warn:#fbbf24;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:14px/1.5 "Noto Sans JP",system-ui,sans-serif;padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px));padding-block:10px 24px}
+h1{font-size:16px;margin:0;font-weight:700;letter-spacing:.02em}
+.top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
+.top .sp{flex:1}
+select,input,button{font:inherit;color:var(--fg);background:#172033;border:1px solid var(--line);border-radius:8px;padding:5px 9px}
+button{cursor:pointer}button.on{background:#0e7490;border-color:var(--acc)}
+.tfs{display:flex;gap:4px}
+.st{font-size:12px;color:var(--mute)}.st.ok{color:var(--ok)}.st.warn{color:var(--warn)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:10px}
+@media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px;min-width:0}
+.card h2{font-size:13px;margin:0 0 6px;color:var(--mute);font-weight:600;letter-spacing:.04em}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.chip{font-size:12px;padding:4px 9px;border-radius:999px}
+.chip.on{background:#155e75;border-color:var(--acc)}
+.side-b{color:var(--buy);font-weight:700}.side-s{color:var(--sell);font-weight:700}
+.kv{font:12px ui-monospace,Menlo,monospace;color:var(--mute);margin:4px 0 8px}
+#note{width:100%;box-sizing:border-box;margin-top:8px}
+.flt{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px}
+.flt select{font-size:12px;padding:3px 6px}
+.list{max-height:46vh;overflow:auto;font-size:12px}
+.list table{width:100%;border-collapse:collapse}
+.list td{padding:4px 4px;border-top:1px solid var(--line);white-space:nowrap}
+.list td.w{white-space:normal;color:var(--mute)}
+.list tr{cursor:pointer}.list tr:hover{background:#1a2438}.list tr.sel{background:#16324a}
+.empty{color:var(--mute);font-size:12px}
+.help{font-size:12px;color:var(--mute);margin-top:8px}
+</style>

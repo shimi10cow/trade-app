@@ -1,0 +1,24 @@
+# 作業用フォルダの控え（12/27）
+
+このコンテナの作業用フォルダ（`/tmp/claude-0/s/784052288241/scratchpad`、リンク `/tmp/claude-0/-home-user-trade-app/13978ff6-6519-5f05-b953-f01dd0dd89a9/scratchpad`）は、コンテナが消えると無くなる。
+台本は、この場所を名前で読む。なので、ここに控えを置いておく。
+
+| フォルダ | 中身 |
+|---|---|
+| `long20/` | cand_v1〜v7・hz2・envtype・viewline などの台本と、小さい json（3 MB 未満） |
+| `top/` | 作業用フォルダ直下の台本（mkfull・mkrand・mkl2 の元・tnow2.js など） |
+| `review/` | 振り返りページ（index.html ほか）と `data/`（check・ptl/ctl＝標準の線 6_confdraw2・dow_*） |
+| `small/` | db10（描いた物）・save_user_1225・cls |
+| `wide_e1d/`, `wide_e1f/` | E1 の記録（*_diag.json・*_skip.json） |
+
+入っていないもの：価格データ `EURUSD_long_server.pkl`（69 MB）。リポジトリの `EURUSD_m1_M5.csv.gz` から `long20/mk_long_server.py` で作り直せる。
+
+## 元に戻す（新しいコンテナで）
+```bash
+SP=/tmp/claude-0/s/784052288241/scratchpad; B=research/studies/entry_review/sp_backup
+mkdir -p $SP/long20 $SP/review/data && cp $B/long20/* $SP/long20/ && cp $B/top/* $SP/ && cp -r $B/review/* $SP/review/ && cp -r $B/small/* $SP/
+for w in wide_e1d wide_e1f; do mkdir -p $SP/$w && cp $B/$w/* $SP/$w/; done
+mkdir -p /tmp/claude-0/-home-user-trade-app/13978ff6-6519-5f05-b953-f01dd0dd89a9 && ln -sfn $SP /tmp/claude-0/-home-user-trade-app/13978ff6-6519-5f05-b953-f01dd0dd89a9/scratchpad
+(cd $SP && python3 long20/mk_long_server.py EURUSD_long_server.pkl)
+cp research/studies/entry_review/cand_v7.py $SP/long20/cand_v7.py
+```

@@ -1,0 +1,13 @@
+const {chromium}=require('playwright');(async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:1300,height:900}});const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error')errs.push('console:'+m.text())});
+await p.goto('http://localhost:8766/index.html');await p.waitForTimeout(5000);
+const rows=await p.$$('#lookList tr');await rows[1].click();await p.waitForTimeout(2000);
+console.log('before',await p.evaluate('objs().length'));
+let hz=await p.$('button[data-m="h"]');
+console.log('tool found',!!hz); await hz.click(); await p.waitForTimeout(300);
+const cv=await p.$('canvas'); const bb=await cv.boundingBox(); console.log('canvas',bb);
+await p.mouse.click(bb.x+bb.width*0.5,bb.y+bb.height*0.5); await p.waitForTimeout(500);
+console.log('after hz',await p.evaluate('objs().length'), await p.evaluate('JSON.stringify(objs().slice(-1)[0]||null).slice(0,200)'));
+await (await p.$('button[data-m="t"]')).click();
+await p.mouse.click(bb.x+bb.width*0.3,bb.y+bb.height*0.4);await p.waitForTimeout(200);await p.mouse.click(bb.x+bb.width*0.6,bb.y+bb.height*0.6);await p.waitForTimeout(500);
+console.log('after tl',await p.evaluate('objs().length'));
+console.log('errors',errs);await b.close();})();

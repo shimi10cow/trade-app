@@ -1,0 +1,601 @@
+"""v7 (12/25 A1 comments): v6 + the place by H4 wave progress (CHART_READING 6-5..6-8: early in the H4 wave an H1 pullback is fine,
+later wait for an H4/D1 place) + lines broken twice are no basis (#5 #6) + no H1 line once the H1 push is broken (H1 Dow against, #2).
+env: R1=K (H1 lines only while at most K H4 pullbacks since the wave start; -1 off), R2=1, R3=1"""
+import sys,os
+R1=int(os.environ.get('R1','-1')); R2=int(os.environ.get('R2','0')); R3=int(os.environ.get('R3','0')); R4=float(os.environ.get('R4','0'))
+os.environ['REC']='1'; sys.argv=['x','D1,H4,H1']
+exec(open('/tmp/claude-0/-home-user-trade-app/13978ff6-6519-5f05-b953-f01dd0dd89a9/scratchpad/long20/cand_v6.py').read().split("yrs=sum((b-a)")[0])
+H1J,H1h,H1l,H1c,_=bars('1h',60); _H4J,H4h,H4l,_,_=bars('4h',240); _DJ2,Dh,Dl,Dc,AD=bars('1D',1440); print('D1 same',len(_DJ2)==len(DJ) and bool((_DJ2==DJ).all()),file=sys.stderr)
+if os.environ.get('WINS'):   # 12/25: other periods, e.g. WINS=2006:2007,2012:2013 (years, Jan 1 to Jan 1 UTC)
+    import calendar as _cal
+    WIN=[(w,_cal.timegm((int(w.split(':')[0]),1,1,0,0,0))//60,_cal.timegm((int(w.split(':')[1]),1,1,0,0,0))//60) for w in os.environ['WINS'].split(',')]
+# 12/25 fix: a line is straight in the bars of its own timeframe (H1 lines were valued on H4 bars)
+_TFJ={'M15':MJ,'H1':H1J,'H4':HJ,'D1':DJ}
+_TFOF={}
+for _tf in PT:
+    for _r in PT[_tf]: _TFOF[id(_r)]=_tf
+for _tf in CT:
+    for _r in CT[_tf]: _TFOF[id(_r)]=_tf
+# 12/26 (user: 「実体で越えた丸が全部ずれてる」): a line's points r[2], r[4] are bar START times (as the chart), J are bar END times, so the old lookup
+# put both points one bar early: the line read one bar ahead of the chart (a close above a rising line on the chart could count as below it).
+# LVFIX=1 values the line as the chart draws it. Off by default (the standard stays as it was until you decide).
+LVFIX=int(os.environ.get('LVFIX','0')); _BLM={'M15':15,'H1':60,'H4':240,'D1':1440}
+def lv_at(r,t):
+    tf_=_TFOF.get(id(r),'H4'); J=_TFJ[tf_]
+    if LVFIX: a,b,k=J.searchsorted(r[2]+_BLM[tf_]),J.searchsorted(r[4]+_BLM[tf_]),J.searchsorted(t,'right')-1
+    else: a,b,k=J.searchsorted(r[2],'right')-1,J.searchsorted(r[4],'right')-1,J.searchsorted(t,'right')-1
+    return r[3]+(r[5]-r[3])*(k-a)/max(1,b-a) if b>a else r[5]
+S4=DW['H4']['st']; T4=SK['H4']
+def wstart(v,t):
+    """the wave start: the later of the view change to v and the H4 Dow turn to v"""
+    p=[e for e in EV if e[0]<=t]; tv=None
+    for e in p[::-1]:
+        if e[1]!=v: break
+        tv=e[0]
+    k=T4.searchsorted(t,'right')-1; th=None
+    while k>0 and S4[k][1]==v: th=S4[k][0]; k-=1
+    if int(os.environ.get('STG','1'))==2:
+        th=th if th is not None else t
+        if int(os.environ.get('WPT','0'))==1 or _WPT_ON[0]:   # 12/25 H4 の波 #7: while an H4 propulsion TL on the v side is unbroken, the wave started at its first point
+            o=[r[2] for r in PT['H4'] if r[6]==v and r[0]<=t and r[2]>=t-120*1440 and (not r[7] or r[7]>t)]
+            if o: th=min(th,min(o))
+        return th
+    c=[x for x in (tv,th) if x is not None]; return max(c) if c else t
+_WPT_ON=[False]
+def npull(v,t):
+    t0=wstart(v,t); return sum(1 for r in P4[:PK['H4'].searchsorted(t,'right')] if r[1]==-v and r[4]>t0)
+def nbreaks(r,t,tf,v):
+    J,C=(H1J,H1c) if tf=='H1' else (HJ,Hc)
+    i0,i1=J.searchsorted(r[4],'right'),J.searchsorted(t,'right'); n=0; out=False
+    for i in range(i0,i1):
+        lv=lv_at(r,int(J[i])); a=A4[HJ.searchsorted(int(J[i]),'right')-1]
+        b=v*(C[i]-lv)<-0.05*a
+        if b and not out: n+=1
+        out=b
+    return n
+BR=int(os.environ.get('BR','0'))
+# 12/26 (wide population): BR also turns on the 出入口・2回止まった places. BRF=0 keeps those places but drops BR's two filters:
+# the 伸び切り wait (BRF) and H1 TL only at the H4 beginning (H1S). Both default on, so BR=1 alone is unchanged.
+BRF=int(os.environ.get('BRF','1')); H1S=int(os.environ.get('H1S','1'))
+def stage(v,t):
+    n=npull(v,t); return '初め' if n<=int(os.environ.get('STGN','2')) else ('伸び切り' if n>=4 else '進んだ')   # 12/25 2010: good answers all at pull 0-1
+def door(v,t):
+    """出入口 (DISCRETIONARY_RULES 14, CHART_READING 4-3): when H4 turned to v, the last H4 high (buy) broken by that turn.
+    Valid for 30 days, until an H4 close goes back through it, and for at most 2 returns to it."""
+    k=T4.searchsorted(t,'right')-1
+    if k<1 or S4[k][1]!=v: return []
+    while k>0 and S4[k-1][1]==v: k-=1
+    tt=S4[k][0]
+    if t-tt>30*1440: return []
+    H=[r for r in P4[:PK['H4'].searchsorted(tt,'right')] if r[1]==v and r[2]<tt]
+    if not H: return []
+    p=H[-1][3]; j0=HJ.searchsorted(tt); j=HJ.searchsorted(t,'right')-1; a=A4[j]
+    if os.environ.get('DOORTOL'):   # 12/25 #3: count returns from the first H4 close beyond it, as 前の高値 does
+        br=[k for k in range(HJ.searchsorted(H[-1][2],'right'),j+1) if v*(Hc[k]-p)>0]
+        if not br: return []
+        j0=br[0]
+    if (v*(Hc[j0:j+1]-p)<-float(os.environ.get('DOORTOL','0'))*a).any(): return []   # 12/25 #3: same return tolerance as 前の高値
+    near=v*((Hl if v>0 else Hh)[j0:j+1]-p)<=0.3*a; rets=int(((near[1:])&(~near[:-1])).sum())
+    return [(float(p),'出入口')] if rets<=2 else []
+def twice(v,t):
+    """a level that stopped price twice (CHART_READING 4-1, 7-21): two or more H4 lows (buy) within 0.3 ATR4 in 120 days, not closed through since"""
+    j=HJ.searchsorted(t,'right')-1; a=A4[j]
+    L=[r for r in P4[:PK['H4'].searchsorted(t,'right')] if r[1]==-v and r[2]>=t-120*1440]
+    TW=int(os.environ.get('TWICE','1'))
+    if TW==0: return []
+    if TW==4:   # 12/25 (user): two stops inside the current H4 trend or the one before it, and the level never clearly crossed (H4 close beyond by TWX ATR4) from the first stop to now
+        k=T4.searchsorted(t,'right')-1
+        if k<0: return []
+        for _ in range(2):
+            d=S4[k][1]
+            while k>0 and S4[k-1][1]==d: k-=1
+            if _==0 and k>0: k-=1
+        st=S4[k][3] or S4[k][0]; TWX=float(os.environ.get('TWX','0.3'))
+        L=[r for r in L if r[2]>=st]; out=[]
+        for x in range(len(L)):
+            for y in range(x+1,len(L)):
+                if abs(L[x][3]-L[y][3])<=0.3*a:
+                    p=(L[x][3]+L[y][3])/2; k0=HJ.searchsorted(L[x][2],'right')
+                    if not (v*(Hc[k0:j+1]-p)<-TWX*a).any() and all(abs(p-q)>0.3*a for q,_ in out): out.append((float(p),'2回止まった'))
+        return out
+    if TW==3:   # the stops inside the current H4 trend, whichever way it goes (a double top at the end of an up trend counts for a sell)
+        k=T4.searchsorted(t,'right')-1
+        if k<0: return []
+        d=S4[k][1]
+        while k>0 and S4[k-1][1]==d: k-=1
+        L=[r for r in L if r[2]>=(S4[k][3] or S4[k][0])]
+    if TW==2:   # 12/25 抜き打ち 2 #5・#8: only two stops inside the current H4 trend on the v side (since its H4 Dow turn), not any two lows in 120 days
+        k=T4.searchsorted(t,'right')-1
+        if k<0 or S4[k][1]!=v: return []
+        while k>0 and S4[k-1][1]==v: k-=1
+        L=[r for r in L if r[2]>=S4[k][0]-0*1440 or r[2]>=S4[k][3] if S4[k][3] is not None] if False else [r for r in L if r[2]>=(S4[k][3] or S4[k][0])]
+    out=[]
+    for x in range(len(L)):
+        for y in range(x+1,len(L)):
+            if abs(L[x][3]-L[y][3])<=0.3*a:
+                p=(L[x][3]+L[y][3])/2; k0=HJ.searchsorted(L[y][2],'right')
+                _xc=int((np.diff(np.sign(Hc[max(0,j-180):j-2]-p))!=0).sum()) if HZX else 0   # 12/25 viewopp #6・#7: a level crossed many times (H4 closes, 30 days) is not working
+                if not (v*(Hc[k0:j+1]-p)<-0.3*a).any() and all(abs(p-q)>0.3*a for q,_ in out) and not (HZX and _xc>=HZX): out.append((float(p),'2回止まった'))
+    return out
+def h4ct_broken(v,t0,te):
+    return any((r[5]-r[3])*v<0 and r[2]>=t0-5*1440 and r[7] and r[7]<=te for r in CT['H4'])
+FX=int(os.environ.get('FX','0')); TRG2=int(os.environ.get('TRG2','0')); HBR=float(os.environ.get('HBR','0.15')); M15C=int(os.environ.get('M15C','0'))
+_CONF={}
+def tl_conf(r,v):
+    """12/25 #3-5: a propulsion TL counts only after price makes a new high (buy) beyond the highest high between its two points"""
+    key=(r[2],r[4],v)
+    if key not in _CONF:
+        i0,i1=MJ.searchsorted(r[2]),MJ.searchsorted(r[4],'right')
+        if v>0: hi=Mh[i0:i1].max(); w=np.nonzero(Mc[i1:]>hi)[0]
+        else: hi=Ml[i0:i1].min(); w=np.nonzero(Mc[i1:]<hi)[0]
+        _CONF[key]=int(MJ[i1+w[0]]) if len(w) else 10**12
+        if CONFTF:   # 12/27 (user: 「高値更新したらその点で引いていいとしてるけど、実体ベースで少なくとも抜けてこないときつい。そこからレンジを組むパターンもある。
+            # 実体ベースである程度抜けてくるのが大事」): the close of the line's own TF must go beyond that high by CM ATR4 (M15 closes no longer count)
+            tf_=_TFOF.get(id(r),'H4'); J,Cc={'H1':(H1J,H1c),'H4':(HJ,Hc),'D1':(DJ,Dc),'M15':(MJ,Mc)}[tf_]
+            k0=J.searchsorted(r[4]+_BLM[tf_])+1; ok=10**12
+            for k in range(k0,len(J)):
+                if v*(Cc[k]-hi)>CM*A4[HJ.searchsorted(int(J[k]),'right')-1]: ok=int(J[k]); break
+            _CONF[key]=ok
+    return _CONF[key]
+CONFTF=int(os.environ.get('CONFTF','0')); CM=float(os.environ.get('CM','0')); TLAGE=float(os.environ.get('TLAGE','0')); TLRUN=float(os.environ.get('TLRUN','0'))
+def grounds(v,t,x,a4):
+    """the grounds touched at t (within 0.3 ATR4 of the pullback extreme x), each with what is needed to check it later"""
+    out=[]
+    for p,k in (hz_new(v,t) if HZ==2 else hz_old(v,t))+(door(v,t)+twice(v,t) if BR else []):
+        if -0.3*a4<=v*(x-p)<=0.3*a4: out.append(('hz',k,p,None))
+    sg=stage(v,t) if BR else None
+    for tf in AREA:
+        if tf=='H1' and BR and H1S and sg!='初め': continue
+        for r in PT[tf]:
+            if r[6]==v and r[0]<=t<r[1] and (not r[7] or r[7]>t) and -0.3*a4<=v*(x-lv_at(r,t))<=0.3*a4:
+                if R2 and nbreaks(r,t,tf,v)>=2: continue
+                if FX>=2 and tl_conf(r,v)>t: continue
+                if TLAGE>0:   # 12/27 L1 (user: 「トレンドが走った後の古い線は使わない」; 三角保ち合いの線・近い2点の線を後で使う): age = bars from the 2nd point to now / bars between the points
+                    J_=_TFJ[tf]; ia,ib,it=J_.searchsorted(r[2]),J_.searchsorted(r[4]),J_.searchsorted(t,'right')-1
+                    if (it-ib)/max(1,ib-ia)>TLAGE: continue
+                if TLRUN>0:   # 12/27 走り倍率 (user: 「トレンドが走って、そこから戻ってきたところで使うのは、そのトレンドを見てるわけじゃないからダメ」; WM1 9/11 使わない):
+                    # (best price after the 2nd point until now − the 2nd point) ÷ (best price between the points − the 1st point), on the line's TF bars; above TLRUN: no ground
+                    tfb={'H1':(H1J,H1h,H1l),'H4':(_H4J,H4h,H4l),'D1':(_DJ2,Dh,Dl)}.get(tf)
+                    if tfb:
+                        J_,hh,ll=tfb; ia,ib,it=J_.searchsorted(r[2]),J_.searchsorted(r[4]),J_.searchsorted(t,'right')-1
+                        hy=hh if v>0 else -ll
+                        if it>ib:
+                            leg=hy[ia:ib+1].max()-v*r[3]; run=hy[ib:it].max()-v*r[5]
+                            if leg>0 and run/leg>TLRUN: continue
+                out.append(('tl','推進TL '+tf,None,r))
+    return out
+def alive_at(g,v,t0,te):
+    """12/25 #2 #9 #10: the ground must still hold when you enter: a TL not broken by te, a level with no H4 close through it"""
+    if g[0]=='tl': return not g[3][7] or g[3][7]>te
+    j0,j1=HJ.searchsorted(t0,'right'),HJ.searchsorted(te,'right')
+    if FX>=3:
+        k0,k1=H1J.searchsorted(t0-60,'right'),H1J.searchsorted(te-60,'right')     # H1 bars closed between the touch and the entry
+        if (v*(H1c[k0:k1]-g[2])<-HBR*A4[HJ.searchsorted(te,'right')-1]).any(): return False
+    return not (v*(Hc[j0:j1]-g[2])<0).any()
+HZ=int(os.environ.get('HZ','1'))
+exec(open('/tmp/claude-0/-home-user-trade-app/13978ff6-6519-5f05-b953-f01dd0dd89a9/scratchpad/long20/hz2.py').read())
+def base(v,t):
+    L=list(hz_new(v,t) if HZ==2 else hz_old(v,t))
+    if BR: L+=door(v,t)+twice(v,t)
+    early=None
+    for tf in AREA:
+        for r in PT[tf]:
+            if not(r[6]==v and r[0]<=t<r[1] and (not r[7] or r[7]>t)): continue
+            if tf=='H1':
+                if R3 and h1tr(t)==-v: continue
+                if R1>=0:
+                    if early is None: early=npull(v,t)<=R1
+                    if not early: continue
+            if R2 and nbreaks(r,t,tf,v)>=2: continue
+            L.append((lv_at(r,t),'推進TL '+tf))
+    if BR:
+        sg=stage(v,t); L=[x for x in L if not (H1S and x[1]=='推進TL H1' and sg!='初め')]
+        return L
+    if R4:
+        n=npull(v,t); big=[x for x in L if x[1] in ('推進TL H4','推進TL D1')]; h1=[x for x in L if x[1]=='推進TL H1']; oth=[x for x in L if not x[1].startswith('推進TL')]
+        if n<=1: L=oth+h1+([] if R4>=2 else big)
+        else: L=oth+big
+    return L
+TRIG=int(os.environ.get('TRIG','3'))
+def trig4(v,t0,tmax,lv,a4):
+    """12/25 (your words): the M15 correction TL of this pullback breaks first, then the M15 Dow turns: a close beyond the M15 戻り高値
+    (the last M15 high of the pullback), or beyond the neck of an M15 double bottom (two lows within 0.3 ATR4, the high between them)."""
+    i0,i1=MJ.searchsorted(t0,'right'),MJ.searchsorted(tmax,'right')
+    C=[r for r in CT['M15'] if (r[5]-r[3])*v<0 and r[2]>=t0-2*1440 and r[7] and t0-4*60<r[7]<=tmax]
+    tlb=min((r[7] for r in C),default=None)
+    has=[r for r in CT['M15'] if (r[5]-r[3])*v<0 and r[2]>=t0-2*1440 and r[0]<=tmax]
+    for i in range(i0,i1):
+        t=int(MJ[i])
+        if v*((Ml if v>0 else Mh)[i]-lv)<-1.0*a4: return (t,'失敗')
+        if TRIG==4 and (tlb is None or t<tlb): continue
+        if TRIG==6 and any(r[0]<=t and not (r[7] and r[7]<=t) for r in has) and (tlb is None or t<tlb): continue
+        P=[r for r in PM[:PMK.searchsorted(t,'right')] if r[2]>=t0-12*60]
+        hs=[r for r in P if r[1]==v]
+        if not hs: continue
+        r=hs[-1]; k=MJ.searchsorted(r[2]+15)
+        if k>=i: continue
+        if TRG2==1:   # tried 12/25: break only a lower 戻り高値 / higher 押し安値 — too strict (入る 20 -> 6), not used
+            prev=[q for q in PM[:PMK.searchsorted(r[2],'right')] if q[1]==v and q[2]<r[2]]
+            if prev and v*(r[3]-prev[-1][3])>0: continue
+        if TRG2==2 and (v*(Mc[k:i]-r[3])>float(os.environ.get('TRG2W','0'))*a4).any(): continue   # 12/25 2010 #12-14: the point was already closed through — crossing it again is just a new low, not a turn
+        mg=float(os.environ.get('TMG','0'))*a4      # 12/25 #6: the close must clear the high, not just touch it
+        if v*Mc[i]>v*r[3]+mg and v*Mc[i-1]<=v*r[3]+mg:
+            lows=[q for q in P if q[1]==-v and q[2]<r[2]]; after=(Ml if v>0 else Mh)[k:i]
+            dip=abs(r[3]-(after.min() if v>0 else after.max()))
+            db=bool(lows) and abs((after.min() if v>0 else after.max())-lows[-1][3])<=0.3*a4
+            tl='TL抜け→' if tlb is not None and tlb<=t else ''
+            if dip>=PROM*a4: return (t,f'M15 {tl}ダウ転換')
+            if db and dip>=float(os.environ.get('DBP','0'))*a4: return (t,f'M15 {tl}ダブルボトム')
+    return None
+if TRIG in (4,5,6): trig=trig4
+# 12/26 (user: M15 のダウを波の数えと揃えるか): ZZM>0 = the trigger's M15 swing size is ZZM x the M15 ATR7 (Wilder) at each bar, like the
+# wave counts' Dow (1.9 x ATR7 of that TF), instead of ZZ x ATR4. Off by default. The other trigger sizes (PROM, DBP, TMG) stay in ATR4.
+ZZM=float(os.environ.get('ZZM','0'))
+if ZZM:
+    _pc=np.r_[Mc[0],Mc[:-1]]; _tr=np.maximum(Mh-Ml,np.maximum(np.abs(Mh-_pc),np.abs(Ml-_pc)))
+    AM=np.empty_like(_tr); AM[0]=_tr[0]
+    for _k in range(1,len(_tr)): AM[_k]=AM[_k-1]+(_tr[_k]-AM[_k-1])/7
+def zigzag_m(a,b):
+    P=[]; d=0; eh=Mh[a]; el=Ml[a]; hi_i=a; lo_i=a
+    for k in range(a+1,b):
+        zz=ZZM*AM[k]
+        if d>=0 and Mh[k]>=eh: eh,hi_i=Mh[k],k
+        if d<=0 and Ml[k]<=el: el,lo_i=Ml[k],k
+        if d>=0 and eh-Ml[k]>=zz and hi_i<k or (d==0 and eh-Ml[k]>=zz):
+            P.append((1,hi_i,eh)); d=-1; el,lo_i=Ml[k],k
+        elif d<=0 and Mh[k]-el>=zz and lo_i<k or (d==0 and Mh[k]-el>=zz):
+            P.append((-1,lo_i,el)); d=1; eh,hi_i=Mh[k],k
+    return P
+def zigzag(a,b,zz):
+    """M15 swings from bar a to bar b-1 (bars up to now only): a swing is fixed once price moves zz the other way. Returns [(kind,index,price)], kind 1 = high, -1 = low; the last one is still open."""
+    P=[]; d=0; ei=a; eh=Mh[a]; el=Ml[a]; hi_i=a; lo_i=a
+    for k in range(a+1,b):
+        if d>=0 and Mh[k]>=eh: eh,hi_i=Mh[k],k
+        if d<=0 and Ml[k]<=el: el,lo_i=Ml[k],k
+        if d>=0 and eh-Ml[k]>=zz and hi_i<k or (d==0 and eh-Ml[k]>=zz):
+            P.append((1,hi_i,eh)); d=-1; el,lo_i=Ml[k],k
+        elif d<=0 and Mh[k]-el>=zz and lo_i<k or (d==0 and Mh[k]-el>=zz):
+            P.append((-1,lo_i,el)); d=1; eh,hi_i=Mh[k],k
+    return P
+def _run4(v,t):
+    k=T4.searchsorted(t,'right')-1
+    if S4[k][1]!=v: return 0.0
+    while k>0 and S4[k-1][1]==v: k-=1
+    return v*(Mc[MJ.searchsorted(t,'right')-1]-S4[k][2])/A4[HJ.searchsorted(t,'right')-1]
+_ORIG={}
+def trig5(v,t0,tmax,lv,a4):
+    """12/25 (2010 answers): M15 Dow turn read from bars up to now only (no late pivots).
+    Buy: in the M15 zigzag (ZZ*ATR4) since 24 h before the touch, the 戻り高値 is the last fixed high before the latest low.
+    Enter when an M15 close goes above it by TMG, the first time since it formed (closes before that within TMG do not count).
+    Two lows within 0.3 ATR4 around it = double bottom. Sell is the mirror. The M15 correction TL wait of TRIG=6 is kept."""
+    i0,i1=MJ.searchsorted(t0,'right'),MJ.searchsorted(tmax,'right'); a=max(0,MJ.searchsorted(t0-24*60))
+    C=[r for r in CT['M15'] if (r[5]-r[3])*v<0 and r[2]>=t0-2*1440 and r[7] and t0-4*60<r[7]<=tmax]
+    tlb=min((r[7] for r in C),default=None)
+    has=[r for r in CT['M15'] if (r[5]-r[3])*v<0 and r[2]>=t0-2*1440 and r[0]<=tmax]
+    zz=ZZ*a4; mg=float(os.environ.get('TMG','0'))*a4
+    for i in range(i0,i1):
+        t=int(MJ[i])
+        if v*((Ml if v>0 else Mh)[i]-lv)<-1.0*a4: return (t,'失敗')
+        _open=any(r[0]<=t and not (r[7] and r[7]<=t) for r in has) and (tlb is None or t<tlb)
+        if _open and M15TL: continue   # 12/26 M15TL=0: do not wait for the M15 correction TL (the entry is then named 「TL未抜け→」)
+        if BAND:   # 12/25 2003 #1・#8: a small M15 resistance band — two highs (buy) since the touch within BAND ATR4 — broken by a close: enter earlier
+            P3=zigzag(a,i,0.3*a4); Q3=[p for p in P3 if p[0]==v and p[1]>=i0-8]
+            if len(Q3)>=2 and abs(Q3[-1][2]-Q3[-2][2])<=BAND*a4:
+                Lb=max(Q3[-1][2],Q3[-2][2]) if v>0 else min(Q3[-1][2],Q3[-2][2]); mb=Q3[-1][1]
+                if not (v*(Mc[mb+1:i]-Lb)>mg).any() and v*(Mc[i]-Lb)>mg:
+                    tl='TL抜け→' if tlb is not None and tlb<=t else ''
+                    return (t,f"M15 {tl}抵抗帯ブレイク" if v>0 else f"M15 {tl}支持帯ブレイク")
+        P=zigzag_m(a,i) if ZZM else zigzag(a,i,zz)
+        Q=[p for p in P if p[0]==v]                     # buy: fixed highs (戻り高値 candidates)
+        if not Q: continue
+        q=Q[-1]; m=q[1]; L=q[2]
+        if LH and _run4(v,t0)>=LHRUN and not (LH==2 and tlb is not None and tlb<=t):   # 12/25 (gated by LHRUN: only once the H4 wave has run; early in the wave a rough neck is fine)
+        # M15 位置 #5: the 'neck' must be a lower high (buy) of an M15 correction, not just the last high of a rising M15 trend
+            lw=[p for p in P if p[0]==-v and p[1]<m]
+            if len(Q)>=2 and not ((v*(Q[-2][2]-L)>0) or (len(lw)>=2 and v*(lw[-2][2]-lw[-1][2])>0)): continue
+        # 12/26 NECKH=1 (user: 「ダブルボトムにしろダウ転換にしろ、戻り高値・ネックラインの前に作った高値は、それより上にあってほしい。そこから押して
+        # ダブルボトムを付けたか・ダウ転換したか」): buy — the M15 high before the neck must be above the neck (sell: the low before it below). Always, no wave gate.
+        # NKM: by how much (ATR4) it must be above — 12/26 4H 05-08-11 (your 「絶対直す」) passed with the high before only 0.0004 above the neck (a rising M15 with a tiny dip)
+        if NECKH and not (len(Q)>=2 and v*(Q[-2][2]-L)>NKM*a4): continue
+        lows=[p for p in P if p[0]==-v and p[1]>m]      # a low fixed after it (the pullback bottom)
+        bot=(Ml if v>0 else Mh)[m+1:i]
+        if not len(bot) or v*(L-(bot.min() if v>0 else bot.max()))<PROM*a4: continue
+        if (v*(Mc[m+1:i]-L)>mg).any(): continue         # already closed through it
+        if v*(Mc[i]-L)>mg:
+            tl='TL抜け→' if tlb is not None and tlb<=t else ('TL未抜け→' if _open else '')
+            b=bot.min() if v>0 else bot.max(); pl=[p for p in P if p[0]==-v and p[1]<m]
+            dbl=bool(pl) and abs(pl[-1][2]-b)<=0.3*a4 and v*(L-pl[-1][2])>=float(os.environ.get('DBP','0'))*a4
+            if IMPX:   # 12/25 2003 #11, 2010 #1: after a strong push into the area (12 h move >= IMPX ATR4), no M15 double bottom — wait for the next turn
+                k1=MJ.searchsorted(t0-12*60); s2=(Mh if v>0 else Ml)[k1:i0+1]
+                if v*((s2.max() if v>0 else s2.min())-b)>=IMPX*a4:   # strong push: wait for this pullback's H1 correction TL to break (your △ at 02-20 08:15)
+                    if dbl or not any(r[6]==v and r[2]>=t0-2*1440 and r[7] and r[7]<=t for r in CT['H1']): continue
+            if NKDBG: print('NKDBG',t,v,'neck',m,L,'Q',[(p[1],p[2]) for p in Q[-3:]],'lows',[(p[1],p[2]) for p in P if p[0]==-v][-3:],'i',i,file=sys.stderr)   # 12/26 debug print only
+            _ORIG[(v,int(t0),t)]=float(b)   # 12/25: the turn's origin (last M15 low before the neck break) = the stop
+            return (t,f"M15 {tl}{('ダブルボトム' if v>0 else 'ダブルトップ') if dbl else 'ダウ転換'}")
+    return None
+M15TL=int(os.environ.get('M15TL','1')); NECKH=int(os.environ.get('NECKH','0')); NKDBG=int(os.environ.get('NKDBG','0')); NKM=float(os.environ.get('NKM','0'))   # 12/26 (user: TL 待ちで遅れているかも): 0 = enter on the neck break without waiting for the M15 correction TL
+ZZ=float(os.environ.get('ZZ','0.3')); BAND=float(os.environ.get('BAND','0')); HZX=int(os.environ.get('HZX','0')); RUNW=float(os.environ.get('RUNW','0')); DBPOS=float(os.environ.get('DBPOS','0')); LH=int(os.environ.get('LH','0')); OPP=float(os.environ.get('OPP','0')); CTR=float(os.environ.get('CTR','0')); LHRUN=float(os.environ.get('LHRUN','0')); IMPX=float(os.environ.get('IMPX','0')); RUNMAX=float(os.environ.get('RUNMAX','0'))
+H1ONLY=int(os.environ.get('H1ONLY','0')); D1RUN=float(os.environ.get('D1RUN','0')); D1RNG=int(os.environ.get('D1RNG','0')); RMV=float(os.environ.get('RMV','0'))
+if TRIG==7: trig=trig5
+
+_lv=base
+yrs=sum((b-a)/525600 for _,a,b in WIN)
+def _accept(e):
+    """all the rules that come after the trigger (12/25): the pullback's correction TLs, the stage rules, grounds still holding at the entry"""
+    WHY[0]=''   # 12/27 E1: why the first M15 turn was not taken (shown on the review page)
+    if not ct_ok(e['v'],e['te'],'H4',e['t0']): WHY[0]='4H の調整TL がまだ割れていない'; return False
+    if not ct_ok(e['v'],e['te'],'H1',e['t0']): WHY[0]='1時間の調整TL がまだ割れていない'; return False
+    if BR and BRF and not (stage(e['v'],e['t0'])!='伸び切り' or h4ct_broken(e['v'],e['t0'],e['te'])): return False
+    if int(os.environ.get('WPT','0'))==2:   # 12/25 H4 の波 #7: count the waves from the first point of the unbroken H4 propulsion TL; 5th wave or later (WPN pullbacks) = too late
+        _WPT_ON[0]=True; n2=npull(e['v'],e['t0']); _WPT_ON[0]=False
+        if n2>=int(os.environ.get('WPN','4')) and not h4ct_broken(e['v'],e['t0'],e['te']): return False
+    if RUNW:   # 12/25 TL comparison #3・#5・#9: the H4 wave already ran far from its origin (in ATR4) — a late chase
+        v=e['v']; k=T4.searchsorted(e['t0'],'right')-1
+        if S4[k][1]==v:
+            while k>0 and S4[k-1][1]==v: k-=1
+            j=MJ.searchsorted(e['t0'],'right')-1
+            if v*(Mc[j]-S4[k][2])>=RUNW*e['a4']: return False
+    if DBPOS and 'ダブル' in str(e.get('trig','')) and 'TL抜け' not in str(e.get('trig','')):
+        # 12/25 user rule: a plain M15 double bottom/top is fine at the start of a strong move, not once the H4 wave has run
+        v=e['v']; k=T4.searchsorted(e['t0'],'right')-1; rn=0.0
+        if S4[k][1]==v:
+            while k>0 and S4[k-1][1]==v: k-=1
+            rn=v*(Mc[MJ.searchsorted(e['t0'],'right')-1]-S4[k][2])/e['a4']
+        if npull(v,e['t0'])>=1 or rn>=DBPOS: return False
+    if CTR:   # 12/25 抜き打ち #3-#6: against both the H4 and the H1 Dow while that H4 trend has already run CTR ATR4 — the environment is the other way
+        v=e['v']; t=e['t0']; k1=SK['H1'].searchsorted(t,'right')-1; h1=DW['H1']['st'][k1][1] if k1>=0 else 0
+        if h4tr(t)==-v and h1==-v and _run4(-v,t)>=CTR: return False
+    if OPP:   # 12/25 懸念 #7: an unbroken opposite H4/D1 propulsion TL just ahead of the entry price (buying into resistance)
+        v=e['v']; te=e['te']; px=Mc[MJ.searchsorted(te,'right')-1]
+        if any(r[6]==-v and r[0]<=te<r[1] and (not r[7] or r[7]>te) and 0<=v*(lv_at(r,te)-px)<=OPP*e['a4'] for tf in ('H4','D1') for r in PT[tf]): return False
+    if RUNMAX:   # 12/25 2003 #5: price already ran far from the pullback extreme before the turn — too late
+        v=e['v']; i0=MJ.searchsorted(e['t0']-4*60); ie=MJ.searchsorted(e['te'],'right')-1; x_=(Ml if v>0 else Mh)[i0:ie+1]
+        if v*(Mc[ie]-(x_.min() if v>0 else x_.max()))>RUNMAX*e['a4']: return False
+    if FX:
+        v=e['v']; i=MJ.searchsorted(e['t0'],'right')-1; x=(Ml if v>0 else Mh)[i-3:i+1]; x=float(x.min() if v>0 else x.max())
+        G=grounds(v,e['t0'],x,e['a4']); e['g']=[g for g in G if alive_at(g,v,e['t0'],e['te'])]
+        if not e['g']: WHY[0]='触れた所（'+e['line']+'）が、この時はまだ根拠に使えない'; return False
+        e['line']='・'.join(sorted(set(g[1] for g in e['g'])))
+        if FX>=3 and not (stage(v,e['t0'])=='初め' or any(g[0]=='hz' for g in e['g'])): return False
+        if H1ONLY and all(g[1]=='推進TL H1' for g in e['g']): return False   # 12/25 7b C4・D4: an H1 propulsion TL alone is too weak
+    v=e['v']; t=e['t0']; te=e['te']; px=Mc[MJ.searchsorted(te,'right')-1]
+    if D1RUN or D1RNG:
+        SDd=DW['D1']['st']; kd=SK['D1'].searchsorted(t,'right')-1; ad=AD[_DJ2.searchsorted(t,'right')-1]
+    if D1RUN and kd>=0 and SDd[kd][1]==v:   # 12/25 7b A1 (2018 #15: 6 daily ATR from the daily origin = 'ran far'): the daily trend has already run far
+        k=kd
+        while k>0 and SDd[k-1][1]==v: k-=1
+        if v*(px-SDd[k][2])>=D1RUN*ad: return False
+    if D1RNG and kd>=0:   # 12/25 7b A2 (1-5): daily range = the daily Dow flips often (>=2 in 60 days) and MA20 is flat (moved < 1 daily ATR in 10 days)
+        fl=sum(1 for i in range(1,kd+1) if SDd[i][0]>=t-60*1440 and SDd[i][1]!=SDd[i-1][1])
+        j=_DJ2.searchsorted(t,'right')-1; ma=lambda q:Dc[max(0,q-19):q+1].mean()
+        if fl>=2 and abs(ma(j)-ma(j-10))<ad: return False
+    if RMV:   # 12/25 7b B2 (2-4): at the return move to a broken H4 propulsion TL of our side (for a buy: under a broken up line, within RMV ATR4)
+        if any(r[6]==v and r[7] and te-10*1440<=r[7]<=te and 0<=v*(lv_at(r,te)-px)<=RMV*e['a4'] for r in PT['H4']): return False
+    return True
+def episodes(viewf,name,a,b):
+    """as cand_v2, but a candidate the later rules reject does not end the pullback: the next touch in it is still looked at (12/25 #7)"""
+    E=[]; v_end={1:-1e9,-1:-1e9}
+    for i in range(MJ.searchsorted(a),MJ.searchsorted(b)):
+        t=int(MJ[i])
+        if i%4: continue
+        for v in (1,-1):
+            if t<v_end[v] or (VIEW not in('any','rule2') and viewf(name,t) not in (v,2)) or (VIEW=='rule2' and not _ok2(v,t)): continue   # 12/25: VIEW=any = no view gate, both sides
+            a4=A4[HJ.searchsorted(t,'right')-1]; x=(Ml if v>0 else Mh)[i-3:i+1]; x=x.min() if v>0 else x.max()
+            hit=[(p,k) for p,k in levels(v,t) if -0.3*a4<=v*(x-p)<=0.3*a4]
+            if not hit: continue
+            hp=[r for r in P4[:PK['H4'].searchsorted(t,'right')] if r[1]==v]; leg=hp[-1][0] if hp else -1
+            hit=[(p,k) for p,k in hit if (v,leg,k,round(p/(0.3*a4))) not in USED]
+            if not hit: continue
+            if E1FIRST and (v,leg) in FIRST: SKIP.append(dict(v=v,t0=t,first_t0=FIRST[(v,leg)][0],first_te=FIRST[(v,leg)][1],first_trig=FIRST[(v,leg)][2],why=(FIRST[(v,leg)][3] if len(FIRST[(v,leg)])>3 else ''))); continue   # 12/27 E1FIRST=1 (user: 「15分転換で入るのは固定。その時に入れないならスルー。後の転換で追撃しない」):
+            # only the first M15 turn in a pullback (the same H4 leg) is judged; after it (entered or not) no later turn in that pullback is used
+            lv,k=hit[0]
+            for p,kk in hit: USED.add((v,leg,kk,round(p/(0.3*a4))))
+            r=trig(v,t,t+2*1440,lv,a4)
+            if E1FIRST and r and r[1] not in ('失敗','時間切れ'): FIRST[(v,leg)]=(t,r[0],r[1])
+            te=r[0] if r else t+2*1440
+            e=dict(v=v,t0=t,te=te,trig=(r[1] if r else '時間切れ'),line='・'.join(sorted(set(k for _,k in hit))),a4=a4)
+            if E1DIAG and e['trig'] not in('失敗','時間切れ'):   # 12/27 E1DIAG=1: log every M15 trigger the touches produced, taken or not, with the reason
+                ok_=_accept(e); LOG.append(dict(v=v,leg=leg,t0=t,te=te,trig=e['trig'],line=e['line'],ok=bool(ok_),why=('' if ok_ else (WHY[0] or 'ほかの条件'))))
+            if e['trig'] not in('失敗','時間切れ') and NEWEP and not _accept(e):
+                if E1FIRST and FIRST.get((v,leg),(0,0))[1]==te: FIRST[(v,leg)]=FIRST[(v,leg)][:3]+(WHY[0] or 'ほかの条件',)
+                continue
+            E.append(e)
+            if not (TRIG==7 and e['trig']=='時間切れ'): v_end[v]=te+60   # 12/25: a touch that never triggered does not block the next touch for 2 days
+    return E
+NEWEP=int(os.environ.get('NEWEP','0')); E1FIRST=int(os.environ.get('E1FIRST','0')); FIRST={}; SKIP=[]; WHY=['']; E1DIAG=int(os.environ.get('E1DIAG','0')); LOG=[]
+E_=[]; USED.clear()
+VIEW=os.environ.get('VIEW','u')
+if VIEW=='any': pass   # 12/25: u = your view (from marks), h4 = the H4 Dow, v1 = view_v1.json (H4 Dow + waits)
+if VIEW=='v1':
+    _V1=json.load(open(f'{SP}/long20/view_v1.json'))
+    def _vf(n,t):
+        p=[e for e in _V1[n] if e[0]<=t]; return p[-1][1] if p else None
+elif VIEW=='h4':
+    def _vf(n,t): return h4tr(t)
+elif VIEW=='rule2':
+    # 12/25 抜き打ち #3-#6: a side against the H4 Dow only once the H4 propulsion TL of that H4 trend broke (within RB days); RD1=1 also asks the D1 Dow not against unless the D1 TL broke
+    _RB=float(os.environ.get('RB','10'))*1440
+    def _ctb2(v,t,tf,bk): return any(r[6]==-v and r[7] and t-bk<=r[7]<=t for r in PT[tf])
+    def _vf(n,t):
+        h4=h4tr(t)
+        return 2 if (_ctb2(1,t,'H4',_RB) or _ctb2(-1,t,'H4',_RB)) and False else h4
+    def _ok2(v,t):
+        if h4tr(t)==v: return True
+        return _ctb2(v,t,'H4',_RB) or _ctb2(v,t,'D1',3*_RB)
+elif VIEW=='rule':
+    # 12/25 view by conditions (VIEW_PLAN): the H4 Dow side, or the H1 Dow side when the opposite H4 (10 d) / D1 (30 d) propulsion TL broke
+    _S1=DW['H1']['st']
+    def _h1tr(t): k=SK['H1'].searchsorted(t,'right')-1; return _S1[k][1] if k>=0 else 0
+    def _ctb(v,t,tf,bk): return any(r[6]==-v and r[7] and t-bk<=r[7]<=t for r in PT[tf])
+    def _vf(n,t):
+        h4=h4tr(t); h1=_h1tr(t)
+        if h1 and h1!=h4 and (_ctb(h1,t,'H4',10*1440) or _ctb(h1,t,'D1',30*1440)): return 2   # both sides allowed
+        return h4
+elif VIEW=='h4x':
+    # 12/25: H4 Dow, but turn early (your 先回り): the H4 trend's own propulsion TL (H4 or D1) broke within XB days and the H1 Dow already turned
+    S1=DW['H1']['st']; XB=float(os.environ.get('XB','10'))
+    def h1tr(t): k=SK['H1'].searchsorted(t,'right')-1; return S1[k][1] if k>=0 else 0
+    def _vf(n,t):
+        tr=h4tr(t)
+        if tr and h1tr(t)==-tr and any(r[6]==tr and r[7] and t-XB*1440<=r[7]<=t for tf in os.environ.get('XTF','H4,D1').split(',') for r in PT[tf]): return -tr
+        return tr
+else:
+    def _vf(n,t): return uview(t)
+for name,a,b in WIN: E_+=episodes(_vf,name,a,b)
+ent=[e for e in E_ if e['trig'] not in('失敗','時間切れ') and ct_ok(e['v'],e['te'],'H4',e['t0']) and ct_ok(e['v'],e['te'],'H1',e['t0'])]
+if BR and BRF: ent=[e for e in ent if stage(e['v'],e['t0'])!='伸び切り' or h4ct_broken(e['v'],e['t0'],e['te'])]
+if FX:
+    def _ok(e):
+        v=e['v']; i=MJ.searchsorted(e['t0'],'right')-1; x=(Ml if v>0 else Mh)[i-3:i+1]; x=float(x.min() if v>0 else x.max())
+        G=grounds(v,e['t0'],x,e['a4']); e['g']=[g for g in G if alive_at(g,v,e['t0'],e['te'])]
+        if e['g']: e['line']='・'.join(sorted(set(g[1] for g in e['g'])))
+        return bool(e['g'])
+    ent=[e for e in ent if _ok(e)]
+    if FX>=3: ent=[e for e in ent if stage(e['v'],e['t0'])=='初め' or any(g[0]=='hz' for g in e['g'])]
+got=[o for o in M if any(e['v']==(1 if o['type']=='pb' else -1) and e['t0']-4*60<=o['t1']<=e['te']+8*60 for e in ent)]
+print(f"R1={R1} R2={R2} R3={R3}: 候補 {len(ent)/yrs:.0f}/年、印 {len(got)}/{len(M)}")
+def _outcome(e,BUF=0.1,DAYS=30):
+    # 12/25 (user): stop only, no exit rule. Stop = beyond the pullback extreme (M15, t0-4h..te) by BUF ATR4. Then follow M15 bars up to DAYS days:
+    # mfe = the furthest move in R before the stop is hit (a bar that touches both counts as stopped first).
+    v=e['v']; ie=MJ.searchsorted(e['te'],'right')-1; a4=A4[HJ.searchsorted(e['t0'],'right')-1]; px=float(Mc[ie])
+    i0=MJ.searchsorted(e['t0']-4*60); ex=float(Ml[i0:ie+1].min() if v>0 else Mh[i0:ie+1].max())
+    if os.environ.get('SLM','turn')=='turn' and (v,int(e['t0']),int(e['te'])) in _ORIG: ex=_ORIG[(v,int(e['t0']),int(e['te']))]
+    sl=ex-v*BUF*a4; R=v*(px-sl)
+    end=MJ.searchsorted(e['te']+DAYS*1440,'right'); mfe=0.0; hit=None
+    for i in range(ie+1,min(end,len(MJ))):
+        if v*((Ml[i] if v>0 else Mh[i])-sl)<=0: hit=int(MJ[i]); break
+        mfe=max(mfe,v*((Mh[i] if v>0 else Ml[i])-px)/R)
+    return dict(px=px,sl=float(sl),R=float(R),Ra4=float(R/a4),mfe=float(mfe),stop=hit,orig=(v,int(e['t0']),int(e['te'])) in _ORIG)
+def _feat(e):
+    # 12/26: every condition as a value, so filters can be tried afterwards on many years
+    v=e['v']; t=e['t0']; te=e['te']; a4=e['a4']; ie=MJ.searchsorted(te,'right')-1; px=float(Mc[ie])
+    k1=SK['H1'].searchsorted(t,'right')-1; h1=DW['H1']['st'][k1][1] if k1>=0 else 0
+    SDd=DW['D1']['st']; kd=SK['D1'].searchsorted(t,'right')-1; ad=float(AD[_DJ2.searchsorted(t,'right')-1]); d1=SDd[kd][1] if kd>=0 else 0
+    d1run=0.0
+    if d1==v:
+        k=kd
+        while k>0 and SDd[k-1][1]==v: k-=1
+        d1run=float(v*(px-SDd[k][2])/ad)
+    fl=sum(1 for i in range(1,kd+1) if SDd[i][0]>=t-60*1440 and SDd[i][1]!=SDd[i-1][1]); j=_DJ2.searchsorted(t,'right')-1
+    ma=lambda q:Dc[max(0,q-19):q+1].mean(); flat=bool(abs(ma(j)-ma(j-10))<ad)
+    i0=MJ.searchsorted(t-4*60); x_=(Ml if v>0 else Mh)[i0:ie+1]; far=float(v*(px-(x_.min() if v>0 else x_.max()))/a4)
+    k=T4.searchsorted(t,'right')-1; runw=0.0
+    if S4[k][1]==v:
+        while k>0 and S4[k-1][1]==v: k-=1
+        runw=float(v*(Mc[MJ.searchsorted(t,'right')-1]-S4[k][2])/a4)
+    opp=any(r[6]==-v and r[0]<=te<r[1] and (not r[7] or r[7]>te) and 0<=v*(lv_at(r,te)-px)<=a4 for tf in ('H4','D1') for r in PT[tf])
+    G=e.get('g') or []
+    # 12/26 B: for an entry against the H4 Dow, how long ago the opposite propulsion TL (for a buy: the H4/D1 down line) broke (days, None = not broken in 30 days)
+    ob=[(te-r[7])/1440 for tf in ('H4','D1') for r in PT[tf] if r[6]==-v and r[7] and te-30*1440<=r[7]<=te]
+    return dict(oppbrk=min(ob) if ob else None,h4=int(h4tr(t)*v),h1=int(h1*v),d1=int(d1*v),d1run=d1run,d1flip=fl,d1flat=flat,far=far,runw=runw,run4m=float(_run4(-v,t)),opp=bool(opp),
+        npull=int(npull(v,t)),stage=stage(v,t),hz=any(g[0]=='hz' for g in G),h1only=bool(G) and all(g[1]=='推進TL H1' for g in G),
+        kinds=sorted(set(g[1] for g in G)),a4=float(a4),ad=ad)
+if os.environ.get('DUMP') and E1DIAG:
+    # 12/27 E1 (user: 「俺が遅いと言った所は、もっと早く入れる M15 がある。その差分がなぜか見たい」):
+    # for each entry, every M15 trigger (neck break, as trig5 reads it) from 12 h before the touch up to the entry
+    for e in ent:
+        v=e['v']; i=MJ.searchsorted(e['t0'],'right')-1; x_=(Ml if v>0 else Mh)[i-3:i+1]; x_=float(x_.min() if v>0 else x_.max())
+        pre=[]; s_=e['t0']-12*60
+        while len(pre)<12:
+            r_=trig(v,s_,e['te']-1,x_,e['a4'])
+            if not r_ or r_[1] in ('失敗','時間切れ') or r_[0]>=e['te']: break
+            pre.append([int(r_[0]),r_[1]]); s_=r_[0]
+        e['pre']=pre
+    json.dump(dict(log=LOG,pre={f"{e['te']}_{e['v']}":e['pre'] for e in ent}),open(os.environ['DUMP'].replace('.json','_diag.json'),'w'),ensure_ascii=False)
+if os.environ.get('DUMP') and E1FIRST: json.dump(SKIP,open(os.environ['DUMP'].replace('.json','_skip.json'),'w'))
+if os.environ.get('DUMP'): json.dump([dict(v=e['v'],t0=e['t0'],te=e['te'],line=e['line'],trig=str(e.get('trig','')),**_outcome(e),**_feat(e)) for e in ent],open(os.environ['DUMP'],'w'))
+if os.environ.get('TAB'):
+    import collections
+    T=collections.Counter(); G=collections.Counter()
+    for e in ent:
+        n=npull(e['v'],e['t0']); ph='初め（H4 の押し 0〜1 回）' if n<=1 else '進んだ（2 回以上）'
+        ks=e['line'].split('・'); k='H1 推進TL だけ' if ks==['推進TL H1'] else ('H4・日足の線あり' if any(x in ('推進TL H4','推進TL D1') for x in ks) else ('砦' if '砦' in ks else ('前の高値' if '前の高値' in ks else e['line'])))
+        hit=any(e['v']==(1 if o['type']=='pb' else -1) and e['t0']-4*60<=o['t1']<=e['te']+8*60 for o in M)
+        T[(ph,k)]+=1; G[(ph,k)]+=hit
+    for key in sorted(T): print(key,'候補',round(T[key]/yrs),'/年  取った',G[key],f'（{G[key]/T[key]:.0%}）')
+
+P1=DW['H1']['piv']; K1=PK['H1']
+def h1feat(v,t0,te):
+    """the pullback against v: its start = the extreme of v's move in the 10 days before t0. H1 pivots (known by te) after it.
+    hh = higher highs against v (for a sell: H1 highs above the previous H1 high), hl = higher lows, depth/speed in ATR4."""
+    i0=MJ.searchsorted(t0-10*1440); i1=MJ.searchsorted(t0,'right')
+    seg=(Mh if v>0 else Ml)[i0:i1]; k=int(seg.argmax() if v>0 else seg.argmin()); ts=int(MJ[i0+k]); ex=float(seg[k])
+    Q=[r for r in P1[:K1.searchsorted(te,'right')] if r[2]>=ts]
+    hi=[r[3] for r in Q if r[1]==-v]; lo=[r[3] for r in Q if r[1]==v]   # against v: for a sell (v=-1) 'hi' = H1 highs
+    hh=sum(1 for a,b in zip(hi,hi[1:]) if -v*(b-a)>0); hl=sum(1 for a,b in zip(lo,lo[1:]) if -v*(b-a)>0)
+    j=MJ.searchsorted(te,'right')-1; a4=A4[HJ.searchsorted(te,'right')-1]
+    pull=(Ml if v>0 else Mh)[i0+k:j+1]; pe=float(pull.min() if v>0 else pull.max())
+    depth=abs(ex-pe)/a4; hrs=max(1,(te-ts)/60)
+    return dict(hh=hh,hl=hl,depth=depth,speed=depth/hrs*24)
+if os.environ.get('H1F'):
+    import collections
+    rows=[]
+    for e in ent:
+        hit=any(e['v']==(1 if o['type']=='pb' else -1) and e['t0']-4*60<=o['t1']<=e['te']+8*60 for o in M)
+        rows.append((h1feat(e['v'],e['t0'],e['te']),hit,e))
+    def tab(name,key):
+        T=collections.Counter();G=collections.Counter()
+        for d,h,e in rows: k=key(d); T[k]+=1; G[k]+=h
+        print(name); [print('   ',k,'候補',round(T[k]/yrs),'/年 取った',G[k],f'({G[k]/T[k]:.0%})') for k in sorted(T)]
+    tab('H1 の高値の切り上げ（押し・戻りの中）',lambda d:min(d['hh'],3))
+    tab('H1 の安値の切り上げ',lambda d:min(d['hl'],3))
+    tab('切り上げ（高値と安値の両方）',lambda d:(d['hh']>=1 and d['hl']>=1))
+    tab('戻りの深さ ATR4',lambda d:min(int(d['depth']*2)/2,4))
+    tab('戻りの勢い ATR4/日',lambda d:min(int(d['speed']*2)/2,3))
+def h1now(v,t0,te):
+    """at the entry te: the last two H1 lows and highs against v (for a sell: are H1 lows and highs still rising?), whether the last
+    H1 low (for a sell) was broken by an H1 close before te, and the last leg into the area (last H1 pivot of v's side -> the extreme) in ATR4 per day"""
+    Q=[r for r in P1[:K1.searchsorted(te,'right')]][-8:]
+    lo=[r for r in Q if r[1]==v]; hi=[r for r in Q if r[1]==-v]   # sell v=-1: lo = H1 lows (r[1]==-1)... 
+    up_lo=len(lo)>=2 and -v*(lo[-1][3]-lo[-2][3])>0; up_hi=len(hi)>=2 and -v*(hi[-1][3]-hi[-2][3])>0
+    j=H1J.searchsorted(te,'right')-1; brk=False
+    if lo:
+        k0=H1J.searchsorted(lo[-1][2],'right'); brk=bool((v*(H1c[k0:j+1]-lo[-1][3])>0).any())
+    a4=A4[HJ.searchsorted(te,'right')-1]; i=MJ.searchsorted(t0,'right')-1; x=(Ml if v>0 else Mh)[i-3:i+1]; x=float(x.min() if v>0 else x.max())
+    leg=None
+    if lo:
+        leg=abs(x-lo[-1][3])/a4/max(1,(t0-lo[-1][2])/60)*24
+    return dict(up=(up_lo and up_hi),up_lo=up_lo,up_hi=up_hi,brk=brk,leg=leg)
+if os.environ.get('H1N'):
+    import collections
+    rows=[(h1now(e['v'],e['t0'],e['te']),any(e['v']==(1 if o['type']=='pb' else -1) and e['t0']-4*60<=o['t1']<=e['te']+8*60 for o in M),e) for e in ent]
+    def tab(name,key):
+        T=collections.Counter();G=collections.Counter()
+        for d,h,e in rows: k=key(d,e); T[k]+=1; G[k]+=h
+        print(name); [print('   ',k,'候補',round(T[k]/yrs),'/年 取った',G[k],f'({G[k]/T[k]:.0%})') for k in sorted(T,key=str)]
+    hz=lambda e:'H4の場所' if any(x in e['line'] for x in ('砦','前の高値','推進TL H4','推進TL D1')) else 'H1の線だけ'
+    tab('入る時に H1 がまだ逆向きの切り上げの形（高値と安値）',lambda d,e:(d['up'],hz(e)))
+    tab('H1 の安値だけ切り上げ',lambda d,e:(d['up_lo'],hz(e)))
+    tab('最後の H1 の山谷を、入る前に H1 終値で抜けたか',lambda d,e:(d['brk'],hz(e)))
+    tab('最後の上げの勢い ATR4/日',lambda d,e:(None if d['leg'] is None else min(int(d['leg']),4),hz(e)))
+if os.environ.get('H1C'):
+    fd=lambda t:datetime.datetime.fromtimestamp(t*60,datetime.UTC).strftime('%m-%d %H:%M')
+    import datetime
+    for t0,te,nm in ((21123825,None,'#1 10-03-01 入ってもいい（懸念）'),(21239025,None,'#3 10-05-20 入らない'),(21113685,None,'前回#8 10-02-22 警戒')):
+        e=min(E_,key=lambda e:abs(e['t0']-t0)) 
+        d=h1now(e['v'],e['t0'],e['te']); Q=[r for r in P1[:K1.searchsorted(e['te'],'right')]][-6:]
+        print(nm,'t0',fd(e['t0']),'te',fd(e['te']),d,[('高' if r[1]>0 else '安',fd(r[2]),r[3]) for r in Q])
+if os.environ.get('COMBO'):
+    import collections
+    T=collections.Counter();G=collections.Counter()
+    for e in ent:
+        n=npull(e['v'],e['t0']); ph=stage(e['v'],e['t0']) if BR else ('初め' if n<=1 else '進んだ')
+        ks=set(e['line'].split('・')); ks={'推進TL H4・日足' if k in('推進TL H4','推進TL D1') else k for k in ks}
+        k=(ph,' + '.join(sorted(ks)))
+        hit=any(e['v']==(1 if o['type']=='pb' else -1) and e['t0']-4*60<=o['t1']<=e['te']+8*60 for o in M)
+        T[k]+=1;G[k]+=hit
+    for k in sorted(T): print(f"{k[0]} | {k[1]:<28} 候補 {T[k]/yrs:4.1f}/年 取った {G[k]:2d}/{T[k]:2d}")
+if os.environ.get('TDIAG'):
+    import collections
+    lost=[]
+    for o in M:
+        s=1 if o['type']=='pb' else -1
+        m=[e for e in E_ if e['v']==s and e['t0']-4*60<=o['t1']<=e['te']+8*60]
+        if not m: continue
+        e=min(m,key=lambda e:abs(e['t0']-o['t1']))
+        ok=e['trig'] not in('失敗','時間切れ') and ct_ok(e['v'],e['te'],'H4',e['t0']) and ct_ok(e['v'],e['te'],'H1',e['t0'])
+        if ok: continue
+        C=[r for r in CT['M15'] if (r[5]-r[3])*s<0 and r[2]>=e['t0']-2*1440 and r[7] and e['t0']-4*60<r[7]<=e['t0']+2*1440]
+        C2=[r for r in CT['M15'] if (r[5]-r[3])*s<0 and r[7] and e['t0']-4*60<r[7]<=e['t0']+2*1440]
+        lost.append((e['trig'],'今の押しのTLあり' if C else ('古いTLならあり' if C2 else 'M15 TL なし'), round((o['t1']-e['t0'])/60,1)))
+    print(collections.Counter((a,b) for a,b,c in lost)); print('印は押しに触れてから何時間後か',sorted(c for a,b,c in lost))

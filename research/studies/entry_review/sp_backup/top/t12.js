@@ -1,0 +1,16 @@
+const {chromium}=require('playwright');(async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:1300,height:800}});
+await p.goto('http://localhost:8766/index.html');await p.waitForTimeout(5000);
+const pick=async s=>{const rows=await p.$$('#lookList tr');for(const r of rows){if((await r.textContent()).includes(s)){await r.click();break;}}await p.waitForTimeout(2500);};
+await pick('2010-03-0');const cv=await p.$('canvas');const bb=await cv.boundingBox();
+await p.evaluate(()=>{const b=[...document.querySelectorAll('button')].find(x=>x.textContent.trim()==='／');b&&b.click();});
+await p.mouse.click(bb.x+300,bb.y+400);await p.waitForTimeout(200);await p.mouse.click(bb.x+500,bb.y+300);await p.waitForTimeout(500);
+await p.evaluate(()=>{const b=[...document.querySelectorAll('button')].find(x=>x.textContent.trim()==='✋');b&&b.click();});
+const v=(await p.evaluate(()=>S.lkVis.map(v=>[v.x1,v.y1,v.x2,v.y2])))[0];
+const cb=await p.evaluate(()=>{const r=document.querySelector('canvas').getBoundingClientRect();return [r.x,r.y]});
+await p.mouse.click(cb[0]+500,cb[1]+v[1]);await p.waitForTimeout(800);
+const a=await p.evaluate(()=>objs().filter(o=>!o.no).map(o=>({src:o.src||'new',pk:o.pk,chk:o.chk,p1:o.p1,p2:o.p2})));
+console.log('after tap',JSON.stringify(a));
+await p.screenshot({path:'u8.png'});
+await pick('2010-04-1');await pick('2010-03-0');
+const vis=await p.evaluate(()=>objs().filter(o=>alive(o)).length);console.log('visible after coming back',vis);
+await p.screenshot({path:'u9.png'});await b.close();})();
