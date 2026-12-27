@@ -61,6 +61,27 @@
     ALL_KEYS.forEach(k => eas[k] = {mode: 'auto', on: true, weight: HALF_DEFAULT[k] ? 0.5 : 1});
     return {running: false, base_risk: 0.01, dd_half: true, notify: {notifyEntry: true, notifyExit: true, notifyError: true, notifySignal: true}, eas: eas};
   }
+  // ---------- トレードの家 (mt5_ea/house, 2026-12-27): 24 clock EAs, run by a process of their own on the PC. Lot = a multiple of the equity.
+  // [code, what, symbols, default multiple]; the same defaults as LEV in mt5_ea/house/house.py
+  const HOUSE = [['A', '五十日の仲値', 'USDJPY', 5], ['A2', '月末水曜', 'USDJPY', 5], ['A3', '金曜の仲値', 'USDJPY', 5], ['A4', '年末の仲値', 'USDJPY', 5], ['B', '仲値の後の売り', 'USDJPY', 5],
+    ['C', '金曜の欧州朝', 'EURUSD・GBPUSD', 1.5], ['D', '月末フィキシング', 'GBPUSD・AUDUSD・USDCHF', 1.5], ['E', '月末のドルフラン', 'USDCHF', 5], ['F', '値決め前のドル買い', 'EURUSD・GBPUSD・AUDUSD', 5],
+    ['G1', '祝日の朝', 'USDJPY', 5], ['G2', '米祝日明け', 'USDJPY', 5], ['G3', '最終金曜', 'USDJPY', 5], ['G4', '月末3日前の夕方', 'USDJPY', 5], ['G5', '株の翌朝の戻り', 'USDJPY', 5], ['G6', '米祝日の豪ドル', 'AUDUSD', 5],
+    ['H', '株の大きな動きの戻り', 'US100・USDJPY・USDCHF', 1.5], ['J', 'ポンドの続き', 'GBPUSD', 2.5], ['K1', '円の戻り', 'EURJPY', 2.5], ['K2', 'ユーロの戻り', 'EURJPY', 2.5], ['L', '月末のポンド円', 'GBPJPY', 2.5],
+    ['N', '株急落後のドル買い', 'GBPUSD・AUDUSD', 1], ['N2', '月末の最後の2時間', 'GBPUSD・AUDUSD・USDCHF・EURGBP', 1], ['O', 'ユーロの続き', 'EURUSD', 5], ['S', '3時間の勢い', 'FX 9ペア', 3]];
+  const HOUSE_LEV = [0.5, 1, 1.5, 2, 2.5, 3, 4, 5, 6, 7, 8, 10];
+  const HOUSE_HOL = [['add_jp', '日本の祝日に足す'], ['del_jp', '日本の祝日から外す'], ['add_us', '米国の祝日に足す'], ['del_us', '米国の祝日から外す']];
+  // about how much of the price 150 pips are (2026-12); US100 = its 5 % stop. The PC refuses an order that would lose more than 16 %
+  const HOUSE_STOP = {USDJPY: 0.93, EURUSD: 1.4, GBPUSD: 1.17, AUDUSD: 2.3, USDCHF: 1.74, EURJPY: 0.87, GBPJPY: 0.72, EURGBP: 1.79, EURAUD: 0.91, US100: 5};
+  const HOUSE_FACTOR = {'F@AUDUSD': 0.5, 'H@US100': 0.55};
+  function houseLoss(k, sym, lev) {
+    const l = (k === 'S' ? Object.keys(HOUSE_STOP).filter(x => x !== 'US100') : sym.split('・')).map(x => lev * (HOUSE_FACTOR[k + '@' + x] || 1) * HOUSE_STOP[x] * (k === 'B' ? 40 / 150 : 1));
+    return Math.max.apply(null, l);
+  }
+  function houseCfg(c) {                                          // everything starts OFF
+    const h = c.house = c.house || {on: false}; h.eas = h.eas || {}; h.holidays = h.holidays || {};
+    HOUSE.forEach(([k, , , d]) => { if (!h.eas[k]) h.eas[k] = {on: false, lev: d}; });
+    return h;
+  }
   function cfg() {
     S.dash = S.dash || {}; S.dash.config = S.dash.config || {};
     if (!S.dash.config[S.acc]) S.dash.config[S.acc] = defaultConfig(S.acc);      // keep it, so edits stick before the first save
@@ -69,6 +90,7 @@
     ALL_KEYS.forEach(k => { if (!c.eas[k]) c.eas[k] = Object.assign(defaultConfig(S.acc).eas[k], {mode: 'off'}); });
     // EAs removed from the app (still in the live registry for the magic numbers): always saved as off
     REMOVED.forEach(k => { c.eas[k] = {mode: 'off', on: false, weight: 1}; });
+    houseCfg(c);
     return c;
   }
   const appKey = () => localStorage.getItem(KEY_LS) || '';
@@ -209,6 +231,41 @@
   // [EA, loss at the minimum lot, median stop width]. Live settings: gold 右肩 = above the right shoulder, buy only (§103);
   // US500 右肩 = buy only, above the left shoulder (§103). Checked against real XM trades 2026-10-25 (BTC 0.01 lot, UK100 1 lot = 1 GBP / point)
   const MINLOT_LOSS = [["FX：T2・C・DL・HL・J2・CA・Q（ユーロドル・ドル円・豪ドル円）", "約 348〜798 円", "約 33〜73 pips"], ["FX：P（MAクロス後の押し目、ユーロドル・ドル円）", "約 594〜909 円", "約 57〜59 pips"], ["FX：D@（H4 の帯、6 通貨＋ドル円のダブル）", "約 213〜695 円", "約 13〜70 pips"], ["FX：DR@（押し安値・戻り高値の反発、10 通貨）", "約 234〜653 円", "約 23〜65 pips"], ["FX：DX@（出入り口のリターンムーブ、6 通貨）", "約 305〜1,084 円", "約 19〜108 pips"], ["ゴールド DR（押し安値・戻り高値の反発）", "約 3,058 円", "約 19 ドル（0.5%）"], ["ゴールド Q（静観後のブレイク）", "約 3,507 円", "約 22 ドル（0.6%）"], ["ゴールド S（H4MA押し目）", "約 4,082 円", "約 26 ドル（0.7%）"], ["ゴールド DX（出入り口のリターンムーブ）", "約 5,064 円", "約 32 ドル（0.8%）"], ["ゴールド 右肩", "約 5,267 円", "約 33 ドル（0.8%）"], ["ゴールド P（MAクロス後の押し目）", "約 5,376 円", "約 34 ドル（0.9%）"], ["銀 DX（出入り口のリターンムーブ）", "約 2,029 円", "約 0.26 ドル"], ["銀 DR（押し安値・戻り高値の反発）", "約 3,451 円", "約 0.44 ドル"], ["銀 Q（静観後のブレイク）", "約 4,408 円", "約 0.56 ドル"], ["BTC Q（静観後のブレイク）", "約 1,255 円", "約 792 ドル（1.0%）"], ["BTC S（H4MA押し目）", "約 1,467 円", "約 926 ドル（1.2%）"], ["BTC DX（出入り口のリターンムーブ）", "約 1,859 円", "約 1,174 ドル（1.5%）"], ["BTC DR（押し安値・戻り高値の反発）", "約 2,352 円", "約 1,485 ドル（1.9%）"], ["日経 DX（出入り口のリターンムーブ）", "約 37 円", "約 371 円幅（0.6%）"], ["日経 DR（押し安値・戻り高値の反発）", "約 49 円", "約 493 円幅（0.8%）"], ["日経 右肩", "約 172 円", "約 1,721 円幅（2.7%）"], ["日経 IX（指数の H4 転換）", "約 218 円", "約 2,182 円幅（3.4%）"], ["US500 DR（押し安値・戻り高値の反発）", "約 531 円", "約 34 ポイント（0.4%）"], ["US500 P（MAクロス後の押し目）", "約 692 円", "約 44 ポイント（0.6%）"], ["US500 DX（出入り口のリターンムーブ）", "約 727 円", "約 46 ポイント（0.6%）"], ["US500 右肩", "約 2,383 円", "約 151 ポイント（2.0%）"], ["US500 M（短い押し目）", "約 3,175 円", "約 201 ポイント（2.6%）"], ["US500 IX（指数の H4 転換）", "約 3,502 円", "約 221 ポイント（2.9%）"], ["US100 DX（出入り口のリターンムーブ）", "約 2,806 円", "約 177 ポイント（0.6%）"], ["US100 P（MAクロス後の押し目）", "約 3,120 円", "約 197 ポイント（0.7%）"], ["US100 DR（押し安値・戻り高値の反発）", "約 4,704 円", "約 297 ポイント（1.0%）"], ["US100 IX（指数の H4 転換）", "約 1.3 万円", "約 851 ポイント（3.0%）"], ["US30 DX（出入り口のリターンムーブ）", "約 2,104 円", "約 133 ポイント（0.3%）"], ["US30 DR（押し安値・戻り高値の反発）", "約 3,114 円", "約 197 ポイント（0.4%）"], ["US30 T（トレンド）", "約 5,655 円", "約 357 ポイント（0.7%）"], ["US30 M（短い押し目）", "約 2.1 万円", "約 1,330 ポイント（2.5%）"], ["US30 IX（指数の H4 転換）", "約 2.1 万円", "約 1,338 ポイント（2.6%）"]];
+  window.eaHouseToggle = function () { S.houseOpen = !S.houseOpen; render(); };
+  window.eaHouseOn = function (v) { cfg().house.on = v; save(); };
+  window.eaHouseEa = function (k) { const e = cfg().house.eas[k]; e.on = !e.on; save(); };
+  window.eaHouseAll = function (v) { const h = cfg().house; HOUSE.forEach(x => { h.eas[x[0]].on = v; }); save(); };
+  window.eaHouseLev = function (k, v) { const n = Number(v); if (n > 0 && n <= 10) { cfg().house.eas[k].lev = n; save(); } };
+  window.eaHouseReset = function () { const h = cfg().house; HOUSE.forEach(x => { h.eas[x[0]].lev = x[3]; }); save(); };
+  window.eaHouseHol = function (k, v) {
+    const ok = String(v).split(/[\s,、]+/).map(x => x.replace(/\//g, '-')).filter(x => /^20\d\d-\d\d-\d\d$/.test(x) && !isNaN(new Date(x + 'T00:00:00Z')) && new Date(x + 'T00:00:00Z').toISOString().slice(0, 10) === x);
+    cfg().house.holidays[k] = ok; save();
+  };
+  function houseSection() {
+    const h = cfg().house, n = HOUSE.filter(x => h.eas[x[0]].on).length, open = !!S.houseOpen, live = S.acc === 'live';
+    const head = `<button onclick="eaHouseToggle()" aria-expanded="${open}" style="width:100%;text-align:left;color:inherit;background:none;border:0;padding:0;display:flex;justify-content:space-between;align-items:center;gap:8px">
+        <span><span style="font-size:14px;font-weight:800">トレードの家</span><span style="font-size:11px;color:#94a3b8;margin-left:8px">時刻で売買する 24 本</span></span>
+        <span style="font-size:11px;color:${h.on && n ? '#4ade80' : '#94a3b8'};white-space:nowrap">${h.on ? n + ' / 24 が ON' : '停止中'} ${open ? '▲' : '▼'}</span></button>`;
+    let body = '';
+    if (open) {
+      const rows = HOUSE.map(([k, t, sym, d]) => { const e = h.eas[k], lv = Number(e.lev), ls = houseLoss(k, sym, lv), opts = HOUSE_LEV.indexOf(lv) < 0 ? HOUSE_LEV.concat(lv).sort((a, b) => a - b) : HOUSE_LEV;
+        return `<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid #1e293b">
+          <div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:800">${k} <span style="font-size:12px;font-weight:600;color:#cbd5e1">${t}</span></div><div style="font-size:11px;color:#94a3b8;margin-top:2px">${sym}</div><div style="font-size:11px;margin-top:2px;color:${ls > 16 ? '#f87171' : ls >= 8 ? '#fbbf24' : '#94a3b8'}">損切り時 約 −${ls.toFixed(1)}%${ls > 16 ? '（16% 超は注文しない）' : ''}</div></div>
+          <select aria-label="${k} の倍率" onchange="eaHouseLev('${k}',this.value)" style="background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:9px;padding:9px 6px;font-size:16px;width:92px;flex:none">${opts.map(v => `<option value="${v}"${v === lv ? ' selected' : ''}>${v} 倍</option>`).join('')}</select>
+          <button onclick="eaHouseEa('${k}')" aria-pressed="${!!e.on}" style="${btn};width:58px;flex:none;${e.on ? neon('#4ade80', '74,222,128') : offBtn}">${e.on ? 'ON' : 'OFF'}</button></div>`; }).join('');
+      const hol = HOUSE_HOL.map(([k, l]) => `<label style="display:block;font-size:11px;color:#94a3b8;margin-top:8px">${l}<input class="ea-input" style="width:100%;margin-top:4px;font-size:16px" placeholder="例 2027-06-01" value="${esc((h.holidays[k] || []).join(' '))}" onchange="eaHouseHol('${k}',this.value)"></label>`).join('');
+      body = `<div style="font-size:11px;color:#94a3b8;line-height:1.6">倍率 ＝ 資金の何倍の大きさで持つか。損切りは 150pips（B は 40pips、US100 は 5%）。「損切り時」は 1 回損切りに当たった時の負けの目安（銘柄が複数の EA は一番大きい 1 銘柄分）。上の「リスク %」「最小ロット」「DD10%で半分」はここには効きません</div>
+        ${live ? '<div style="font-size:11px;color:#fbbf24">本番口座では、まだ動きません（先にデモで確認）</div>' : ''}
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px"><button onclick="eaHouseOn(true)" style="${btn};${h.on ? neon('#4ade80', '74,222,128') : offBtn}">稼働</button><button onclick="eaHouseOn(false)" style="${btn};${!h.on ? neon('#f87171', '248,113,113') : offBtn}">停止</button></div>
+        <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px"><button onclick="eaHouseAll(true)" style="${btn};${offBtn}">全部 ON</button><button onclick="eaHouseAll(false)" style="${btn};${offBtn}">全部 OFF</button><button onclick="eaHouseReset()" style="${btn};${offBtn}">倍率を初期値</button></div>
+        <div>${rows}</div>
+        <details${S.houseHol ? ' open' : ''}><summary style="font-size:12px;font-weight:700;color:#cbd5e1;padding:6px 0" onclick="window.eaHouseHolOpen()">祝日の手直し（普段は不要）</summary>
+          <div style="font-size:11px;color:#94a3b8;line-height:1.6">祝日は毎年自動で計算します。臨時の祝日や、米国市場の臨時休場があった時だけ日付を入れてください。空白で区切って何日でも入ります</div>${hol}</details>`;
+    }
+    return `<div style="background:#111c31;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px;border:1px solid ${h.on && n ? '#4ade80' : '#26364f'}">${head}${body}</div>`;
+  }
+  window.eaHouseHolOpen = function () { S.houseHol = !S.houseHol; };
+
   function minLotSection() {
     const rows = MINLOT_LOSS.map(([n, v, w]) => `<div style="padding:7px 0;border-bottom:1px solid #1e293b;font-size:12px"><div style="display:flex;justify-content:space-between;gap:10px"><span>${esc(n)}</span><b style="white-space:nowrap">${esc(v)}</b></div>
       <div style="font-size:10px;color:#64748b;margin-top:2px">損切り幅（真ん中）${esc(w)}</div></div>`).join('');
@@ -601,6 +658,7 @@
       </div>
       <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:4px"><div style="font-size:12px;font-weight:700;color:#94a3b8">EA 一覧</div><div style="display:flex;align-items:center;gap:8px"><span style="font-size:11px;color:#94a3b8">${onCount} / ${ALL_KEYS.length} が ON</span>${onCount < ALL_KEYS.length ? `<button onclick="eaLiveAllOn()" style="${btn};${offBtn};padding:4px 9px;font-size:11px">すべて ON</button>` : ''}</div></div>
       <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">${cards}</div>
+      ${houseSection()}
       ${alertSection()}
       ${featSection()}
       ${btSection()}
