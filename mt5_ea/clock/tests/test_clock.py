@@ -73,7 +73,7 @@ class Sim(PaperBroker):
 
 def test_sim(fr, to, step=5):
     a, b = pd.Timestamp(fr, tz='UTC'), pd.Timestamp(to, tz='UTC'); B = {s: m15(s, a - pd.Timedelta(days=235), b + pd.Timedelta(days=3)) for s in R.SYMBOLS}
-    br = Sim(balance=1e7); br.load(B); rec = []; notes = []; f = tempfile.mktemp(); cfg = dict(running=True, clock=dict(eas={k: dict(mode='auto', lev=v, syms={s: True for s in R.EAS[k]}) for k, v in LEV.items()}))
+    br = Sim(balance=1e7); br.load(B); rec = []; notes = []; f = tempfile.mkdtemp() + '/s.json'; cfg = dict(running=True, clock=dict(eas={k: dict(mode='auto', lev=v, syms={s: True for s in R.EAS[k]}) for k, v in LEV.items()}))
     note = lambda k, t: notes.append((k, t)); mk = lambda: Clock(br, lambda: cfg, f, 'demo', note, lambda x, p: rec.append((x, p)))
     h = mk(); t = a; opened = []; n0 = 1000; lost = 0; seen = {}
     while t < b:
@@ -146,7 +146,7 @@ def test_mt5():
                 self.n += 1; self.pos.append(NS(ticket=self.n, symbol=r['symbol'], type=r['type'], volume=r['volume'], price_open=r['price'], sl=r['sl'], tp=0, magic=r['magic'], comment=r['comment'], time=srv))
             return NS(retcode=10009, order=self.n, price=r['price'], volume=r['volume'])
     m = F(); b = MT5Broker.__new__(MT5Broker); b.mt5 = m; b.deviation = 20; b._names = {}; b.path = ''
-    cfg = dict(running=True, clock=dict(eas={k: dict(mode='auto', lev=v, syms={s: True for s in R.EAS[k]}) for k, v in LEV.items()})); notes = []; f = tempfile.mktemp()
+    cfg = dict(running=True, clock=dict(eas={k: dict(mode='auto', lev=v, syms={s: True for s in R.EAS[k]}) for k, v in LEV.items()})); notes = []; f = tempfile.mkdtemp() + '/s.json'
     h = Clock(b, lambda: cfg, f, 'demo', lambda k, t: notes.append((k, t)), None)
     end = now + pd.Timedelta(hours=2); mk = lambda ea, s, side=1, st=now: R.Order(ea, s, side, st, end, now.date())
     cap, M.TOTAL_MAX = M.TOTAL_MAX, 1e9                                                                      # all 43 at once never happens: cap tested below
@@ -170,6 +170,14 @@ def test_mt5():
     h.config = lambda: dict(running=True); h.try_enter(mk('G3', 'USDJPY'), now); assert m.n == n; h.config = lambda: cfg                    # no clock settings: nothing
     for t in m.ticks.values(): t.time = srv - 3600
     h.try_enter(mk('B', 'USDJPY'), now); assert m.n == n                                                 # market closed
+    for t in m.ticks.values(): t.time = srv
+    c0 = cfg['clock']['eas']; c0['A2']['mode'] = 'auto'; h.state['peak'] = 0; n = m.n                                                      # lateness: 1 min, S 2 min, NASDAQ 5 min, never silent
+    late = lambda ea, s, sec: (h.try_enter(mk(ea, s, 1, now - pd.Timedelta(seconds=sec)), now), m.n)[1]; m.pos = []
+    assert late('E', 'USDCHF', 61) == n and '61 秒遅れ' in notes[-1][1]; assert late('O', 'EURUSD', 59) == n + 1 and '予定から 59 秒' in notes[-1][1], notes[-1]
+    assert late('S', 'EURUSD', 121) == n + 1 and late('S', 'GBPUSD', 119) == n + 2; assert late('H', 'US100', 301) == n + 2; k = len(notes)
+    from pathlib import Path
+    row = Path(h.state_file).with_name('entry_times.csv').read_text(encoding='utf-8-sig').splitlines(); assert any('CLO@EURUSD' in x and ',59,' in x for x in row) and any('見送り（遅れ）' in x for x in row); print(row[0]); print(row[-3])
+    c0['L']['mode'] = 'off'; late('L', 'GBPJPY', 90); assert len(notes) == k                                                                 # switched off: no message
     print(f'MT5 order path ok: {len(M.KEYS)} EA-symbol pairs')
 
 

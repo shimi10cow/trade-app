@@ -198,21 +198,38 @@ class MT5Broker:
                 return res
         raise RuntimeError(f'order_check rejected: {mt5.last_error()}')
 
+    def _mid(self, pair):
+        """Mid price of a currency pair on this account (a symbol that is not in the market watch is added first), None if there is none."""
+        for nm in [pair + x for x in SUFFIXES]:
+            tk = self.mt5.symbol_info_tick(nm)
+            if not (tk and tk.bid > 0 and tk.ask > 0) and self.mt5.symbol_info(nm) is not None:
+                try: self.mt5.symbol_select(nm, True)
+                except Exception: continue
+                tk = self.mt5.symbol_info_tick(nm)
+            if tk and tk.bid > 0 and tk.ask > 0:
+                return (tk.bid + tk.ask) / 2
+        return None
+
     def _fx(self, cur, acc):
-        """price of 1 unit of currency `cur` in the account currency from a live quote (USDJPY# etc.), None if no pair."""
+        """price of 1 unit of currency `cur` in the account currency from a live quote (USDJPY# etc.; 2026-12-27: else through USD), None if no pair."""
+        if not cur or not acc:
+            return None
         if cur == acc:
             return 1.0
-        for a, b, inv in ((cur, acc, False), (acc, cur, True)):
-            for nm in (a + b + '#', a + b, a + b + 'micro'):
-                tk = self.mt5.symbol_info_tick(nm)
-                if tk and tk.bid > 0 and tk.ask > 0:
-                    mid = (tk.bid + tk.ask) / 2
-                    return 1.0 / mid if inv else mid
-        return None
+        def direct(a, b):
+            m = self._mid(a + b)
+            if m: return m
+            m = self._mid(b + a)
+            return 1.0 / m if m else None
+        r = direct(cur, acc)
+        if r is None and 'USD' not in (cur, acc):
+            x, y = direct(cur, 'USD'), direct('USD', acc); r = x * y if x and y else None
+        return r
 
     def order_guard(self, sym, side, volume, price, sl, max_loss=None, equity_cap=None):
         """Last check before any order (EA and reservations), 2026-11-21 (after the 11/9 gold lot bug). Raises OrderBlocked with the
-        reason when: the loss at the stop cannot be computed by MT5, two independent ways of computing it disagree (x0.67..x1.5),
+        reason when: the loss at the stop cannot be computed by MT5, two independent ways of computing it disagree (x0.67..x1.5) or the
+        second one is not possible (no quote for the conversion),
         it is more than 1.5x the risk the sizing meant (+ 1 yen), more than GUARD_MAX_LOSS of the equity whatever the settings,
         or the margin is more than half of the free margin. Returns the checked loss (account currency).
         equity_cap: the share of the equity one order may lose at most (EA orders: GUARD_MAX_LOSS); None for the trader's own
@@ -232,7 +249,8 @@ class MT5Broker:
             if loss2 <= 0 or not (0.67 <= loss / loss2 <= 1.5):
                 raise OrderBlocked(f'損失の計算が 2 通りで合わない（MT5 {loss:,.0f} / 契約サイズから {loss2:,.0f} {a.currency}）')
         else:
-            logging.warning('%s: no %s/%s quote for the second loss check', sym, getattr(i, 'currency_profit', '?'), a.currency)
+            # 2026-12-27 (user): no second check = no order (before: only a log line, so a wrong MT5 profit figure could have passed)
+            raise OrderBlocked(f'損失を 2 通りで確かめられない（{getattr(i, "currency_profit", "?")}/{a.currency} の相場か契約サイズが取れない）')
         if max_loss is not None and max_loss > 0 and loss > 1.5 * float(max_loss) + 1:
             raise OrderBlocked(f'損失 {loss:,.0f} がロット計算の想定 {max_loss:,.0f} の 1.5 倍を超える')
         if equity_cap and a.equity > 0 and loss > equity_cap * a.equity:

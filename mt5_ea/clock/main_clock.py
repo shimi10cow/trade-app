@@ -64,7 +64,7 @@ def main():
             if time.time() - last >= 60:
                 last = time.time(); h.sweep(now, deal_reader(b))
                 q = b.server_now('USDJPY')
-                if q is not None and (to_utc([q])[0] - now).total_seconds() > 60:
+                if q is not None and (to_utc([q])[0] - now).total_seconds() > 10:
                     h.say(now, 'clock', 'error', 'クロック：PC の時計が遅れています。時刻合わせをしてください', 3600)
         except SystemExit: raise
         except Exception as ex:

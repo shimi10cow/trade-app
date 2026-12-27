@@ -10,6 +10,7 @@ state file never leaves a trade open; closing goes on even when the EA is stoppe
 import json
 import logging
 import re
+import time
 from pathlib import Path
 
 import pandas as pd
@@ -28,7 +29,7 @@ LEV = dict(A=5, A2=5, A3=5, A4=5, B=5, C=1.5, D=1.5, E=5, F=5, G1=10, G2=10, G3=
 FACTOR = {('F', 'AUDUSD'): 0.5, ('H', 'US100'): 0.55}       # the author's smaller size for these two
 LEV_MAX = 10.0
 SL_PIPS, SL_PIPS_B, SL_NQ = 150, 40, 0.05
-LATE, LATE_NQ = 180, 900                             # seconds after the time in which an entry is still allowed
+LATE, LATE_S, LATE_NQ = 60, 120, 300                 # seconds after the time in which an entry is still allowed (user 2026-12-27); S waits for its bar, NASDAQ for the reopening
 STALE = 300                                          # a quote older than this = market closed: no order
 EQUITY_CAP = 0.16                                    # one order may lose at most this at its stop (10 x at 150 pips is about 10-14 %)
 HISTORY_DAYS = 230
@@ -56,6 +57,7 @@ def to_utc(t):
 
 
 jst = lambda t: pd.Timestamp(t).tz_convert(JST).strftime('%Y-%m-%d %H:%M+09:00')
+jst_s = lambda t: pd.Timestamp(t).tz_convert(JST).strftime('%Y-%m-%d %H:%M:%S+09:00')
 
 
 class Clock:
@@ -64,7 +66,7 @@ class Clock:
         self.b, self.config, self.kind, self.state_file = broker, config, kind, state_file
         self.notify = notify or (lambda k, t: logging.info('[%s] %s', k, t)); self.record = record or (lambda a, p: None)
         self.state = load_json(state_file, {}); [self.state.setdefault(k, v) for k, v in (('done', {}), ('tickets', {}), ('tries', {}))]
-        self.T = None; self._try = None; self._plan = {}; self._cal = None; self.official = official or {}; self._said = {}; self._hver = 0; self._sent = {}
+        self.T = None; self._try = None; self._plan = {}; self._cal = None; self.official = official or {}; self._said = {}; self._hver = 0; self._sent = {}; self._why = {}; self._t0 = None
 
     def save(self): save_json(self.state_file, self.state)
 
@@ -148,7 +150,7 @@ class Clock:
 
     # ---- one step (every few seconds)
     def step(self, now=None):
-        now = now or pd.Timestamp.now('UTC'); self.exits(now); cal = self.cal(now)
+        self._t0 = time.monotonic(); now = now or pd.Timestamp.now('UTC'); self.state.setdefault('since', str(now)); self.exits(now); cal = self.cal(now)
         for day in sorted({(now.tz_convert(JST) + pd.Timedelta(days=k)).date() for k in (-1, 0, 1)}):
             if not cal.fx(day): continue
             for o in self.plan(day, cal, now):
@@ -159,7 +161,7 @@ class Clock:
 
     def step_s(self, day, now):
         t = now.floor('h'); lt = t.tz_convert(R.TZ['LDN'])
-        if lt.date() != day or lt.hour not in R.S_HOURS or (now - t).total_seconds() > LATE: return
+        if lt.date() != day or lt.hour not in R.S_HOURS or (now - t).total_seconds() > LATE_S: return
         for sym in R.FX9:
             sid = f'S|{sym}|{day}'; chk = f'S?|{sym}|{t:%Y%m%d%H}'
             if sid in self.state['done'] or chk in self.state['done']: continue
@@ -184,13 +186,19 @@ class Clock:
         if o.id in done: return
         if (now - self._sent.get(o.id, now - pd.Timedelta(days=1))).total_seconds() < RETRY_SEC: return   # give MT5 time to show a position before trying again
         late = (now - o.start).total_seconds(); mode, lev = self.ea_cfg(o.ea, o.symbol)
-        if late > (LATE_NQ if o.symbol == R.NQ else LATE):
-            done[o.id] = str(now.date()); return
+        if late > (LATE_NQ if o.symbol == R.NQ else LATE_S if o.ea == 'S' else LATE):
+            done[o.id] = str(now.date()); why = self._why.pop(o.id, None)
+            if mode != 'off' and self.running() and late < 86400 and str(o.start) >= self.state.get('since', ''):       # never a silent miss (nothing is known of the time before the first start)
+                t = f'{late:.0f} 秒' if late < 600 else f'{late / 60:.0f} 分'
+                self.notify('signal' if why == '休場' else 'error', f'クロック 見送り {name(o.ea, o.symbol)} {"買い" if o.side == 1 else "売り"}（予定 {jst(o.start)[5:16]}）：{why + "のため" if why else t + "遅れのため"}')
+                self.log_time(o, name(o.ea, o.symbol), None, f'{late:.0f}', '', f'見送り（{why or "遅れ"}）')
+            self.save()
+            return
         if mode == 'off' or not self.running(): return                                       # switched on within the window: still allowed
         key = name(o.ea, o.symbol); side_j = '買い' if o.side == 1 else '売り'; cm = f'{key} x{o.end:%m%d%H%M}'
         try:
             q = self.b.server_now(o.symbol); age = (now - to_utc([q])[0]).total_seconds() if q is not None else 1e9
-            if not age < STALE: return                                                           # market closed: wait inside the window
+            if not age < STALE: self._why[o.id] = '休場'; return                                                           # market closed: wait inside the window
             if any(p.comment == cm or abs((now - to_utc([p.time])[0]).total_seconds()) < 1200 for p in self.b.positions({MAGIC[o.ea, o.symbol]}, strict=True)):
                 done[o.id] = str(now.date()); return                                                 # already in: never a second order
             bid, ask = self.b.quote(o.symbol); px = ask if o.side == 1 else bid; sp = self.b.spec(o.symbol)
@@ -201,7 +209,7 @@ class Clock:
             lots = min(int(lev * eq / one / sp.volume_step + 1e-9) * sp.volume_step, sp.volume_max); lots = round(lots, 8)
             risk = lots * sp.loss_per_lot(dist)
         except Exception as ex:
-            self.say(now, o.id, 'error', f'クロック {key}：注文の準備ができません（{ex}）'); return
+            self._why[o.id] = '準備ができない'; self.say(now, o.id, 'error', f'クロック {key}：注文の準備ができません（{ex}）'); return
         rec = dict(account=self.kind, ea=key, symbol=o.symbol, side=o.side, signal_time=jst(o.start), price=px, spread=ask - bid, sl=sl, tp='', lots=lots,
                    risk_jpy=round(risk), mult=round(lev, 3), weight=1, note=f'資金の{lev:g}倍・決済 {jst(o.end)[5:16]}', reason=f'クロック {o.ea} {R.TITLE[o.ea]}')
         if lots < sp.volume_min:
@@ -222,22 +230,36 @@ class Clock:
             done[o.id] = str(now.date()); self.save(); self.notify('error', f'クロック 注文を止めました {key} {side_j} {lots}lot：{ex}')
             self.record('eaSignal', dict(rec, status=f'注文を止めた：{ex}'[:200])); return
         except Exception as ex:
-            self.save(); self.say(now, o.id + 'x', 'error', f'クロック {key} {side_j}：注文が通りません（{ex}）'); return
+            self.save(); self._why[o.id] = '注文が通らない'; self.say(now, o.id + 'x', 'error', f'クロック {key} {side_j}：注文が通りません（{ex}）'); return
         done[o.id] = str(now.date()); self.state['tries'].pop(o.id, None)
         self.state['tickets'][str(r['ticket'])] = dict(key=key, end=str(o.end), risk_jpy=risk, sym=o.symbol, side=o.side); self.save()
-        self.notify('entry', f'クロック エントリー {key} {side_j} {r["price"]:.5g} {r["volume"]}lot（資金の {real:.1f} 倍・設定 {lev:g} 倍、損切りで −{risk:,.0f} 円）損切り {sl:.5g} 決済 {jst(o.end)[5:16]}')
-        self.after_fill(r, lots, key)
-        self.record('eaTradeOpen', dict(rec, ticket=r['ticket'], fill=r['price'], lots=r['volume'], entry_time=jst(now)))
+        pc = late + (time.monotonic() - self._t0 if self._t0 is not None else 0)                  # from the rule's time to the filled order, by the PC's clock
+        t = self.after_fill(r, lots, key); fill = t if t is not None else o.start + pd.Timedelta(seconds=pc)     # MT5's own fill time: right even when the PC's clock is not
+        lag = (fill - o.start).total_seconds(); self.log_time(o, key, fill, f'{lag:.0f}', f'{pc:.1f}', '入った'); at = f'{jst_s(fill)[11:19]}（予定から {lag:.0f} 秒）'
+        self.notify('entry', f'クロック エントリー {key} {side_j} {r["price"]:.5g} {r["volume"]}lot（資金の {real:.1f} 倍・設定 {lev:g} 倍、損切りで −{risk:,.0f} 円）損切り {sl:.5g} 決済 {jst(o.end)[5:16]}・約定 {at}')
+        self.record('eaTradeOpen', dict(rec, ticket=r['ticket'], fill=r['price'], lots=r['volume'], entry_time=jst_s(fill), note=f'約定 {at}・' + rec['note']))
+
+    def log_time(self, o, key, fill, lag, pc, what):
+        """One line per entry and per missed entry in entry_times.csv beside the state file."""
+        try:
+            f = Path(self.state_file).with_name('entry_times.csv'); new = not f.exists()
+            with open(f, 'a', encoding='utf-8-sig' if new else 'utf-8') as h:
+                if new: h.write('EA,売買,予定(日本時間),約定(日本時間),予定からの秒,PCの時計での秒,結果\n')
+                h.write(f'{key},{"買い" if o.side == 1 else "売り"},{jst_s(o.start)[:19]},{jst_s(fill)[:19] if fill is not None else ""},{lag},{pc},{what}\n')
+        except Exception as ex: logging.warning('entry_times.csv: %s', ex)
 
     def after_fill(self, r, lots, key):
-        """The position MT5 really holds must not be larger than the order: otherwise close it at once."""
+        """The position MT5 really holds must not be larger than the order: otherwise close it at once. Returns the fill time in UTC (None: not found)."""
+        t = None
         try: ps = [p for p in self.b.positions(set(KEY_OF), strict=True) if p.ticket == r['ticket']]
         except Exception as ex: self.notify('error', f'クロック {key}：入ったロットを確かめられません（{ex}）。MT5 を見てください'); return
         for p in ps:
+            t = to_utc([p.time])[0]
             if p.volume > lots * 1.001:
                 self.notify('error', f'クロック {key}：注文 {lots:g}lot に対して {p.volume:g}lot 入ったので、すぐ決済します')
                 try: self.b.close(p, 'CL size error')
                 except Exception as ex: self.notify('error', f'クロック {key}：決済が通りません（{ex}）。手で決済してください')
+        return t
 
     # ---- exits
     def end_of(self, p, now):

@@ -7,6 +7,7 @@ from mt5_ea.live.broker import MT5Broker, OrderBlocked
 from mt5_ea.live import sizing
 
 USDJPY = 158.0
+SimpleNS = lambda p: NS(bid=p, ask=p, time=0)
 
 
 class FakeMT5:
@@ -95,6 +96,17 @@ def main():
     # 8. normal EURUSD: 1% risk, 30 pips -> passes, and the order really is sent
     sp2 = b.spec('EURUSD'); l2, mny, _ = sizing.lots_for(sp2, 1_000_000, 1_000_000, 0.01, 1, 1, 0.0030)
     ok.append(expect_pass(f'ユーロドル 正しいロット {l2} lot（想定 {mny:,.0f} 円）', lambda: b.open('EURUSD', 1, l2, 1.16002 - 0.0030, None, 1, 'T', max_loss=mny)))
+    # 9. 2026-12-27: no USDJPY quote = the loss cannot be checked a second time -> refused, whether MT5's own figure is right or wrong
+    for lab, usd in (('MT5 の計算は正しい', False), ('MT5 の計算も狂っている', True)):
+        m9 = FakeMT5(profit_in_usd=usd); del m9.ticks['USDJPY#']; b9 = broker(m9)
+        ok.append(expect_block(f'換算の相場が取れない（{lab}）', lambda: b9.open('EURUSD', 1, 0.1, 1.16002 - 0.0030, None, 1, 'T', max_loss=5000)))
+        assert not m9.sent
+    # 10. CAD / CHF: no CADJPY quote but USDCAD and USDJPY -> converted through USD, a right order still passes and a 10x one is refused
+    m10 = FakeMT5(); m10.sym['EURUSD#'].currency_profit = 'CAD'; m10.ticks['USDCAD#'] = SimpleNS(1.4); b10 = broker(m10)
+    m10.order_calc_profit = lambda t, n, vol, p0, p1: (p1 - p0) * (1 if t == 0 else -1) * vol * 100000 * USDJPY / 1.4
+    ok.append(expect_pass('CAD 建て（ドル経由で換算）', lambda: b10.open('EURUSD', 1, 0.1, 1.16002 - 0.0030, None, 1, 'T', max_loss=3390)))
+    m10.order_calc_profit = lambda t, n, vol, p0, p1: (p1 - p0) * (1 if t == 0 else -1) * vol * 100000 * USDJPY / 1.4 / 10
+    ok.append(expect_block('CAD 建てで MT5 の計算が 1/10', lambda: b10.open('EURUSD', 1, 1.0, 1.16002 - 0.0030, None, 1, 'T', max_loss=3390)))
     print(f'\n{sum(ok)}/{len(ok)} OK, sent orders: {len(m.sent)}')
     assert all(ok)
 

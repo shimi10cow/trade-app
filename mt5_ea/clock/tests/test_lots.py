@@ -15,7 +15,7 @@ def run(fault,eq=1_000_000):
         m=F(); m.acc.equity=m.acc.balance=eq; m.acc.margin_free=eq; fault(m)
         b=MT5Broker.__new__(MT5Broker); b.mt5=m; b.deviation=20; b._names={}; b.path=''
         cfg=dict(running=True,clock=dict(eas={k:dict(mode='auto',lev=v,syms={x:True for x in R.EAS[k]}) for k,v in M.LEV.items()})); notes=[]
-        h=M.Clock(b,lambda:cfg,tempfile.mktemp(),'demo',lambda k,t:notes.append(t),None)
+        h=M.Clock(b,lambda:cfg,tempfile.mkdtemp()+'/s.json','demo',lambda k,t:notes.append(t),None)
         h.try_enter(R.Order(ea,s,1,now,now+pd.Timedelta(hours=2),now.date()),now)
         if not m.pos: out['止まった']+=1; continue
         p=m.pos[0]; cs=1 if s=='US100' else 1e5; q='USD' if s=='US100' else s[3:]; real=p.volume*cs*p.price_open*YEN[q]/eq; k=real/(M.LEV[ea]*M.FACTOR.get((ea,s),1))
@@ -49,8 +49,14 @@ if __name__=='__main__':
     from mt5_ea.clock import check_lots
     m=F(); b=MT5Broker.__new__(MT5Broker); b.mt5=m; b._names={}; b.deviation=20; assert check_lots.run(b,{})==0 and not m.pos      # the dry check sends nothing
     calc(10)(m); assert check_lots.run(b,{})>0
-    h=M.Clock(b,lambda:c,tempfile.mktemp()); 
+    h=M.Clock(b,lambda:c,tempfile.mkdtemp()+'/s.json'); 
     for v in ('5',None,50,-1,0,True,float('nan')):
         c=dict(clock=dict(eas=dict(A=dict(mode='auto',lev=v,syms=dict(USDJPY=True))))); assert h.ea_cfg('A','USDJPY')[0]=='off',v      # an unclear multiple = no trade
     c=dict(clock=dict(eas=dict(A=dict(mode='auto',syms=dict(USDJPY=True))))); assert h.ea_cfg('A','USDJPY')[0]=='off'
+    m=F(); j=dict(XAUUSD=('GOLD#',4100.,100,'USD'),XAGUSD=('SILVER#',60.,5000,'USD'),BTCUSD=('BTCUSD#',90000.,1,'USD'),JP225=('JP225Cash#',50000.,1,'JPY'),US500=('US500Cash#',6900.,1,'USD'),US30=('US30Cash#',48000.,1,'USD'),
+        AUDJPY=('AUDJPY#',105.5,1e5,'JPY'),CADJPY=('CADJPY#',115.6,1e5,'JPY'),CHFJPY=('CHFJPY#',187.8,1e5,'JPY'),USDCAD=('USDCAD#',1.4,1e5,'CAD'))
+    for nm,p,c,q in j.values():
+        m.sym[nm]=NS(currency_profit=q,trade_contract_size=c,trade_tick_size=p/1e5,trade_tick_value=1.,volume_min=.01,volume_step=.01,volume_max=50,bid=p,filling_mode=1,digits=5); m.ticks[nm]=NS(bid=p,ask=p,time=0)
+    f0=m.fx; m.fx=lambda n:161.9/1.4 if m.sym[n].currency_profit=='CAD' else f0(n)
+    b=MT5Broker.__new__(MT5Broker); b.mt5=m; b._names={}; b.deviation=20; assert check_lots.run_technical(b,{})==0 and not m.pos
     print('lots ok')
