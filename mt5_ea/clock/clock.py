@@ -1,7 +1,7 @@
-"""トレードの家: opens and closes the 24 clock EAs at their times (2026-12). A process of its own next to the live EA (which needs minutes per
+"""クロック: opens and closes the 24 clock EAs at their times (2026-12). A process of its own next to the live EA (which needs minutes per
 M15 step), on the same MT5 account, sharing the app settings file, Telegram and the app's trade records.
 
-Settings (app -> config.house): {"eas": {"A": {"mode": "auto" | "signal" | "off", "lev": 5, "syms": {"USDJPY": true}}, ...}, "dd_half": false, "holidays": {...}}.
+Settings (app -> config.clock): {"eas": {"A": {"mode": "auto" | "signal" | "off", "lev": 5, "syms": {"USDJPY": true}}, ...}, "dd_half": false, "holidays": {...}}.
 Nothing is traded unless config.running is on, the EA's mode is auto and the symbol is on. lev = position size as a multiple of the account equity.
 dd_half (off by default: in the backtest with the current EAs it cost 22 of 289 a year for a drawdown 1.8 smaller): half size while the equity is 10 % or more below its peak.
 Safety: every order carries a stop (150 pips, B 40 pips, NASDAQ 5 %); the closing time is also written in the order comment, so a restart or a lost
@@ -32,7 +32,7 @@ LATE, LATE_NQ = 180, 900                             # seconds after the time in
 STALE = 300                                          # a quote older than this = market closed: no order
 EQUITY_CAP = 0.16                                    # one order may lose at most this at its stop (10 x at 150 pips is about 10-14 %)
 HISTORY_DAYS = 230
-name = lambda ea, s: f'IE{ea}@{s}'
+name = lambda ea, s: f'CL{ea}@{s}'
 
 
 def load_json(p, default):
@@ -51,7 +51,7 @@ def to_utc(t):
 jst = lambda t: pd.Timestamp(t).tz_convert(JST).strftime('%Y-%m-%d %H:%M+09:00')
 
 
-class House:
+class Clock:
     def __init__(self, broker, config, state_file, kind='demo', notify=None, record=None, official=None):
         """config: function -> the account's app settings; record(action, payload): writes to the app (gas.enqueue)."""
         self.b, self.config, self.kind, self.state_file = broker, config, kind, state_file
@@ -67,13 +67,13 @@ class House:
         self._said[key] = now; self.notify(kind, text)
 
     # ---- settings
-    def house(self): return (self.config() or {}).get('house') or {}
+    def clock(self): return (self.config() or {}).get('clock') or {}
 
     def running(self): return bool((self.config() or {}).get('running'))
 
     def ea_cfg(self, ea, sym=None):
         """(mode, multiple); mode 'off' when the EA or the symbol is off or anything about the setting is unclear."""
-        c = (self.house().get('eas') or {}).get(ea) or {}; mode = c.get('mode'); sy = c.get('syms') or {}
+        c = (self.clock().get('eas') or {}).get(ea) or {}; mode = c.get('mode'); sy = c.get('syms') or {}
         try: lev = float(c.get('lev', LEV[ea]))
         except (TypeError, ValueError): lev = 0.0
         lev = min(max(lev, 0.0), LEV_MAX) if lev == lev else 0.0
@@ -83,7 +83,7 @@ class House:
         eq = float(self.b.account()['equity']); self.state['peak'] = max(float(self.state.get('peak') or 0), eq); return eq
 
     def cal(self, now):
-        x = self.house().get('holidays') or {}; k = (now.year, json.dumps(x, sort_keys=True), self._hver)
+        x = self.clock().get('holidays') or {}; k = (now.year, json.dumps(x, sort_keys=True), self._hver)
         if self._cal is None or self._cal[0] != k:
             self._cal = (k, H.Calendar(now.year - 1, now.year + 1, self.official, x)); self._plan = {}
         return self._cal[1]
@@ -100,9 +100,9 @@ class House:
         self._try = now
         try: T = R.Tables({s: self.bars(s, HISTORY_DAYS) for s in R.SYMBOLS}, fetched=now)
         except Exception as ex:
-            self.say(now, 'data', 'error', f'トレードの家：価格データが取れません（{ex}）。取れるまで、価格を見る EA は入りません'); return None
+            self.say(now, 'data', 'error', f'クロック：価格データが取れません（{ex}）。取れるまで、価格を見る EA は入りません'); return None
         if not T.covers(day, cal):
-            self.say(now, 'data', 'error', 'トレードの家：前日分の価格データが足りません。そろうまで、価格を見る EA は入りません'); return None
+            self.say(now, 'data', 'error', 'クロック：前日分の価格データが足りません。そろうまで、価格を見る EA は入りません'); return None
         self.T = T; return T
 
     def plan(self, day, cal, now):
@@ -131,7 +131,7 @@ class House:
             if sid in self.state['done'] or chk in self.state['done']: continue
             if self.ea_cfg('S', sym)[0] == 'off' or not self.running(): continue
             try: b = self.bars(sym, 4)
-            except Exception as ex: self.say(now, 'S' + sym, 'error', f'トレードの家 S {sym}：価格データが取れません（{ex}）'); continue
+            except Exception as ex: self.say(now, 'S' + sym, 'error', f'クロック S {sym}：価格データが取れません（{ex}）'); continue
             end = b.index + pd.Timedelta(minutes=15)
             if (not len(b) or end[-1] < t) and (now - t).total_seconds() < 60: continue        # the bar that just closed is not there yet
             if not len(b) or end[-1] < t - pd.Timedelta(minutes=30): continue                    # no market
@@ -160,32 +160,32 @@ class House:
             bid, ask = self.b.quote(o.symbol); px = ask if o.side == 1 else bid; sp = self.b.spec(o.symbol)
             dist = px * SL_NQ if o.symbol == R.NQ else (SL_PIPS_B if o.ea == 'B' else SL_PIPS) * R.pip(o.symbol); sl = px - o.side * dist
             eq = self.equity(); lev *= FACTOR.get((o.ea, o.symbol), 1.0)
-            if self.house().get('dd_half') is True and eq <= self.state['peak'] * 0.9: lev /= 2
+            if self.clock().get('dd_half') is True and eq <= self.state['peak'] * 0.9: lev /= 2
             one = px / sp.tick_size * sp.tick_value                                              # value of 1 lot in the account currency
             lots = min(int(lev * eq / one / sp.volume_step + 1e-9) * sp.volume_step, sp.volume_max); lots = round(lots, 8)
             risk = lots * sp.loss_per_lot(dist)
         except Exception as ex:
-            self.say(now, o.id, 'error', f'トレードの家 {key}：注文の準備ができません（{ex}）'); return
+            self.say(now, o.id, 'error', f'クロック {key}：注文の準備ができません（{ex}）'); return
         rec = dict(account=self.kind, ea=key, symbol=o.symbol, side=o.side, signal_time=jst(o.start), price=px, spread=ask - bid, sl=sl, tp='', lots=lots,
-                   risk_jpy=round(risk), mult=round(lev, 3), weight=1, note=f'資金の{lev:g}倍・決済 {jst(o.end)[5:16]}', reason=f'トレードの家 {o.ea} {R.TITLE[o.ea]}')
+                   risk_jpy=round(risk), mult=round(lev, 3), weight=1, note=f'資金の{lev:g}倍・決済 {jst(o.end)[5:16]}', reason=f'クロック {o.ea} {R.TITLE[o.ea]}')
         if lots < sp.volume_min:
             done[o.id] = str(now.date()); self.record('eaSignal', dict(rec, status='最小ロットに届かない'))
-            self.notify('signal', f'トレードの家 見送り {key} {side_j}：資金の {lev:g} 倍では最小ロット {sp.volume_min:g} に届きません'); return
+            self.notify('signal', f'クロック 見送り {key} {side_j}：資金の {lev:g} 倍では最小ロット {sp.volume_min:g} に届きません'); return
         if mode == 'signal':
             done[o.id] = str(now.date()); self.record('eaSignal', dict(rec, status='シグナルのみ'))
-            self.notify('signal', f'トレードの家 シグナル {key} {side_j} {px:.5g}（決済 {jst(o.end)[5:16]}）'); return
+            self.notify('signal', f'クロック シグナル {key} {side_j} {px:.5g}（決済 {jst(o.end)[5:16]}）'); return
         tries = self.state['tries'][o.id] = self.state['tries'].get(o.id, 0) + 1
         if tries >= 3: done[o.id] = str(now.date()); self.state['tries'].pop(o.id)
         self.save()
         try: r = self.b.open(o.symbol, o.side, lots, sl, None, MAGIC[o.ea, o.symbol], cm, max_loss=risk, equity_cap=EQUITY_CAP)
         except OrderBlocked as ex:
-            done[o.id] = str(now.date()); self.save(); self.notify('error', f'トレードの家 注文を止めました {key} {side_j} {lots}lot：{ex}')
+            done[o.id] = str(now.date()); self.save(); self.notify('error', f'クロック 注文を止めました {key} {side_j} {lots}lot：{ex}')
             self.record('eaSignal', dict(rec, status=f'注文を止めた：{ex}'[:200])); return
         except Exception as ex:
-            self.save(); self.say(now, o.id + 'x', 'error', f'トレードの家 {key} {side_j}：注文が通りません（{ex}）'); return
+            self.save(); self.say(now, o.id + 'x', 'error', f'クロック {key} {side_j}：注文が通りません（{ex}）'); return
         done[o.id] = str(now.date()); self.state['tries'].pop(o.id, None)
         self.state['tickets'][str(r['ticket'])] = dict(key=key, end=str(o.end), risk_jpy=risk, sym=o.symbol, side=o.side); self.save()
-        self.notify('entry', f'トレードの家 エントリー {key} {side_j} {r["price"]:.5g} {r["volume"]}lot 損切り {sl:.5g}（決済 {jst(o.end)[5:16]}）')
+        self.notify('entry', f'クロック エントリー {key} {side_j} {r["price"]:.5g} {r["volume"]}lot 損切り {sl:.5g}（決済 {jst(o.end)[5:16]}）')
         self.record('eaTradeOpen', dict(rec, ticket=r['ticket'], fill=r['price'], lots=r['volume'], entry_time=jst(now)))
 
     # ---- exits
@@ -203,15 +203,15 @@ class House:
 
     def exits(self, now):
         try: ps = self.b.positions(set(KEY_OF), strict=True)
-        except Exception as ex: self.say(now, 'pos', 'error', f'トレードの家：保有の一覧が取れません（{ex}）'); return
+        except Exception as ex: self.say(now, 'pos', 'error', f'クロック：保有の一覧が取れません（{ex}）'); return
         for p in ps:
             end = self.end_of(p, now)
             if end is None:
                 if now - to_utc([p.time])[0] > pd.Timedelta(hours=30): end = now                 # no time known: longer than any rule holds
-                else: self.say(now, f'e{p.ticket}', 'error', f'トレードの家 #{p.ticket}：決済の時刻が分かりません。手で確認してください', 3600); continue
+                else: self.say(now, f'e{p.ticket}', 'error', f'クロック #{p.ticket}：決済の時刻が分かりません。手で確認してください', 3600); continue
             if now < end: continue
-            try: self.b.close(p, 'IE time exit')
-            except Exception as ex: self.say(now, f'c{p.ticket}', 'error', f'トレードの家 #{p.ticket} {p.symbol}：時刻の決済が通りません。続けて試します（{ex}）')
+            try: self.b.close(p, 'CL time exit')
+            except Exception as ex: self.say(now, f'c{p.ticket}', 'error', f'クロック #{p.ticket} {p.symbol}：時刻の決済が通りません。続けて試します（{ex}）')
 
     def sweep(self, now, deal_reader=None):
         """Tickets that are closed now (time exit, stop or by hand): write the result once the closing deal is found (3 days at most)."""
@@ -227,7 +227,7 @@ class House:
             risk = float(i.get('risk_jpy') or 0)
             self.record('eaTradeClose', dict(account=self.kind, ticket=t, ea=i['key'], exit=px, profit=pr, exit_time=jst(to_utc([et])[0]) if et is not None else '',
                                              R=pr / risk if pr is not None and risk else ''))
-            self.notify('exit', f'トレードの家 決済 {i["key"]} #{t} 損益 {round(pr) if pr is not None else "?"}円'); del self.state['tickets'][t]
+            self.notify('exit', f'クロック 決済 {i["key"]} #{t} 損益 {round(pr) if pr is not None else "?"}円'); del self.state['tickets'][t]
         self.save()
 
     # ---- holidays: once a week against the Cabinet Office list

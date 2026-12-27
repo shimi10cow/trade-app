@@ -4,8 +4,8 @@
   us(y)     : New Year, MLK, Presidents, Memorial, Juneteenth (2022-), Independence, Labor, Thanksgiving, Christmas (as observed by the NYSE)
   good_friday(y)
 A law change (a new or moved holiday) cannot be known from rules: official_japan() reads the Cabinet Office list once a week, and the
-app can add / remove single days (config house.holidays = {"add_jp": [...], "del_jp": [...], "add_us": [...], "del_us": [...]}).
-Checked against the `holidays` package for 2010-2040 (tests/test_house.py).
+app can add / remove single days (config clock.holidays = {"add_jp": [...], "del_jp": [...], "add_us": [...], "del_us": [...]}).
+Checked against the `holidays` package for 2010-2040 (tests/test_clock.py).
 """
 import csv
 import datetime as dt

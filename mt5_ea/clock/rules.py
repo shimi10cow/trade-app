@@ -1,4 +1,4 @@
-"""The 24 clock rules (トレードの家, reproduced 2026-12; research/studies/trade_no_ie on branch research/trade-no-ie).
+"""The 24 clock rules (クロック, reproduced 2026-12; research/studies/trade_no_ie on branch research/trade-no-ie).
 
 plan(day, cal, T) -> the orders of one trade date: list of Order(ea, symbol, side, start, end) with start / end in UTC.
 Everything about prices comes from T (Tables) and only from NY days BEFORE `day`, so nothing here can look ahead.
