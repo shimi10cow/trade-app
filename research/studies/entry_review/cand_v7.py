@@ -487,7 +487,10 @@ def _feat(e):
     G=e.get('g') or []
     # 12/26 B: for an entry against the H4 Dow, how long ago the opposite propulsion TL (for a buy: the H4/D1 down line) broke (days, None = not broken in 30 days)
     ob=[(te-r[7])/1440 for tf in ('H4','D1') for r in PT[tf] if r[6]==-v and r[7] and te-30*1440<=r[7]<=te]
-    return dict(oppbrk=min(ob) if ob else None,h4=int(h4tr(t)*v),h1=int(h1*v),d1=int(d1*v),d1run=d1run,d1flip=fl,d1flat=flat,far=far,runw=runw,run4m=float(_run4(-v,t)),opp=bool(opp),
+    # 12/27 label (user: 「波の初めで入りたい形は、調整トレンドラインを抜けているかどうか。検証の時の目安としてフラグで入れておいて」):
+    # whether a correction TL of this pullback (against the trade, drawn in the last 5 days) on each TF had broken by the entry
+    ctb={tf_:any((r[5]-r[3])*v<0 and r[2]>=t-5*1440 and r[7] and r[7]<=te for r in CT.get(tf_,[])) for tf_ in ('D1','H4','H1')}
+    return dict(ctbD1=ctb['D1'],ctbH4=ctb['H4'],ctbH1=ctb['H1'],oppbrk=min(ob) if ob else None,h4=int(h4tr(t)*v),h1=int(h1*v),d1=int(d1*v),d1run=d1run,d1flip=fl,d1flat=flat,far=far,runw=runw,run4m=float(_run4(-v,t)),opp=bool(opp),
         npull=int(npull(v,t)),stage=stage(v,t),hz=any(g[0]=='hz' for g in G),h1only=bool(G) and all(g[1]=='推進TL H1' for g in G),
         kinds=sorted(set(g[1] for g in G)),a4=float(a4),ad=ad)
 if os.environ.get('DUMP') and E1DIAG:
