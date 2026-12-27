@@ -597,12 +597,18 @@ class Runner:
             del self.state['tickets'][t]
         self.save()
 
+    def _clock_holidays(self):
+        """What the clock EA found when it compared its Japanese holidays with the Cabinet Office list (its file beside our state file), for the app."""
+        x = load_json(Path(self.state_file).with_name(f'clock_holidays_{self.kind}.json'), None)
+        try: return ',jphol:' + ':'.join([str(x['at'])] + ['+' + d for d in x['add']] + ['-' + d for d in x['remove']]) if x else ''
+        except Exception: return ''
+
     def heartbeat(self):
         a = self.b.account()
         x = dict(account=self.kind, login=a.get('login'), balance=a['balance'], equity=a['equity'], peak=self.state.get('peak'),
                  dd=(1 - a['equity'] / self.state['peak']) if self.state.get('peak') else 0, positions=len(self.b.positions(set(MAGIC.values()) | {RV.RES_MAGIC})),
                  outbox=gas.pending_count(), time=to_jst(self.b.server_now() or pd.Timestamp.now()), res_kinds=1,
-                 caps='min_lot,res_kind')       # the app enables 最小ロット / シグナルのみ予約 only for a PC that supports them
+                 caps='min_lot,res_kind' + self._clock_holidays())       # the app enables 最小ロット / シグナルのみ予約 only for a PC that supports them
         if self.state.get('tg_stop'):
             self._push_stop()
         try:

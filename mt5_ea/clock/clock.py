@@ -330,4 +330,6 @@ class Clock:
         except Exception as ex: logging.warning('holiday list not read: %s', ex); return
         if len(o) < 100: return
         self.official = o; a, b = H.differences({d: n for d, n in o.items() if d.year >= now.year}); self._hver += 1
+        try: save_json(Path(self.state_file).with_name(f'clock_holidays_{self.kind}.json'), dict(at=str(now.tz_convert(JST).date()), add=[str(x) for x in a], remove=[str(x) for x in b]))   # the live EA passes it on to the app
+        except OSError as ex: logging.warning('holidays file: %s', ex)
         if a or b: self.notify('error', f'日本の祝日が計算と違います。内閣府の表に合わせます：追加 {[str(x) for x in a]} 削除 {[str(x) for x in b]}')

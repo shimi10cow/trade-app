@@ -69,7 +69,34 @@
     ['H', '株の大きな動きの戻り', 'US100・USDJPY・USDCHF', 1.5], ['J', 'ポンドの続き', 'GBPUSD', 2.5], ['K1', '円の戻り', 'EURJPY', 2.5], ['K2', 'ユーロの戻り', 'EURJPY', 2.5], ['L', '月末のポンド円', 'GBPJPY', 2.5],
     ['N', '株急落後のドル買い', 'GBPUSD・AUDUSD', 1], ['N2', '月末の最後の2時間', 'GBPUSD・AUDUSD・USDCHF・EURGBP', 1], ['O', 'ユーロの続き', 'EURUSD', 5], ['S', '3時間の勢い', 'FX 9ペア', 3]];
   const CLOCK_LEV = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 7, 8, 9, 10];
-  const CLOCK_HOL = [['add_jp', '日本の祝日に足す'], ['del_jp', '日本の祝日から外す'], ['add_us', '米国の祝日に足す'], ['del_us', '米国の祝日から外す']];
+  // ---------- holidays: the same rules as mt5_ea/clock/holidays_jpus.py (compared for 2020-2040 by tests/test_holidays_app.py)
+  const HOL = (() => {
+    const D = (y, m, d) => new Date(Date.UTC(y, m - 1, d)), iso = d => d.toISOString().slice(0, 10), add = (d, n) => new Date(d.getTime() + n * 864e5);
+    const nth = (y, m, wd, n) => { const d = D(y, m, 1); return add(d, (wd - d.getUTCDay() + 7) % 7 + 7 * (n - 1)); }, last = (y, m, wd) => { const d = D(y, m + 1, 0); return add(d, -((d.getUTCDay() - wd + 7) % 7)); };
+    function jp(y) {
+      const k = y - 1980, eq = b => Math.trunc(b + 0.242194 * k - Math.floor(k / 4)), h = {}, put = (d, n) => { h[iso(d)] = n; };
+      [[1, 1, '元日'], [2, 11, '建国記念の日'], [3, eq(20.8431), '春分の日'], [4, 29, '昭和の日'], [5, 3, '憲法記念日'], [5, 4, 'みどりの日'], [5, 5, 'こどもの日'], [9, eq(23.2488), '秋分の日'], [11, 3, '文化の日'], [11, 23, '勤労感謝の日'], [2, 23, '天皇誕生日']].forEach(([m, d, n]) => put(D(y, m, d), n));
+      put(nth(y, 1, 1, 2), '成人の日'); put(nth(y, 9, 1, 3), '敬老の日');
+      if (y === 2020) { put(D(y, 7, 23), '海の日'); put(D(y, 7, 24), 'スポーツの日'); put(D(y, 8, 10), '山の日'); } else if (y === 2021) { put(D(y, 7, 22), '海の日'); put(D(y, 7, 23), 'スポーツの日'); put(D(y, 8, 8), '山の日'); }
+      else { put(nth(y, 7, 1, 3), '海の日'); put(nth(y, 10, 1, 2), 'スポーツの日'); put(D(y, 8, 11), '山の日'); }
+      const base = Object.keys(h).sort(), is = x => base.indexOf(x) >= 0, at = x => new Date(x + 'T00:00:00Z');
+      base.forEach(x => { if (at(x).getUTCDay() === 0) { let q = add(at(x), 1); while (is(iso(q))) q = add(q, 1); put(q, '振替休日'); } });
+      base.forEach(x => { const q = add(at(x), 1); if (!h[iso(q)] && is(iso(add(q, 1))) && q.getUTCDay() !== 0) put(q, '国民の休日'); });
+      return h;
+    }
+    function us(y) {
+      const h = {}, fix = (m, d, n) => { let x = D(y, m, d); if (x.getUTCDay() === 0) x = add(x, 1); else if (x.getUTCDay() === 6) { if (m === 1) return; x = add(x, -1); } h[iso(x)] = n; };
+      fix(1, 1, '元日'); fix(7, 4, '独立記念日'); fix(12, 25, 'クリスマス'); if (y >= 2022) fix(6, 19, '奴隷解放記念日');
+      [[nth(y, 1, 1, 3), 'キング牧師の日'], [nth(y, 2, 1, 3), '大統領の日'], [last(y, 5, 1), '戦没者追悼記念日'], [nth(y, 9, 1, 1), 'レイバーデー'], [nth(y, 11, 4, 4), '感謝祭']].forEach(([d, n]) => { h[iso(d)] = n; });
+      return h;
+    }
+    function gf(y) {
+      const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = b >> 2, e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = c >> 2, k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), n = h + l - 7 * m + 114;
+      return iso(add(D(y, Math.floor(n / 31), n % 31 + 1), -2));
+    }
+    return {jp, us, gf};
+  })();
+  window.eaHolRules = HOL;
   // about how much of the price 150 pips are (2026-12); US100 = its 5 % stop. The PC refuses an order that would lose more than 16 %
   const CLOCK_STOP = {USDJPY: 0.93, EURUSD: 1.4, GBPUSD: 1.17, AUDUSD: 2.3, USDCHF: 1.74, EURJPY: 0.87, GBPJPY: 0.72, EURGBP: 1.79, EURAUD: 0.91, US100: 5};
   const CLOCK_FACTOR = {'F@AUDUSD': 0.5, 'H@US100': 0.55};
@@ -256,9 +283,45 @@
   window.eaClockLev = function (k, v) { const n = Number(v); if (n > 0 && n <= 10) { clockEa(k).lev = n; save(); } };
   window.eaClockAll = function (m) { HCARDS.forEach(x => { clockEa(x.clock).mode = m; }); save(); };
   window.eaClockDD = function (v) { cfg().clock.dd_half = v; save(); };
-  window.eaClockHol = function (k, v) {
-    const ok = String(v).split(/[\s,、]+/).map(x => x.replace(/\//g, '-')).filter(x => /^20\d\d-\d\d-\d\d$/.test(x) && !isNaN(new Date(x + 'T00:00:00Z')) && new Date(x + 'T00:00:00Z').toISOString().slice(0, 10) === x);
-    cfg().clock.holidays[k] = ok; save();
+  // the PC's last comparison with the Cabinet Office list, sent in the heartbeat's Caps: jphol:<checked>:+date:-date
+  function holOfficial() {
+    const all = ['live', 'demo'].map(a => caps(a).find(x => /^jphol:/.test(x))).filter(Boolean).map(x => x.split(':').slice(1)).sort((a, b) => a[0] < b[0] ? 1 : -1);
+    return all.length ? {at: all[0][0], add: all[0].slice(1).filter(x => x[0] === '+').map(x => x.slice(1)), del: all[0].slice(1).filter(x => x[0] === '-').map(x => x.slice(1))} : null;
+  }
+  // [{d, n, on, by}]: by = '' (rule), 'official', 'me' (added here), 'fixed' (cannot be changed)
+  function holList(c, y, h) {
+    const o = holOfficial() || {add: [], del: []}, x = Object.assign({}, HOL[c](y)), rows = {}, inY = d => d.slice(0, 4) === String(y);
+    Object.keys(x).forEach(d => { rows[d] = {d, n: x[d], on: true, by: ''}; });
+    if (c === 'jp') { o.add.filter(inY).forEach(d => { rows[d] = {d, n: '祝日', on: true, by: 'official'}; }); o.del.filter(inY).forEach(d => { delete rows[d]; }); }
+    (h['add_' + c] || []).filter(inY).forEach(d => { if (!rows[d]) rows[d] = {d, n: '追加した日', on: true, by: 'me'}; });
+    (h['del_' + c] || []).filter(inY).forEach(d => { if (rows[d]) rows[d].on = false; });
+    if (c === 'jp') ['01-01', '01-02', '01-03', '12-31'].forEach(m => { const d = y + '-' + m; rows[d] = {d, n: (rows[d] && rows[d].by !== 'me' ? rows[d].n : '銀行休み'), on: true, by: 'fixed'}; });
+    else { const d = HOL.gf(y); rows[d] = {d, n: '聖金曜日（株だけ休み）', on: true, by: 'fixed'}; }
+    return Object.keys(rows).sort().map(k => rows[k]);
+  }
+  // holidays are the same for both accounts: the other one gets them too, on top of its newest settings
+  let holTimer = null;
+  function saveHol() {
+    save(); clearTimeout(holTimer); const hol = clone(cfg().clock.holidays), other = S.acc === 'live' ? 'demo' : 'live';
+    holTimer = setTimeout(async () => {
+      try {
+        const r = await fetch(GAS_URL + '?action=eaGetDashboard&key=' + encodeURIComponent(appKey()) + '&limit=1').then(x => x.json()), c = r && r.config && r.config[other];
+        if (!c) return;
+        clockCfg(c).holidays = hol; const q = await fetch(GAS_URL, {method: 'POST', body: JSON.stringify({action: 'eaSaveConfig', key: appKey(), account: other, config: c})}).then(x => x.json());
+        if (!q || !q.success) throw new Error('save'); if (S.dash && S.dash.config) S.dash.config[other] = c;
+      } catch (e) { S.err = (other === 'live' ? '本番' : 'デモ') + '口座の祝日を保存できませんでした（通信）'; render(); }
+    }, 700);
+  }
+  const holSet = (k, d, on) => { const h = cfg().clock.holidays, a = (h[k] || []).filter(x => x !== d); if (on) a.push(d); h[k] = a.sort(); };
+  window.eaHolTab = function (k, v) { S[k] = v; render(); };
+  window.eaHolToggle = function (d) {
+    const c = S.holC || 'jp', r = holList(c, Number(d.slice(0, 4)), cfg().clock.holidays).find(x => x.d === d); if (!r || r.by === 'fixed') return;
+    if (r.by === 'me') holSet('add_' + c, d, false); else holSet('del_' + c, d, r.on);
+    saveHol();
+  };
+  window.eaHolAdd = function () {
+    const d = (document.getElementById('eal-hol') || {}).value || '', c = S.holC || 'jp'; if (!/^20\d\d-\d\d-\d\d$/.test(d)) return;
+    holSet('del_' + c, d, false); S.holY = Number(d.slice(0, 4)); if (!holList(c, S.holY, cfg().clock.holidays).some(x => x.d === d)) holSet('add_' + c, d, true); saveHol();
   };
   const clockOn = (h, card) => h.eas[card.clock].mode !== 'off' && card.keys.some(x => h.eas[card.clock].syms[x[1]]);
   function clockGrid(h) {
@@ -276,9 +339,25 @@
     return `<div style="display:flex;align-items:center;gap:8px"><div style="min-width:80px;font-size:12px;color:#94a3b8">DD10%で半分</div>
         <div style="flex:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px"><button onclick="eaClockDD(true)" style="${btn};${h.dd_half ? neon('#22d3ee', '34,211,238') : offBtn}">ON</button><button onclick="eaClockDD(false)" style="${btn};${!h.dd_half ? neon('#f87171', '248,113,113') : offBtn}">OFF</button></div></div>`;
   }
-  function clockHol(h) {
-    return `<div class="ea-card" style="padding:8px 12px"><button onclick="eaClockHolOpen()" style="width:100%;display:flex;justify-content:space-between;background:none;border:0;color:#cbd5e1;font-weight:700;font-size:12px;padding:2px 0"><span>📅 祝日の追加・削除</span><span style="color:#94a3b8">${S.clockHol ? '▲' : '▼'}</span></button>
-      ${S.clockHol ? CLOCK_HOL.map(([k, l]) => `<label style="display:block;font-size:11px;color:#94a3b8;margin-top:8px">${l}<input class="ea-input" style="width:100%;margin-top:4px;font-size:16px" placeholder="2027-06-01" value="${esc((h.holidays[k] || []).join(' '))}" onchange="eaClockHol('${k}',this.value)"></label>`).join('') : ''}</div>`;
+  function clockHol() {
+    const y = new Date(Date.now() + 324e5).toISOString().slice(0, 10), h = cfg().clock.holidays, nx = c => [0, 1].flatMap(k => holList(c, Number(y.slice(0, 4)) + k, h)).find(x => x.on && x.d >= y), f = x => x ? `${Number(x.d.slice(5, 7))}/${Number(x.d.slice(8))}` : '—';
+    return `<button onclick="eaLiveOpen('HOL')" class="ea-card" style="width:100%;display:flex;justify-content:space-between;align-items:center;color:#cbd5e1;font-weight:700;font-size:12px;padding:12px"><span>📅 祝日</span><span style="color:#94a3b8;font-weight:400">次 日本 ${f(nx('jp'))}・米国 ${f(nx('us'))}　›</span></button>`;
+  }
+  function holSheet() {
+    const c = S.holC || 'jp', t = new Date(Date.now() + 324e5).toISOString().slice(0, 10), y0 = Number(t.slice(0, 4)), y = S.holY || y0, o = holOfficial(), ys = [y0, y0 + 1, y0 + 2]; if (ys.indexOf(y) < 0) ys.unshift(y);
+    const tb = (on, l, fn) => `<button onclick="${fn}" style="${btn};${on ? neon('#22d3ee', '34,211,238') : offBtn}">${l}</button>`;
+    const rows = holList(c, y, cfg().clock.holidays).map(x => { const wd = '日月火水木金土'[new Date(x.d + 'T00:00:00Z').getUTCDay()], past = x.d < t, tag = {me: '追加', official: '内閣府'}[x.by];
+      return `<div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid #1e293b;${past ? 'opacity:.45' : ''}"><span style="min-width:74px;font-size:13px;font-weight:700">${Number(x.d.slice(5, 7))}/${Number(x.d.slice(8))}（${wd}）</span>
+        <span style="flex:1;font-size:12px;color:${x.on ? '#e2e8f0' : '#64748b'};${x.on ? '' : 'text-decoration:line-through'}">${x.n}${tag ? ` <span style="font-size:10px;color:#22d3ee">${tag}</span>` : ''}</span>
+        ${x.by === 'fixed' ? '<span style="font-size:11px;color:#64748b;min-width:62px;text-align:center">固定</span>' : `<button onclick="eaHolToggle('${x.d}')" aria-pressed="${x.on}" style="min-width:62px;border-radius:999px;padding:7px 10px;font-size:11px;font-weight:700;${x.by === 'me' ? 'border:1px solid #f87171;background:#0f172a;color:#f87171' : x.on ? neon('#4ade80', '74,222,128') : offBtn}">${x.by === 'me' ? '消す' : x.on ? '休み' : '外した'}</button>`}</div>`; }).join('');
+    return `<div onclick="if(event.target===this)eaLiveClose()" style="position:fixed;inset:0;background:rgba(2,6,23,.72);z-index:300;display:flex;align-items:flex-end">
+      <div id="eal-hol-sheet" style="width:100%;max-height:85vh;overflow:auto;background:#111c31;border:1px solid #26364f;border-radius:16px 16px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px">
+        <div style="display:flex;justify-content:space-between;align-items:center"><div style="font-size:16px;font-weight:800">📅 祝日 <span style="font-size:11px;font-weight:400;color:#94a3b8">${esc(S.saving || '')}</span></div><button onclick="eaLiveClose()" style="width:36px;height:36px;border-radius:9px;border:1px solid #334155;background:#172033;color:#cbd5e1;font-size:18px">×</button></div>
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px">${tb(c === 'jp', '日本', "eaHolTab('holC','jp')")}${tb(c === 'us', '米国', "eaHolTab('holC','us')")}</div>
+        <div style="display:grid;grid-template-columns:repeat(${ys.length},minmax(0,1fr));gap:6px">${ys.map(v => tb(v === y, v + '年', `eaHolTab('holY',${v})`)).join('')}</div>
+        ${c === 'jp' ? `<div style="font-size:11px;color:#94a3b8">内閣府の表と照合：${o ? `${esc(o.at)}　${o.add.length + o.del.length ? `<span style="color:#fbbf24">違い ${o.add.length + o.del.length} 日を反映</span>` : '<span style="color:#4ade80">一致</span>'}` : 'まだ'}</div>` : ''}
+        <div style="display:flex;gap:8px"><input id="eal-hol" type="date" class="ea-input" style="flex:1;min-width:0;font-size:16px" min="${y0}-01-01" max="${y0 + 2}-12-31"><button onclick="eaHolAdd()" style="${btn};width:auto;padding:8px 16px;${neon('#22d3ee', '34,211,238')}">＋ 追加</button></div>
+        <div>${rows}</div></div></div>`;
   }
   function clockSheet(card) {
     const h = cfg().clock, k = card.clock, e = h.eas[k], v = clockNums(card, e), lv = Number(e.lev), eq = Number(((S.dash && S.dash.status && S.dash.status[S.acc]) || {}).Equity) || 1e6, red = '#f87171', grn = '#4ade80';
@@ -302,7 +381,6 @@
         ${S.saving ? `<div style="font-size:11px;color:#94a3b8">${esc(S.saving)}</div>` : ''}
       </div></div>`;
   }
-  window.eaClockHolOpen = function () { S.clockHol = !S.clockHol; render(); };
 
   function minLotSection() {
     const rows = MINLOT_LOSS.map(([n, v, w]) => `<div style="padding:7px 0;border-bottom:1px solid #1e293b;font-size:12px"><div style="display:flex;justify-content:space-between;gap:10px"><span>${esc(n)}</span><b style="white-space:nowrap">${esc(v)}</b></div>
@@ -652,7 +730,8 @@
     }).join('') || '<div style="color:#94a3b8;font-size:12px;padding:10px 0">まだ EA のトレードはありません</div>';
     const hOn = HCARDS.filter(x => clockOn(c.clock, x)).length;
     let sheet = '';
-    if (/^CL/.test(S.sheet || '')) sheet = clockSheet(HCARDS.find(x => x.id === S.sheet));
+    if (S.sheet === 'HOL') sheet = holSheet();
+    else if (/^CL/.test(S.sheet || '')) sheet = clockSheet(HCARDS.find(x => x.id === S.sheet));
     else if (S.sheet) {
       const card = CARDS.find(x => x.id === S.sheet), m = cardMode(c, card);
       const modes = ['auto', 'signal', 'off'].map(v => `<button onclick="eaLiveMode('${card.id}','${v}')" style="${btn};${m === v ? neon(MODE[v][1], MODE[v][2]) : offBtn}">${MODE[v][0]}</button>`).join('');
@@ -672,6 +751,8 @@
           <div><div style="font-size:11px;color:#94a3b8;font-weight:700;margin-bottom:6px">使う銘柄</div><div style="display:flex;flex-wrap:wrap;gap:6px">${chips}</div>${weights}</div>
         </div></div>`;
     }
+    const hs = document.getElementById('eal-hol-sheet'), hTop = hs ? hs.scrollTop : 0, hVal = (document.getElementById('eal-hol') || {}).value || '';
+    if (hs) queueMicrotask(() => { const n = document.getElementById('eal-hol-sheet'); if (n) { n.scrollTop = hTop; document.getElementById('eal-hol').value = hVal; } });      // the list stays where it was
     root.innerHTML = `<div class="section" style="display:flex;flex-direction:column;gap:12px">
       <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;background:#111c31;border:1px solid #26364f;border-radius:12px;padding:5px">
         <button onclick="eaLiveAcc('demo')" style="${tab(!live)}">デモ口座</button><button onclick="eaLiveAcc('live')" style="${tab(live)}">本番口座</button></div>

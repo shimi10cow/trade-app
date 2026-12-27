@@ -43,3 +43,7 @@
 ## テスト
 - `mt5_ea/*/tests` は `mt5_ea/offline.py` で、GAS・Telegram・MT5・外のネットにつながらない状態にしてから動く（2026-12-27、PC でのテストが本番の EA を止めたため）。PC の環境変数が入ったままでよい。確認は `py -m mt5_ea.live.tests.test_offline`
 - `TradeEA_data\clock_off_{demo|live}.txt` がある間、見張り役はその口座のクロックを起動しない
+
+## 祝日
+- EA は法律のルールで計算し、週 1 回、内閣府の表と照合して、違いがあれば表に合わせる。照合の結果は `clock_holidays_{demo|live}.json`（`TradeEA_data` の中）に残り、テクニカルの 5 分ごとの通信でアプリに出る
+- アプリの「📅 祝日」で、認識している日の一覧・外す・足すができる。デモと本番の両方に入る。計算は `ea_live.js` の `HOL` と `holidays_jpus.py` が同じ（`tests/test_holidays_app.py` で比べる）
