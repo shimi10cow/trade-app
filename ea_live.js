@@ -79,6 +79,9 @@
   const CLOCK_FAM = {"CLA":{"avg":0.049,"sd":0.24},"CLA2":{"avg":0.095,"sd":0.296},"CLA3":{"avg":0.012,"sd":0.082},"CLA4":{"avg":0.025,"sd":0.098},"CLB":{"avg":0.186,"sd":0.918},"CLC":{"avg":0.018,"sd":0.231},"CLD":{"avg":0.052,"sd":0.244},"CLE":{"avg":0.039,"sd":0.195},"CLF":{"avg":0.024,"sd":0.131},"CLG1":{"avg":0.038,"sd":0.164},"CLG2":{"avg":0.049,"sd":0.155},"CLG3":{"avg":0.028,"sd":0.103},"CLG4":{"avg":0.046,"sd":0.111},"CLG5":{"avg":0.054,"sd":0.202},"CLG6":{"avg":0.026,"sd":0.097},"CLH":{"avg":0.12,"sd":0.439},"CLJ":{"avg":0.019,"sd":0.158},"CLK1":{"avg":0.083,"sd":0.414},"CLK2":{"avg":0.077,"sd":0.325},"CLL":{"avg":0.108,"sd":0.405},"CLN":{"avg":0.042,"sd":0.196},"CLN2":{"avg":0.048,"sd":0.171},"CLO":{"avg":0.093,"sd":0.172},"CLS":{"avg":0.077,"sd":0.421}};
   const HCARDS = CLOCK.map(([k, t, sym, lev]) => ({id: 'CL' + k, code: k, title: t, lev: lev, clock: k, keys: (k === 'S' ? Object.keys(CLOCK_STOP).filter(x => x !== 'US100') : sym.split('・')).map(x => ['CL' + k + '@' + x, x, ''])}));
   const HKEYS = HCARDS.flatMap(c => c.keys.map(k => k[0]));
+  // yen per 1 lot (same figures as REF_YEN x CONTRACT in mt5_ea/clock/clock.py): only to show about how many lots an order will be
+  const CLOCK_LOTYEN = {USDJPY: 161.9e5, EURUSD: 173.3e5, GBPUSD: 207.2e5, AUDUSD: 105.5e5, USDCHF: 161.9e5, EURJPY: 173.3e5, GBPJPY: 207.2e5, EURGBP: 173.3e5, EURAUD: 173.3e5, US100: 25000 * 161.9};
+  const clockLots = (k, x, lev, eq) => { const st = x === 'US100' ? 0.1 : 0.01, l = Math.floor(lev * (CLOCK_FACTOR[k + '@' + x] || 1) * eq / CLOCK_LOTYEN[x] / st + 1e-9) * st; return l < st ? '—' : l.toFixed(st === 0.1 ? 1 : 2); };
   const clockStop = (k, x) => (CLOCK_FACTOR[k + '@' + x] || 1) * CLOCK_STOP[x] * (k === 'B' ? 40 / 150 : 1);      // % of the capital lost at the stop, at 1x
   // % of the capital at 1x for the symbols that are on: they trade together (summed), S one by one (the largest)
   function clockNums(card, e) {
@@ -278,13 +281,13 @@
       ${S.clockHol ? CLOCK_HOL.map(([k, l]) => `<label style="display:block;font-size:11px;color:#94a3b8;margin-top:8px">${l}<input class="ea-input" style="width:100%;margin-top:4px;font-size:16px" placeholder="2027-06-01" value="${esc((h.holidays[k] || []).join(' '))}" onchange="eaClockHol('${k}',this.value)"></label>`).join('') : ''}</div>`;
   }
   function clockSheet(card) {
-    const h = cfg().clock, k = card.clock, e = h.eas[k], v = clockNums(card, e), lv = Number(e.lev), red = '#f87171', grn = '#4ade80';
+    const h = cfg().clock, k = card.clock, e = h.eas[k], v = clockNums(card, e), lv = Number(e.lev), eq = Number(((S.dash && S.dash.status && S.dash.status[S.acc]) || {}).Equity) || 1e6, red = '#f87171', grn = '#4ade80';
     const modes = ['auto', 'signal', 'off'].map(m => `<button onclick="eaClockMode('${k}','${m}')" style="${btn};${e.mode === m ? neon(MODE[m][1], MODE[m][2]) : offBtn}">${MODE[m][0]}</button>`).join('');
     const chips = card.keys.map(([, x]) => `<button onclick="eaClockSym('${k}','${x}')" aria-pressed="${!!e.syms[x]}" style="${e.syms[x] ? neon('#4ade80', '74,222,128') : 'border:1px solid #334155;background:#0f172a;color:#94a3b8'};border-radius:999px;padding:8px 12px;font-size:12px;font-weight:700">${x}</button>`).join('');
     const opts = CLOCK_LEV.indexOf(lv) < 0 ? CLOCK_LEV.concat(lv).sort((a, b) => a - b) : CLOCK_LEV;
     const levs = opts.map(m => { const no = v.one * m > 16; return `<button ${no ? 'disabled' : `onclick="eaClockLev('${k}',${m})"`} aria-pressed="${m === lv}" style="${btn};padding:8px 2px;${m === lv ? neon('#22d3ee', '34,211,238') : offBtn}${no ? ';opacity:.3' : ''}"><div style="font-size:14px;color:${m === lv ? '#22d3ee' : '#e2e8f0'}">${m}倍</div><div style="font-size:11px;color:${red};margin-top:2px">${v.stop ? man(-v.stop * m) : '—'}</div></button>`; }).join('');
     const tile = (a, b, col) => `<div style="background:#0f172a;border:1px solid #1e293b;border-radius:8px;padding:7px 8px"><div style="font-size:10px;color:#94a3b8">${a}</div><div style="font-size:14px;font-weight:700;color:${col || '#e2e8f0'};margin-top:2px">${b}</div></div>`;
-    const bt = card.keys.filter(x => e.syms[x[1]]).map(([key, x]) => { const b = CLOCK_BT[key]; return `<tr style="border-top:1px solid #1e293b"><td style="text-align:left;padding:6px 4px">${x}</td><td>${Math.round(b[9])}回</td><td>${b[5].toFixed(0)}%</td><td>${b[7].toFixed(2)}</td><td style="color:${b[13] < 0 ? red : grn}">${man(b[13] * lv * (CLOCK_FACTOR[k + '@' + x] || 1))}</td></tr>`; }).join('');
+    const bt = card.keys.filter(x => e.syms[x[1]]).map(([key, x]) => { const b = CLOCK_BT[key]; return `<tr style="border-top:1px solid #1e293b"><td style="text-align:left;padding:6px 4px">${x}</td><td style="font-weight:700">${clockLots(k, x, lv, eq)}</td><td>${Math.round(b[9])}回</td><td>${b[5].toFixed(0)}%</td><td>${b[7].toFixed(2)}</td><td style="color:${b[13] < 0 ? red : grn}">${man(b[13] * lv * (CLOCK_FACTOR[k + '@' + x] || 1))}</td></tr>`; }).join('');
     const lab = t => `<div style="font-size:11px;color:#94a3b8;font-weight:700;margin-bottom:6px">${t}</div>`;
     return `<div onclick="if(event.target===this)eaLiveClose()" style="position:fixed;inset:0;background:rgba(2,6,23,.72);z-index:300;display:flex;align-items:flex-end">
       <div style="width:100%;max-height:85vh;overflow:auto;background:#111c31;border:1px solid #26364f;border-radius:16px 16px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px">
@@ -295,7 +298,7 @@
         <div><div style="display:flex;justify-content:space-between;align-items:baseline">${lab('ロット（資金の何倍）')}<span style="font-size:11px;color:${red}">損切り 1 回 / 資金 100 万円</span></div>
           <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px">${levs}</div></div>
         <div>${lab(`${lv}倍・資金 100 万円なら`)}<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px">${tile('損切りに当たった時', v.stop ? man(-v.stop * lv) : '—', red)}${tile('ふだんの負け', v.loss ? man(-v.loss * lv) : '—', red)}${tile('ふだんの勝ち', v.win ? man(v.win * lv) : '—', grn)}${tile('1 年の利益', v.win ? man(v.year * lv) : '—', v.year < 0 ? red : grn)}</div></div>
-        ${bt ? `<table style="width:100%;border-collapse:collapse;font-size:12px;text-align:right"><tr style="color:#94a3b8;font-size:11px"><th style="text-align:left;padding:4px">銘柄</th><th>年</th><th>勝率</th><th>PF</th><th>年の利益</th></tr>${bt}</table>` : ''}
+        ${bt ? `<table style="width:100%;border-collapse:collapse;font-size:12px;text-align:right"><tr style="color:#94a3b8;font-size:11px"><th style="text-align:left;padding:4px">銘柄</th><th>今のロット</th><th>年</th><th>勝率</th><th>PF</th><th>年の利益</th></tr>${bt}</table>` : ''}
         ${S.saving ? `<div style="font-size:11px;color:#94a3b8">${esc(S.saving)}</div>` : ''}
       </div></div>`;
   }

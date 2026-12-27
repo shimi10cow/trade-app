@@ -32,6 +32,13 @@ LATE, LATE_NQ = 180, 900                             # seconds after the time in
 STALE = 300                                          # a quote older than this = market closed: no order
 EQUITY_CAP = 0.16                                    # one order may lose at most this at its stop (10 x at 150 pips is about 10-14 %)
 HISTORY_DAYS = 230
+# ---- size check that does not trust MT5's own money figures (2026-12-27; the 2026-11-09 accident was a lot size 158 x too big)
+CONTRACT = {s: 1.0 if s == R.NQ else 100000.0 for s in R.SYMBOLS}      # units per lot on XM KIWAMI
+REF_YEN = dict(USDJPY=161.9, EURUSD=173.3, GBPUSD=207.2, AUDUSD=105.5, USDCHF=161.9, EURJPY=173.3, GBPJPY=207.2, EURGBP=173.3, EURAUD=173.3)   # yen per 1 unit of
+REF_YEN[R.NQ] = 25000 * 161.9                        # the first currency (US100: per point-lot), written by hand 2026-12: only to catch wrong orders of magnitude
+REF_BAND = (0.6, 1.7)
+TOTAL_MAX = 40.0                                     # all open clock positions together, x equity (2017-2026 at the default multiples: 37.5 at most)
+RETRY_SEC = 20
 name = lambda ea, s: f'CL{ea}@{s}'
 
 
@@ -57,7 +64,7 @@ class Clock:
         self.b, self.config, self.kind, self.state_file = broker, config, kind, state_file
         self.notify = notify or (lambda k, t: logging.info('[%s] %s', k, t)); self.record = record or (lambda a, p: None)
         self.state = load_json(state_file, {}); [self.state.setdefault(k, v) for k, v in (('done', {}), ('tickets', {}), ('tries', {}))]
-        self.T = None; self._try = None; self._plan = {}; self._cal = None; self.official = official or {}; self._said = {}; self._hver = 0
+        self.T = None; self._try = None; self._plan = {}; self._cal = None; self.official = official or {}; self._said = {}; self._hver = 0; self._sent = {}
 
     def save(self): save_json(self.state_file, self.state)
 
@@ -74,10 +81,37 @@ class Clock:
     def ea_cfg(self, ea, sym=None):
         """(mode, multiple); mode 'off' when the EA or the symbol is off or anything about the setting is unclear."""
         c = (self.clock().get('eas') or {}).get(ea) or {}; mode = c.get('mode'); sy = c.get('syms') or {}
-        try: lev = float(c.get('lev', LEV[ea]))
-        except (TypeError, ValueError): lev = 0.0
-        lev = min(max(lev, 0.0), LEV_MAX) if lev == lev else 0.0
+        v = c.get('lev'); lev = float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else 0.0      # missing or not a plain number: off, never a guess
+        if not 0 < lev <= LEV_MAX: lev = 0.0
         return (mode if mode in ('auto', 'signal') and lev > 0 and (sym is None or sy.get(sym) is True) else 'off'), lev
+
+    def yen_per_lot(self, sym, px):
+        """Value of 1 lot in yen from the contract size and the traded pairs' own quotes (not from MT5's profit calculation)."""
+        def mid(x):
+            b, a = self.b.quote(x)
+            if not (b and a and b > 0 and a > 0): raise OrderBlocked(f'{x} の相場が取れず、ロットを検算できない')
+            return (a + b) / 2
+        q = 'USD' if sym == R.NQ else sym[3:]; uj = mid('USDJPY')
+        fx = 1.0 if q == 'JPY' else uj if q == 'USD' else uj / mid('USDCHF') if q == 'CHF' else uj * mid(q + 'USD')
+        return CONTRACT[sym] * px * fx
+
+    def check_size(self, sym, lots, px, lev, one, acc):
+        """Raises OrderBlocked unless the order really is at most `lev` x the equity by an independent calculation. Returns the real multiple."""
+        if str(acc.get('currency', 'JPY')) != 'JPY': raise OrderBlocked(f'口座の通貨が円ではない（{acc.get("currency")}）')
+        eq, bal = float(acc['equity']), float(acc['balance'])
+        if not (eq > 0 and bal > 0 and 0.3 < eq / bal < 3): raise OrderBlocked(f'有効証拠金 {eq:,.0f} と残高 {bal:,.0f} が離れすぎている')
+        m = getattr(self.b, 'mt5', None)
+        if m is not None:
+            cs = float(m.symbol_info(self.b.name(sym)).trade_contract_size)
+            if cs != CONTRACT[sym]: raise OrderBlocked(f'1 ロットの大きさが想定と違う（MT5 {cs:g}、想定 {CONTRACT[sym]:g}）')
+        v = self.yen_per_lot(sym, px); ref = CONTRACT[sym] * REF_YEN[sym]
+        if not REF_BAND[0] < v / ref < REF_BAND[1]: raise OrderBlocked(f'1 ロットの金額 {v:,.0f} 円が目安 {ref:,.0f} 円と合わない')
+        if not 0.93 < one / v < 1.07: raise OrderBlocked(f'1 ロットの金額が 2 通りで合わない（MT5 {one:,.0f} 円、検算 {v:,.0f} 円）')
+        real = lots * v / eq
+        if not 0 < real <= min(lev * 1.03, LEV_MAX * 1.03): raise OrderBlocked(f'ロットが大きすぎる（設定 {lev:g} 倍、検算 {real:.1f} 倍）')
+        held = sum(p.volume * self.yen_per_lot(p.symbol, p.price_open) for p in self.b.positions(set(KEY_OF), strict=True)) / eq
+        if held + real > TOTAL_MAX: raise OrderBlocked(f'クロックの合計が資金の {held + real:.0f} 倍になる（上限 {TOTAL_MAX:.0f} 倍）')
+        return real
 
     def equity(self):
         eq = float(self.b.account()['equity']); self.state['peak'] = max(float(self.state.get('peak') or 0), eq); return eq
@@ -148,6 +182,7 @@ class Clock:
     def try_enter(self, o, now):
         done = self.state['done']
         if o.id in done: return
+        if (now - self._sent.get(o.id, now - pd.Timedelta(days=1))).total_seconds() < RETRY_SEC: return   # give MT5 time to show a position before trying again
         late = (now - o.start).total_seconds(); mode, lev = self.ea_cfg(o.ea, o.symbol)
         if late > (LATE_NQ if o.symbol == R.NQ else LATE):
             done[o.id] = str(now.date()); return
@@ -156,7 +191,8 @@ class Clock:
         try:
             q = self.b.server_now(o.symbol); age = (now - to_utc([q])[0]).total_seconds() if q is not None else 1e9
             if not age < STALE: return                                                           # market closed: wait inside the window
-            if any(p.comment == cm for p in self.b.positions({MAGIC[o.ea, o.symbol]}, strict=True)): done[o.id] = str(now.date()); return
+            if any(p.comment == cm or abs((now - to_utc([p.time])[0]).total_seconds()) < 1200 for p in self.b.positions({MAGIC[o.ea, o.symbol]}, strict=True)):
+                done[o.id] = str(now.date()); return                                                 # already in: never a second order
             bid, ask = self.b.quote(o.symbol); px = ask if o.side == 1 else bid; sp = self.b.spec(o.symbol)
             dist = px * SL_NQ if o.symbol == R.NQ else (SL_PIPS_B if o.ea == 'B' else SL_PIPS) * R.pip(o.symbol); sl = px - o.side * dist
             eq = self.equity(); lev *= FACTOR.get((o.ea, o.symbol), 1.0)
@@ -174,9 +210,13 @@ class Clock:
         if mode == 'signal':
             done[o.id] = str(now.date()); self.record('eaSignal', dict(rec, status='シグナルのみ'))
             self.notify('signal', f'クロック シグナル {key} {side_j} {px:.5g}（決済 {jst(o.end)[5:16]}）'); return
+        try: real = self.check_size(o.symbol, lots, px, lev, one, self.b.account())
+        except Exception as ex:
+            done[o.id] = str(now.date()); self.notify('error', f'クロック 注文を止めました {key} {side_j} {lots:g}lot：{ex}')
+            self.record('eaSignal', dict(rec, status=f'注文を止めた：{ex}'[:200])); return
         tries = self.state['tries'][o.id] = self.state['tries'].get(o.id, 0) + 1
         if tries >= 3: done[o.id] = str(now.date()); self.state['tries'].pop(o.id)
-        self.save()
+        self.save(); self._sent[o.id] = now
         try: r = self.b.open(o.symbol, o.side, lots, sl, None, MAGIC[o.ea, o.symbol], cm, max_loss=risk, equity_cap=EQUITY_CAP)
         except OrderBlocked as ex:
             done[o.id] = str(now.date()); self.save(); self.notify('error', f'クロック 注文を止めました {key} {side_j} {lots}lot：{ex}')
@@ -185,8 +225,19 @@ class Clock:
             self.save(); self.say(now, o.id + 'x', 'error', f'クロック {key} {side_j}：注文が通りません（{ex}）'); return
         done[o.id] = str(now.date()); self.state['tries'].pop(o.id, None)
         self.state['tickets'][str(r['ticket'])] = dict(key=key, end=str(o.end), risk_jpy=risk, sym=o.symbol, side=o.side); self.save()
-        self.notify('entry', f'クロック エントリー {key} {side_j} {r["price"]:.5g} {r["volume"]}lot 損切り {sl:.5g}（決済 {jst(o.end)[5:16]}）')
+        self.notify('entry', f'クロック エントリー {key} {side_j} {r["price"]:.5g} {r["volume"]}lot（資金の {real:.1f} 倍・設定 {lev:g} 倍、損切りで −{risk:,.0f} 円）損切り {sl:.5g} 決済 {jst(o.end)[5:16]}')
+        self.after_fill(r, lots, key)
         self.record('eaTradeOpen', dict(rec, ticket=r['ticket'], fill=r['price'], lots=r['volume'], entry_time=jst(now)))
+
+    def after_fill(self, r, lots, key):
+        """The position MT5 really holds must not be larger than the order: otherwise close it at once."""
+        try: ps = [p for p in self.b.positions(set(KEY_OF), strict=True) if p.ticket == r['ticket']]
+        except Exception as ex: self.notify('error', f'クロック {key}：入ったロットを確かめられません（{ex}）。MT5 を見てください'); return
+        for p in ps:
+            if p.volume > lots * 1.001:
+                self.notify('error', f'クロック {key}：注文 {lots:g}lot に対して {p.volume:g}lot 入ったので、すぐ決済します')
+                try: self.b.close(p, 'CL size error')
+                except Exception as ex: self.notify('error', f'クロック {key}：決済が通りません（{ex}）。手で決済してください')
 
     # ---- exits
     def end_of(self, p, now):

@@ -55,6 +55,11 @@ class Sim(PaperBroker):
         x = self.B[sym]; i = self.E[sym].searchsorted(self.utc - pd.Timedelta(minutes=15), side='right'); j = self.E[sym].searchsorted(self.utc - pd.Timedelta(days=days)); x = x.iloc[j:i]
         return pd.DataFrame(dict(t=x.index.tz_convert('Europe/Athens').tz_localize(None), o=x.open.values, h=x.high.values, l=x.low.values, c=x.close.values))
 
+    def spec(self, s):              # tick value from the quotes of the moment
+        p, q = self.specs[s], 'USD' if s == 'US100' else s[3:]; uj = self.last_close('USDJPY')
+        fx = 1.0 if q == 'JPY' else uj if q == 'USD' else uj / self.last_close('USDCHF') if q == 'CHF' else uj * self.last_close(q + 'USD')
+        return SymbolSpec(p.volume_min, p.volume_step, p.volume_max, p.tick_size, p.tick_size * (1 if s == 'US100' else 100000) * fx)
+
     def _i(self, s): return self.E[s].searchsorted(self.utc, side='right') - 1
     def last_close(self, s): return float(self.B[s].open.iloc[self._i(s)])
     def quote(self, s): p = self.last_close(s); return p, p
@@ -144,11 +149,14 @@ def test_mt5():
     cfg = dict(running=True, clock=dict(eas={k: dict(mode='auto', lev=v, syms={s: True for s in R.EAS[k]}) for k, v in LEV.items()})); notes = []; f = tempfile.mktemp()
     h = Clock(b, lambda: cfg, f, 'demo', lambda k, t: notes.append((k, t)), None)
     end = now + pd.Timedelta(hours=2); mk = lambda ea, s, side=1, st=now: R.Order(ea, s, side, st, end, now.date())
+    cap, M.TOTAL_MAX = M.TOTAL_MAX, 1e9                                                                      # all 43 at once never happens: cap tested below
     for ea, s in M.KEYS: h.try_enter(mk(ea, s), now); h.try_enter(mk(ea, s), now)                       # twice: only one order
     er = [x for x in notes if x[0] in ('error', 'signal')]; assert not er, er; assert len(m.pos) == len(M.KEYS) == len({p.magic for p in m.pos}); assert all(len(p.comment) <= 31 and p.sl > 0 for p in m.pos)
     for p in m.pos:
         ea, s = M.KEY_OF[p.magic]; want = LEV[ea] * M.FACTOR.get((ea, s), 1); base = p.price_open * m.sym[p.symbol].trade_contract_size * m.fx(p.symbol) * p.volume / 1e6
         assert want * .75 <= base <= want + 1e-9, (ea, s, want, base)
+    M.TOTAL_MAX = cap; k = m.n; h.state['done'] = {}; h._sent = {}; keep = m.pos; m.pos = [p for p in keep if p.magic != M.MAGIC['A', 'USDJPY']]; h.try_enter(mk('A', 'USDJPY'), now)
+    assert m.n == k and '上限' in notes[-1][1]; m.pos = keep                                                 # the total of all clock positions is capped
     h.exits(end - pd.Timedelta(seconds=1)); assert len(m.pos) == len(M.KEYS)
     cfg['running'] = False; os.remove(f); h = Clock(b, lambda: cfg, f, 'demo', lambda k, t: notes.append((k, t)), None)
     h.exits(end); assert not m.pos                                       # stopped and the state file lost: still closed on time
