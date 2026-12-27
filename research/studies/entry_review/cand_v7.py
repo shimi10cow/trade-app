@@ -146,7 +146,7 @@ def tl_conf(r,v):
             _CONF[key]=ok
     return _CONF[key]
 CONFTF=int(os.environ.get('CONFTF','0')); CM=float(os.environ.get('CM','0')); TLAGE=float(os.environ.get('TLAGE','0')); TLRUN=float(os.environ.get('TLRUN','0')); TLAWAY=float(os.environ.get('TLAWAY','0')); CONFLO=int(os.environ.get('CONFLO','0')); TLAFTER=int(os.environ.get('TLAFTER','0'))
-DBN=int(os.environ.get('DBN','0')); DBREV=int(os.environ.get('DBREV','0'))
+DBN=int(os.environ.get('DBN','0')); DBREV=int(os.environ.get('DBREV','0')); DBDAYS=float(os.environ.get('DBDAYS','30'))
 def dbneck(v,t):
     """12/27 the neck of an H4 double bottom (buy; top for sell), exactly as mt5_ea/live/eas/dsc.py's W scene (user: 「前に決めたやつでやれ」):
     two consecutive H4 lows 6..60 H4 bars apart, the 2nd 0..0.5 ATR above the 1st (切り上げ), the neck = the highest H4 high between them,
@@ -180,7 +180,7 @@ def dbneck(v,t):
         for k in range(kb+1,min(kb+31,j+1)):
             if v*Hc[k]<ext: break
             if v*Hc[k]>neck: born=k; break
-        if born is None or t-HJ[born]>30*1440: continue
+        if born is None or t-HJ[born]>DBDAYS*1440: continue   # 12/27 DBDAYS (default 30): days the neck can be used after the break
         nk=v*neck
         if (v*(Hc[born:j+1]-nk)<-0.3*A4[j]).any(): continue
         if all(abs(nk-q)>0.3*A4[j] for q,_ in out): out.append((float(nk),'ダブルボトムのネック'+(f'|r{rise:.1f}|d{d2:.2f}|{int(HJ[ka])}|{int(HJ[kb])}' if DBN>=3 else '')))
