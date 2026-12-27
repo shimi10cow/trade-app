@@ -268,7 +268,7 @@ def trig5(v,t0,tmax,lv,a4):
     Buy: in the M15 zigzag (ZZ*ATR4) since 24 h before the touch, the 戻り高値 is the last fixed high before the latest low.
     Enter when an M15 close goes above it by TMG, the first time since it formed (closes before that within TMG do not count).
     Two lows within 0.3 ATR4 around it = double bottom. Sell is the mirror. The M15 correction TL wait of TRIG=6 is kept."""
-    i0,i1=MJ.searchsorted(t0,'right'),MJ.searchsorted(tmax,'right'); a=max(0,MJ.searchsorted(t0-24*60))
+    i0,i1=MJ.searchsorted(t0,'left' if TRIGSAME else 'right'),MJ.searchsorted(tmax,'right'); a=max(0,MJ.searchsorted(t0-24*60))   # 12/27 TRIGSAME=1: the touch bar itself may be the neck break
     C=[r for r in CT['M15'] if (r[5]-r[3])*v<0 and r[2]>=t0-2*1440 and r[7] and t0-4*60<r[7]<=tmax]
     tlb=min((r[7] for r in C),default=None)
     has=[r for r in CT['M15'] if (r[5]-r[3])*v<0 and r[2]>=t0-2*1440 and r[0]<=tmax]
@@ -381,7 +381,7 @@ def episodes(viewf,name,a,b):
         for v in (1,-1):
             if t<v_end[v] or (VIEW not in('any','rule2') and viewf(name,t) not in (v,2)) or (VIEW=='rule2' and not _ok2(v,t)): continue   # 12/25: VIEW=any = no view gate, both sides
             a4=A4[HJ.searchsorted(t,'right')-1]; x=(Ml if v>0 else Mh)[i-3:i+1]; x=x.min() if v>0 else x.max()
-            hit=[(p,k) for p,k in levels(v,t) if -0.3*a4<=v*(x-p)<=0.3*a4]
+            hit=[(p,k) for p,k in levels(v,t) if -0.3*a4<=v*(x-p)<=TOUCHTOL*a4]   # 12/27 TOUCHTOL (default 0.3): how far short of the level (buy: above it) still counts as a touch
             if not hit: continue
             hp=[r for r in P4[:PK['H4'].searchsorted(t,'right')] if r[1]==v]; leg=hp[-1][0] if hp else -1
             hit=[(p,k) for p,k in hit if (v,leg,k,round(p/(0.3*a4))) not in USED]
@@ -402,7 +402,7 @@ def episodes(viewf,name,a,b):
             E.append(e)
             if not (TRIG==7 and e['trig']=='時間切れ'): v_end[v]=te+60   # 12/25: a touch that never triggered does not block the next touch for 2 days
     return E
-NEWEP=int(os.environ.get('NEWEP','0')); E1FIRST=int(os.environ.get('E1FIRST','0')); FIRST={}; SKIP=[]; WHY=['']; E1DIAG=int(os.environ.get('E1DIAG','0')); TOUCH15=int(os.environ.get('TOUCH15','0')); LOG=[]
+NEWEP=int(os.environ.get('NEWEP','0')); E1FIRST=int(os.environ.get('E1FIRST','0')); FIRST={}; SKIP=[]; WHY=['']; E1DIAG=int(os.environ.get('E1DIAG','0')); TOUCH15=int(os.environ.get('TOUCH15','0')); TRIGSAME=int(os.environ.get('TRIGSAME','0')); TOUCHTOL=float(os.environ.get('TOUCHTOL','0.3')); LOG=[]
 E_=[]; USED.clear()
 VIEW=os.environ.get('VIEW','u')
 if VIEW=='any': pass   # 12/25: u = your view (from marks), h4 = the H4 Dow, v1 = view_v1.json (H4 Dow + waits)
