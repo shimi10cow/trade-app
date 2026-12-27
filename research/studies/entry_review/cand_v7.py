@@ -135,9 +135,17 @@ def tl_conf(r,v):
             k0=J.searchsorted(r[4]+_BLM[tf_])+1; ok=10**12
             for k in range(k0,len(J)):
                 if v*(Cc[k]-hi)>CM*A4[HJ.searchsorted(int(J[k]),'right')-1]: ok=int(J[k]); break
+            if CONFLO:   # 12/27 (user: 「一つ下の時間足の終値が超えてるんやったら、ヒゲで戻ってきたとしても、そのトレンドラインは効いたことにしよう」 案4):
+                # a close of the next lower TF beyond that high (by CM ATR4) also confirms the line; the earlier of the two counts
+                lo={'H1':(MJ,Mc),'H4':(H1J,H1c),'D1':(HJ,Hc)}.get(tf_)
+                if lo:
+                    LJ,LC=lo; j0=LJ.searchsorted(r[4]+_BLM[tf_],'right'); jj=np.arange(j0,len(LJ))
+                    a4l=A4[np.clip(HJ.searchsorted(LJ[j0:],'right')-1,0,len(A4)-1)]
+                    w=np.nonzero(v*(LC[j0:]-hi)>CM*a4l)[0]
+                    if len(w): ok=min(ok,int(LJ[j0+w[0]]))
             _CONF[key]=ok
     return _CONF[key]
-CONFTF=int(os.environ.get('CONFTF','0')); CM=float(os.environ.get('CM','0')); TLAGE=float(os.environ.get('TLAGE','0')); TLRUN=float(os.environ.get('TLRUN','0')); TLAWAY=float(os.environ.get('TLAWAY','0'))
+CONFTF=int(os.environ.get('CONFTF','0')); CM=float(os.environ.get('CM','0')); TLAGE=float(os.environ.get('TLAGE','0')); TLRUN=float(os.environ.get('TLRUN','0')); TLAWAY=float(os.environ.get('TLAWAY','0')); CONFLO=int(os.environ.get('CONFLO','0')); TLAFTER=int(os.environ.get('TLAFTER','0'))
 def grounds(v,t,x,a4):
     """the grounds touched at t (within 0.3 ATR4 of the pullback extreme x), each with what is needed to check it later"""
     out=[]
@@ -149,7 +157,7 @@ def grounds(v,t,x,a4):
         for r in PT[tf]:
             if r[6]==v and r[0]<=t<r[1] and (not r[7] or r[7]>t) and -0.3*a4<=v*(x-lv_at(r,t))<=0.3*a4:
                 if R2 and nbreaks(r,t,tf,v)>=2: continue
-                if FX>=2 and tl_conf(r,v)>t: continue
+                if FX>=2 and tl_conf(r,v)>(t-4*15 if TLAFTER else t): continue   # 12/27 TLAFTER (user: 「確定しました。その後、確定した線にぶつかって抵抗を受けて、M15 が出たらエントリー」): the 4 M15 bars of the touch all after the confirmation
                 if TLAGE>0:   # 12/27 L1 (user: 「トレンドが走った後の古い線は使わない」; 三角保ち合いの線・近い2点の線を後で使う): age = bars from the 2nd point to now / bars between the points
                     J_=_TFJ[tf]; ia,ib,it=J_.searchsorted(r[2]),J_.searchsorted(r[4]),J_.searchsorted(t,'right')-1
                     if (it-ib)/max(1,ib-ia)>TLAGE: continue
