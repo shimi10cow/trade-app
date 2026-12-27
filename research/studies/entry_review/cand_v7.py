@@ -322,7 +322,9 @@ _lv=base
 yrs=sum((b-a)/525600 for _,a,b in WIN)
 def _accept(e):
     """all the rules that come after the trigger (12/25): the pullback's correction TLs, the stage rules, grounds still holding at the entry"""
-    if not (ct_ok(e['v'],e['te'],'H4',e['t0']) and ct_ok(e['v'],e['te'],'H1',e['t0'])): return False
+    WHY[0]=''   # 12/27 E1: why the first M15 turn was not taken (shown on the review page)
+    if not ct_ok(e['v'],e['te'],'H4',e['t0']): WHY[0]='4H の調整TL がまだ割れていない'; return False
+    if not ct_ok(e['v'],e['te'],'H1',e['t0']): WHY[0]='1時間の調整TL がまだ割れていない'; return False
     if BR and BRF and not (stage(e['v'],e['t0'])!='伸び切り' or h4ct_broken(e['v'],e['t0'],e['te'])): return False
     if int(os.environ.get('WPT','0'))==2:   # 12/25 H4 の波 #7: count the waves from the first point of the unbroken H4 propulsion TL; 5th wave or later (WPN pullbacks) = too late
         _WPT_ON[0]=True; n2=npull(e['v'],e['t0']); _WPT_ON[0]=False
@@ -352,7 +354,7 @@ def _accept(e):
     if FX:
         v=e['v']; i=MJ.searchsorted(e['t0'],'right')-1; x=(Ml if v>0 else Mh)[i-3:i+1]; x=float(x.min() if v>0 else x.max())
         G=grounds(v,e['t0'],x,e['a4']); e['g']=[g for g in G if alive_at(g,v,e['t0'],e['te'])]
-        if not e['g']: return False
+        if not e['g']: WHY[0]='触れた所（'+e['line']+'）が、この時はまだ根拠に使えない'; return False
         e['line']='・'.join(sorted(set(g[1] for g in e['g'])))
         if FX>=3 and not (stage(v,e['t0'])=='初め' or any(g[0]=='hz' for g in e['g'])): return False
         if H1ONLY and all(g[1]=='推進TL H1' for g in e['g']): return False   # 12/25 7b C4・D4: an H1 propulsion TL alone is too weak
@@ -384,7 +386,7 @@ def episodes(viewf,name,a,b):
             hp=[r for r in P4[:PK['H4'].searchsorted(t,'right')] if r[1]==v]; leg=hp[-1][0] if hp else -1
             hit=[(p,k) for p,k in hit if (v,leg,k,round(p/(0.3*a4))) not in USED]
             if not hit: continue
-            if E1FIRST and (v,leg) in FIRST: SKIP.append(dict(v=v,t0=t,first_t0=FIRST[(v,leg)][0],first_te=FIRST[(v,leg)][1],first_trig=FIRST[(v,leg)][2])); continue   # 12/27 E1FIRST=1 (user: 「15分転換で入るのは固定。その時に入れないならスルー。後の転換で追撃しない」):
+            if E1FIRST and (v,leg) in FIRST: SKIP.append(dict(v=v,t0=t,first_t0=FIRST[(v,leg)][0],first_te=FIRST[(v,leg)][1],first_trig=FIRST[(v,leg)][2],why=(FIRST[(v,leg)][3] if len(FIRST[(v,leg)])>3 else ''))); continue   # 12/27 E1FIRST=1 (user: 「15分転換で入るのは固定。その時に入れないならスルー。後の転換で追撃しない」):
             # only the first M15 turn in a pullback (the same H4 leg) is judged; after it (entered or not) no later turn in that pullback is used
             lv,k=hit[0]
             for p,kk in hit: USED.add((v,leg,kk,round(p/(0.3*a4))))
@@ -392,11 +394,13 @@ def episodes(viewf,name,a,b):
             if E1FIRST and r and r[1] not in ('失敗','時間切れ'): FIRST[(v,leg)]=(t,r[0],r[1])
             te=r[0] if r else t+2*1440
             e=dict(v=v,t0=t,te=te,trig=(r[1] if r else '時間切れ'),line='・'.join(sorted(set(k for _,k in hit))),a4=a4)
-            if e['trig'] not in('失敗','時間切れ') and NEWEP and not _accept(e): continue
+            if e['trig'] not in('失敗','時間切れ') and NEWEP and not _accept(e):
+                if E1FIRST and FIRST.get((v,leg),(0,0))[1]==te: FIRST[(v,leg)]=FIRST[(v,leg)][:3]+(WHY[0] or 'ほかの条件',)
+                continue
             E.append(e)
             if not (TRIG==7 and e['trig']=='時間切れ'): v_end[v]=te+60   # 12/25: a touch that never triggered does not block the next touch for 2 days
     return E
-NEWEP=int(os.environ.get('NEWEP','0')); E1FIRST=int(os.environ.get('E1FIRST','0')); FIRST={}; SKIP=[]
+NEWEP=int(os.environ.get('NEWEP','0')); E1FIRST=int(os.environ.get('E1FIRST','0')); FIRST={}; SKIP=[]; WHY=['']
 E_=[]; USED.clear()
 VIEW=os.environ.get('VIEW','u')
 if VIEW=='any': pass   # 12/25: u = your view (from marks), h4 = the H4 Dow, v1 = view_v1.json (H4 Dow + waits)
