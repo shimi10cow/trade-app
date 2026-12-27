@@ -129,7 +129,15 @@ def tl_conf(r,v):
         if v>0: hi=Mh[i0:i1].max(); w=np.nonzero(Mc[i1:]>hi)[0]
         else: hi=Ml[i0:i1].min(); w=np.nonzero(Mc[i1:]<hi)[0]
         _CONF[key]=int(MJ[i1+w[0]]) if len(w) else 10**12
+        if CONFTF:   # 12/27 (user: 「高値更新したらその点で引いていいとしてるけど、実体ベースで少なくとも抜けてこないときつい。そこからレンジを組むパターンもある。
+            # 実体ベースである程度抜けてくるのが大事」): the close of the line's own TF must go beyond that high by CM ATR4 (M15 closes no longer count)
+            tf_=_TFOF.get(id(r),'H4'); J,Cc={'H1':(H1J,H1c),'H4':(HJ,Hc),'D1':(DJ,Dc),'M15':(MJ,Mc)}[tf_]
+            k0=J.searchsorted(r[4]+_BLM[tf_])+1; ok=10**12
+            for k in range(k0,len(J)):
+                if v*(Cc[k]-hi)>CM*A4[HJ.searchsorted(int(J[k]),'right')-1]: ok=int(J[k]); break
+            _CONF[key]=ok
     return _CONF[key]
+CONFTF=int(os.environ.get('CONFTF','0')); CM=float(os.environ.get('CM','0'))
 def grounds(v,t,x,a4):
     """the grounds touched at t (within 0.3 ATR4 of the pullback extreme x), each with what is needed to check it later"""
     out=[]
