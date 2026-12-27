@@ -33,6 +33,6 @@ for i, pk in enumerate(json.load(open(f'{ER}/results/db_pick' + os.environ.get('
                  dict(k='形', c=[dict(t=f"前の動き {pk['r']:.1f} ATR・2 つ目の{'安値' if v > 0 else '高値'}は 1 つ目より {abs(pk['d']):.2f} ATR {'上' if pk['d'] >= 0 else '下（ヒゲ）'}" + ('' if v > 0 else '（売りは上下逆）'), s='g')]),
                  dict(k='根拠', c=[dict(t=e['line'], s='g')])]
     it['ln']['tf'] = 'H4'
-    it['id'] = f"EURUSD-DB{'2' if os.environ.get('N50') else ''}-{pd.Timestamp(int(e['te']) * 60, unit='s').strftime('%Y-%m-%d-%H%M')}"; it['q'] = it['text'] = it['kind'] = pk['g']
+    it['id'] = f"EURUSD-DB{os.environ.get('DBTAG', '2') if os.environ.get('N50') else ''}-{pd.Timestamp(int(e['te']) * 60, unit='s').strftime('%Y-%m-%d-%H%M')}"; it['q'] = it['text'] = it['kind'] = pk['g']
     out.append(it)
 json.dump(out, open(f'{ER}/results/chk_db' + os.environ.get('N50', '') + '_20261227.json', 'w'), ensure_ascii=False); print('出す', len(out))
