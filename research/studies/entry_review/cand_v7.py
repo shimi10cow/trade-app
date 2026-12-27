@@ -137,7 +137,7 @@ def tl_conf(r,v):
                 if v*(Cc[k]-hi)>CM*A4[HJ.searchsorted(int(J[k]),'right')-1]: ok=int(J[k]); break
             _CONF[key]=ok
     return _CONF[key]
-CONFTF=int(os.environ.get('CONFTF','0')); CM=float(os.environ.get('CM','0')); TLAGE=float(os.environ.get('TLAGE','0')); TLRUN=float(os.environ.get('TLRUN','0'))
+CONFTF=int(os.environ.get('CONFTF','0')); CM=float(os.environ.get('CM','0')); TLAGE=float(os.environ.get('TLAGE','0')); TLRUN=float(os.environ.get('TLRUN','0')); TLAWAY=float(os.environ.get('TLAWAY','0'))
 def grounds(v,t,x,a4):
     """the grounds touched at t (within 0.3 ATR4 of the pullback extreme x), each with what is needed to check it later"""
     out=[]
@@ -162,6 +162,16 @@ def grounds(v,t,x,a4):
                         if it>ib:
                             leg=hy[ia:ib+1].max()-v*r[3]; run=hy[ib:it].max()-v*r[5]
                             if leg>0 and run/leg>TLRUN: continue
+                if TLAWAY>0:   # 12/27 WH7 (user: 「TL が効いているとは、TL が引けた後に反発すること」18-11-16・23-05-17): after the line is drawn (r[0]) and before
+                    # this touch, a bar of the line's TF must have gone TLAWAY ATR4 away from the line on the entry side; a touch on the very pullback that made the 2nd point is no ground
+                    tfb={'H1':(H1J,H1h,H1l),'H4':(_H4J,H4h,H4l),'D1':(_DJ2,Dh,Dl)}.get(tf)
+                    if tfb:
+                        J_,hh,ll=tfb; k0,k1=J_.searchsorted(r[0],'right'),J_.searchsorted(t-4*15,'right')   # bars that ended after the line appeared, before the 4 M15 bars of this touch
+                        if k1<=k0: continue
+                        ia,ib=J_.searchsorted(r[2]+_BLM[tf]),J_.searchsorted(r[4]+_BLM[tf]); kk=np.arange(k0,k1)
+                        lvk=r[3]+(r[5]-r[3])*(kk-ia)/max(1,ib-ia) if ib>ia else np.full(len(kk),r[5])
+                        dep=(hh[k0:k1]-lvk) if v>0 else (lvk-ll[k0:k1])
+                        if not (dep>=TLAWAY*a4).any(): continue
                 out.append(('tl','推進TL '+tf,None,r))
     return out
 def alive_at(g,v,t0,te):
