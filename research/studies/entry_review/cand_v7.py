@@ -473,7 +473,7 @@ elif VIEW=='h4x':
 else:
     def _vf(n,t): return uview(t)
 for name,a,b in WIN: E_+=episodes(_vf,name,a,b)
-ent=[e for e in E_ if e['trig'] not in('失敗','時間切れ') and ct_ok(e['v'],e['te'],'H4',e['t0']) and ct_ok(e['v'],e['te'],'H1',e['t0'])]
+ent=[e for e in E_ if e['trig'] not in('失敗','時間切れ') and ct_ok(e['v'],e['te'],'H4',e['t0']) and ct_ok(e['v'],e['te'],'H1',e['t0'],*((e['a4'],) if CTM15>=0 else ()))]
 if BR and BRF: ent=[e for e in ent if stage(e['v'],e['t0'])!='伸び切り' or h4ct_broken(e['v'],e['t0'],e['te'])]
 if FX:
     def _ok(e):
@@ -627,7 +627,7 @@ if os.environ.get('TDIAG'):
         m=[e for e in E_ if e['v']==s and e['t0']-4*60<=o['t1']<=e['te']+8*60]
         if not m: continue
         e=min(m,key=lambda e:abs(e['t0']-o['t1']))
-        ok=e['trig'] not in('失敗','時間切れ') and ct_ok(e['v'],e['te'],'H4',e['t0']) and ct_ok(e['v'],e['te'],'H1',e['t0'])
+        ok=e['trig'] not in('失敗','時間切れ') and ct_ok(e['v'],e['te'],'H4',e['t0']) and ct_ok(e['v'],e['te'],'H1',e['t0'],*((e['a4'],) if CTM15>=0 else ()))
         if ok: continue
         C=[r for r in CT['M15'] if (r[5]-r[3])*s<0 and r[2]>=e['t0']-2*1440 and r[7] and e['t0']-4*60<r[7]<=e['t0']+2*1440]
         C2=[r for r in CT['M15'] if (r[5]-r[3])*s<0 and r[7] and e['t0']-4*60<r[7]<=e['t0']+2*1440]
