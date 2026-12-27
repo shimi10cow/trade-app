@@ -320,11 +320,27 @@ if TRIG==7: trig=trig5
 
 _lv=base
 yrs=sum((b-a)/525600 for _,a,b in WIN)
+CTM15=float(os.environ.get('CTM15','-1'))
+if CTM15>=0:   # 12/27 (user: 「推進TL と調整TL の割れの定義を変えよう。調整TL、特に 1時間は、実体で明確に抜けてきたらエントリーしてもいい。その足と同時に 15 分足の転換も起きていれば」):
+    # the H1 correction TL also counts as broken once an M15 bar closes CTM15 ATR4 or more beyond it (after its 2nd point). The 4H one and every propulsion TL keep the old break (a whole body of that TF's bar).
+    _ct_ok0=ct_ok
+    def ct_ok(v,t,tf,t0=None,a4=None):
+        if tf!='H1' or a4 is None: return _ct_ok0(v,t,tf,t0)
+        J=_TFJ['H1']
+        for r in CT['H1']:
+            if not (r[6]==v and r[0]<=t<r[1] and (not r[7] or r[7]>t) and (not REC or t0 is None or r[2]>=t0-BACK['H1'])): continue
+            i0,i1=MJ.searchsorted(r[4]+60,'right'),MJ.searchsorted(t,'right')
+            if i1<=i0: return False
+            if LVFIX: a,b=J.searchsorted(r[2]+_BLM['H1']),J.searchsorted(r[4]+_BLM['H1'])
+            else: a,b=J.searchsorted(r[2],'right')-1,J.searchsorted(r[4],'right')-1
+            k=J.searchsorted(MJ[i0:i1],'right')-1; lv=r[3]+(r[5]-r[3])*(k-a)/max(1,b-a) if b>a else r[5]
+            if not (v*(Mc[i0:i1]-lv)>=CTM15*a4).any(): return False
+        return True
 def _accept(e):
     """all the rules that come after the trigger (12/25): the pullback's correction TLs, the stage rules, grounds still holding at the entry"""
     WHY[0]=''   # 12/27 E1: why the first M15 turn was not taken (shown on the review page)
     if not ct_ok(e['v'],e['te'],'H4',e['t0']): WHY[0]='4H の調整TL がまだ割れていない'; return False
-    if not ct_ok(e['v'],e['te'],'H1',e['t0']): WHY[0]='1時間の調整TL がまだ割れていない'; return False
+    if not ct_ok(e['v'],e['te'],'H1',e['t0'],*((e['a4'],) if CTM15>=0 else ())): WHY[0]='1時間の調整TL がまだ割れていない'; return False
     if BR and BRF and not (stage(e['v'],e['t0'])!='伸び切り' or h4ct_broken(e['v'],e['t0'],e['te'])): return False
     if int(os.environ.get('WPT','0'))==2:   # 12/25 H4 の波 #7: count the waves from the first point of the unbroken H4 propulsion TL; 5th wave or later (WPN pullbacks) = too late
         _WPT_ON[0]=True; n2=npull(e['v'],e['t0']); _WPT_ON[0]=False
