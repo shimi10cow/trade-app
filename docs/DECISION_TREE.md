@@ -809,4 +809,5 @@
   - 結果（wide_tlc、`results/wide_tlc_vs_ld.txt`）：2114 → 1914 件、2R 32% → 33%（偶 34・奇 31）。消えた 201 件は全部「推進TL だけ」の入りで 2R 27%。増えた 1 件。18 件は推進TL が根拠から外れ、水平線などの根拠で残った。18-11-16・23-05-17 は消えた。
   - ここに 1時間 7 波から先の切り：149 件（25%）が消え、残り 1765 件 33%（偶 35・奇 32）。
   - 表を作り直した：`results/wave_ownopp_wide_tlc.md`・`wave_target_wide_tlc.md`・`wave_ground_wide_tlc.md`。以後はこれを使う。
+- **12/27 あなた「OK、両方標準にしてください」** → CONFLO=1・TLAFTER=1 を STD_ENV.sh と runwide.sh に入れた。1時間 n≥7 の切りは `wavecls/stdcut.py`（labels から）。今の基準は wide_tlc/wide_std.json（1765 件、33%）。EA・アプリは変えていない。
 
