@@ -42,7 +42,9 @@ def app_refs():
     exp = json.loads(re.search(r'const EAL_EXP_ = (\{.*?\});', gs, re.S).group(1))
     fam_bt = json.loads(re.search(r'const FAM_BT = (\{.*?\});', js, re.S).group(1))
     mk = re.search(r'const MC_KEYS = (\[.*?\]);', js, re.S); mm = re.search(r'const MC_MONTHS = (\[.*?\]);\n', js, re.S)
-    return dict(fam=fam, fams=code, bt=bt, exp=exp, fam_bt=fam_bt, mc_keys=json.loads(mk.group(1)) if mk else [], mc_months=json.loads(mm.group(1)) if mm else [])
+    keys = json.loads(mk.group(1)) if mk else []; nt = sum(not k.startswith('CL') for k in keys)          # the clock EAs come last: not in this report
+    months = [[v for i in range(0, len(m), 2) if m[i] < nt for v in m[i:i + 2]] for m in (json.loads(mm.group(1)) if mm else [])]
+    return dict(fam=fam, fams=code, bt=bt, exp=exp, fam_bt=fam_bt, mc_keys=keys[:nt], mc_months=months)
 
 
 # ---------------------------------------------------------------- data sources
