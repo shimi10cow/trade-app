@@ -373,6 +373,14 @@ def _accept(e):
         G=grounds(v,e['t0'],x,e['a4']); e['g']=[g for g in G if alive_at(g,v,e['t0'],e['te'])]
         if not e['g']: WHY[0]='触れた所（'+e['line']+'）が、この時はまだ根拠に使えない'; return False
         e['line']='・'.join(sorted(set(g[1] for g in e['g'])))
+        # 12/27 (user: 「どこまで近づいたら反発とみなすか」「15 分の転換で入る時に、根拠の線からどれだけ離れているか」): record, per entry, for the closest ground:
+        #   tdx = how far the pullback extreme stayed from the line at the touch (ATR4; + = short of the line, - = poked through)
+        #   ldx = how far the entry price is from the same line at the entry (ATR4)
+        ie_=MJ.searchsorted(e['te'],'right')-1; pe_=float(Mc[ie_]); D_=[]
+        for g in e['g']:
+            l0=g[2] if g[2] is not None else lv_at(g[3],e['t0']); l1=g[2] if g[2] is not None else lv_at(g[3],e['te'])
+            D_.append((abs(v*(x-l0)),v*(x-l0)/e['a4'],v*(pe_-l1)/e['a4'],g[1]))
+        d_=min(D_); e['tdx'],e['ldx'],e['gnear']=float(d_[1]),float(d_[2]),d_[3]
         if FX>=3 and not (stage(v,e['t0'])=='初め' or any(g[0]=='hz' for g in e['g'])): return False
         if H1ONLY and all(g[1]=='推進TL H1' for g in e['g']): return False   # 12/25 7b C4・D4: an H1 propulsion TL alone is too weak
     v=e['v']; t=e['t0']; te=e['te']; px=Mc[MJ.searchsorted(te,'right')-1]
@@ -537,7 +545,7 @@ if os.environ.get('DUMP') and E1DIAG:
         e['pre']=pre
     json.dump(dict(log=LOG,pre={f"{e['te']}_{e['v']}":e['pre'] for e in ent}),open(os.environ['DUMP'].replace('.json','_diag.json'),'w'),ensure_ascii=False)
 if os.environ.get('DUMP') and E1FIRST: json.dump(SKIP,open(os.environ['DUMP'].replace('.json','_skip.json'),'w'))
-if os.environ.get('DUMP'): json.dump([dict(v=e['v'],t0=e['t0'],te=e['te'],line=e['line'],trig=str(e.get('trig','')),**_outcome(e),**_feat(e)) for e in ent],open(os.environ['DUMP'],'w'))
+if os.environ.get('DUMP'): json.dump([dict(v=e['v'],t0=e['t0'],te=e['te'],line=e['line'],trig=str(e.get('trig','')),tdx=e.get('tdx'),ldx=e.get('ldx'),gnear=e.get('gnear'),**_outcome(e),**_feat(e)) for e in ent],open(os.environ['DUMP'],'w'))
 if os.environ.get('TAB'):
     import collections
     T=collections.Counter(); G=collections.Counter()
