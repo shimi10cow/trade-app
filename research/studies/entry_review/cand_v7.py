@@ -148,33 +148,36 @@ def tl_conf(r,v):
 CONFTF=int(os.environ.get('CONFTF','0')); CM=float(os.environ.get('CM','0')); TLAGE=float(os.environ.get('TLAGE','0')); TLRUN=float(os.environ.get('TLRUN','0')); TLAWAY=float(os.environ.get('TLAWAY','0')); CONFLO=int(os.environ.get('CONFLO','0')); TLAFTER=int(os.environ.get('TLAFTER','0'))
 DBN=int(os.environ.get('DBN','0'))
 def dbneck(v,t):
-    """12/27 (user: 「ダブルボトムは前に定義化したやつ。今は 4時間だけでいい」): the neck of an H4 double bottom (buy; top for sell), as in
-    mt5_ea/live/eas/dsc.py: two H4 lows within 2 ATR, 6..60 H4 bars apart, the high between them (the neck) >= 1 ATR above both, the first
-    H4 close beyond the neck within 30 bars of the 2nd low; alive 30 days after that close and until an H4 close goes back through it by 0.3 ATR4"""
+    """12/27 the neck of an H4 double bottom (buy; top for sell), exactly as mt5_ea/live/eas/dsc.py's W scene (user: 「前に決めたやつでやれ」):
+    two consecutive H4 lows 6..60 H4 bars apart, the 2nd 0..0.5 ATR above the 1st (切り上げ), the neck = the highest H4 high between them,
+    >= 1 ATR above the higher low and < 6 ATR above the lower low; the move before = from the highest H4 high in the 60 bars before the 1st low
+    down to the lower low, 4..8 ATR; born at the first H4 close beyond the neck within 30 bars of the 2nd low (before any close below the lower low);
+    alive 30 days and until an H4 close goes back through it by 0.3 ATR4. DBN=2 adds (user: 「トレンド転換のところで発生してる条件。トレンドの中で
+    できてるやつはボトムではない」): the H4 Dow was against the entry at the 1st low."""
     if not DBN: return []
     j=HJ.searchsorted(t,'right')-1
     if j<2: return []
     P=P4[:PK['H4'].searchsorted(t,'right')]
-    Lo=[r for r in P if r[1]==-v and r[2]>=t-120*1440]; Hi=[r for r in P if r[1]==v and r[2]>=t-120*1440]; out=[]
+    Lo=[r for r in P if r[1]==-v and r[2]>=t-120*1440]; out=[]
+    hh,ll=(Hh,Hl) if v>0 else (-Hl,-Hh)            # mirror for sell: work in "buy" terms
     for y in range(len(Lo)-1,0,-1):
-        b=Lo[y]; kb=HJ.searchsorted(b[2])
-        for x in range(y-1,-1,-1):
-            a_=Lo[x]; ka=HJ.searchsorted(a_[2])
-            if kb-ka<6: continue
-            if kb-ka>60: break
-            A=A4[min(kb,len(A4)-1)]
-            if abs(a_[3]-b[3])>2*A: continue
-            nk=[h for h in Hi if a_[2]<h[2]<b[2]]
-            if not nk: continue
-            neck=max(h[3] for h in nk) if v>0 else min(h[3] for h in nk)
-            if v*(neck-a_[3])<A or v*(neck-b[3])<A: continue
-            w=[k for k in range(kb+1,min(kb+31,j+1)) if v*(Hc[k]-neck)>0]
-            if not w: continue
-            kbr=w[0]
-            if t-HJ[kbr]>30*1440: continue
-            if (v*(Hc[kbr:j+1]-neck)<-0.3*A4[j]).any(): continue
-            if all(abs(neck-q)>0.3*A4[j] for q,_ in out): out.append((float(neck),'ダブルボトムのネック'))
-            break
+        a_,b=Lo[y-1],Lo[y]; ka,kb=HJ.searchsorted(a_[2]),HJ.searchsorted(b[2])
+        if not 6<=kb-ka<=60: continue
+        A=A4[min(kb,len(A4)-1)]; p1,p2=v*a_[3],v*b[3]
+        if not 0<=p2-p1<=0.5*A: continue
+        neck=hh[ka:kb+1].max(); ext=min(p1,p2)
+        if neck-max(p1,p2)<A or neck-ext>=6*A: continue
+        k0=max(0,ka-60); rise=(hh[k0:ka+1].max()-ext)/A
+        if not 4<=rise<8: continue
+        if DBN>=2 and S4[T4.searchsorted(a_[2],'right')-1][1]!=-v: continue
+        born=None
+        for k in range(kb+1,min(kb+31,j+1)):
+            if v*Hc[k]<ext: break
+            if v*Hc[k]>neck: born=k; break
+        if born is None or t-HJ[born]>30*1440: continue
+        nk=v*neck
+        if (v*(Hc[born:j+1]-nk)<-0.3*A4[j]).any(): continue
+        if all(abs(nk-q)>0.3*A4[j] for q,_ in out): out.append((float(nk),'ダブルボトムのネック'))
     return out
 def grounds(v,t,x,a4):
     """the grounds touched at t (within 0.3 ATR4 of the pullback extreme x), each with what is needed to check it later"""
