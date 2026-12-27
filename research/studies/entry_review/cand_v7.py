@@ -373,10 +373,13 @@ def _accept(e):
         if any(r[6]==v and r[7] and te-10*1440<=r[7]<=te and 0<=v*(lv_at(r,te)-px)<=RMV*e['a4'] for r in PT['H4']): return False
     if CHASE and e.get('ft') is not None:   # 12/27 CHASE (user: 「追撃は位置が悪い」; E1DIAG: entries 1 ATR4 or more past the first M15 trigger of the pullback = 2R 23%):
         # the first M15 trigger (neck break) since 1 h before the pullback's first touch; entering CHASE ATR4 or more past it = a chase, no entry
-        v=e['v']; i_=MJ.searchsorted(e['ft'],'right')-1; x_=(Ml if v>0 else Mh)[i_-3:i_+1]; x_=float(x_.min() if v>0 else x_.max())
-        r_=trig(v,e['ft']-60,e['te']-1,x_,e['a4'])
-        if r_ and r_[1] not in ('失敗','時間切れ') and r_[0]<e['te']:
-            ie_=MJ.searchsorted(e['te'],'right')-1; i1_=MJ.searchsorted(r_[0],'right')-1
+        # 12/27 fix: the first trigger = the earliest of (a) M15 triggers the touches of the last 12 h produced (TRL) and (b) a neck break since 1 h before this touch
+        # (as E1DIAG counts them; the pullback's first touch alone reached back days in a long H4 leg, 1時間 18-04-26)
+        v=e['v']; i_=MJ.searchsorted(e['t0'],'right')-1; x_=(Ml if v>0 else Mh)[i_-3:i_+1]; x_=float(x_.min() if v>0 else x_.max())
+        r_=trig(v,e['t0']-60,e['te']-1,x_,e['a4'])
+        c_=[q for q in TRL if q[0]==v and e['t0']-12*60<=q[1]<e['te']]+([(v,r_[0])] if r_ and r_[1] not in ('失敗','時間切れ') and r_[0]<e['te'] else [])
+        if c_:
+            ie_=MJ.searchsorted(e['te'],'right')-1; i1_=MJ.searchsorted(min(q[1] for q in c_),'right')-1
             if v*(Mc[ie_]-Mc[i1_])>=CHASE*e['a4']: WHY[0]='追撃（最初のきっかけより遠い）'; return False
     return True
 def episodes(viewf,name,a,b):
@@ -403,6 +406,7 @@ def episodes(viewf,name,a,b):
             te=r[0] if r else t+2*1440
             e=dict(v=v,t0=t,te=te,trig=(r[1] if r else '時間切れ'),line='・'.join(sorted(set(k for _,k in hit))),a4=a4)
             e['ft']=None if (v,leg) in ENTLEG else FT[(v,leg)]   # a second entry in the pullback is left as it is (user: 「2 回目の入りは今はそのまま」)
+            if CHASE and e['trig'] not in('失敗','時間切れ'): TRL.append((v,te))
             if E1DIAG and e['trig'] not in('失敗','時間切れ'):   # 12/27 E1DIAG=1: log every M15 trigger the touches produced, taken or not, with the reason
                 ok_=_accept(e); LOG.append(dict(v=v,leg=leg,t0=t,te=te,trig=e['trig'],line=e['line'],ok=bool(ok_),why=('' if ok_ else (WHY[0] or 'ほかの条件'))))
             if e['trig'] not in('失敗','時間切れ') and NEWEP and not _accept(e):
@@ -412,7 +416,7 @@ def episodes(viewf,name,a,b):
             if e['trig'] not in('失敗','時間切れ'): ENTLEG.add((v,leg))
             if not (TRIG==7 and e['trig']=='時間切れ'): v_end[v]=te+60   # 12/25: a touch that never triggered does not block the next touch for 2 days
     return E
-NEWEP=int(os.environ.get('NEWEP','0')); E1FIRST=int(os.environ.get('E1FIRST','0')); FIRST={}; SKIP=[]; WHY=['']; E1DIAG=int(os.environ.get('E1DIAG','0')); TOUCH15=int(os.environ.get('TOUCH15','0')); TRIGSAME=int(os.environ.get('TRIGSAME','0')); TOUCHTOL=float(os.environ.get('TOUCHTOL','0.3')); CHASE=float(os.environ.get('CHASE','0')); FT={}; ENTLEG=set(); LOG=[]
+NEWEP=int(os.environ.get('NEWEP','0')); E1FIRST=int(os.environ.get('E1FIRST','0')); FIRST={}; SKIP=[]; WHY=['']; E1DIAG=int(os.environ.get('E1DIAG','0')); TOUCH15=int(os.environ.get('TOUCH15','0')); TRIGSAME=int(os.environ.get('TRIGSAME','0')); TOUCHTOL=float(os.environ.get('TOUCHTOL','0.3')); CHASE=float(os.environ.get('CHASE','0')); FT={}; ENTLEG=set(); TRL=[]; LOG=[]
 E_=[]; USED.clear()
 VIEW=os.environ.get('VIEW','u')
 if VIEW=='any': pass   # 12/25: u = your view (from marks), h4 = the H4 Dow, v1 = view_v1.json (H4 Dow + waits)
