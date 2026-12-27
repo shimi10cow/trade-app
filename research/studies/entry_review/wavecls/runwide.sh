@@ -13,7 +13,7 @@ run() {  # name, extra env
 import json, sys, glob, datetime
 n, O, W = sys.argv[1:4]; yr = lambda t: datetime.datetime.fromtimestamp(t * 60, datetime.UTC).year
 E = []
-for f in [g for g in glob.glob(f'{O}/{n}_*.json') if not g.endswith('_skip.json')]:
+for f in [g for g in glob.glob(f'{O}/{n}_*.json') if not g.endswith(('_skip.json', '_diag.json'))]:
     X = json.load(open(f)); E += [e for e in X if not f.endswith('_dev.json') or yr(e['te']) == 2003]
 E = sorted({(e['te'], e['v']): e for e in E}.values(), key=lambda e: e['te'])
 json.dump(E, open(f'results/{W}/{n}.json', 'w')); print(n, len(E))
