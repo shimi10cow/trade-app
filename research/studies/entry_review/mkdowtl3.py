@@ -21,6 +21,9 @@ SPANK=float(sys.argv[13]) if len(sys.argv)>13 else 0   # 12/25 spot check #6: a 
 PT2=float(sys.argv[14]) if len(sys.argv)>14 else 0   # 12/25 point check: the 2nd point = the outermost bar of that pullback seen from the 1st point (bars from 3 before the Dow point until the line is drawn), at most PT2 x ATR outside the Dow point's line
 NOSAMEA=int(sys.argv[15]) if len(sys.argv)>15 else 0   # 12/25 point check: once a line broke, no new line from the same 1st point until the trend makes a new high beyond that leg (then the outward redraw takes over)
 FAILHI=int(sys.argv[16]) if len(sys.argv)>16 else 0   # 12/25 user: a line with the trend is not needed while the trend runs. It is drawn when the trend fails to make a new high (low): then from the lows (highs) up to the low (high) before the failed high — the lower (upper) side of a triangle
+CONFDRAW=int(sys.argv[17]) if len(sys.argv)>17 else 0   # 12/27 user (13-05-07: 「急な線の引き方が悪い。しっかり安値更新してからじゃないと引かない形に」→「それを反映させて、もう一回全部見直そう」):
+# a line is drawn only once a close of this TF goes beyond the highest high (buy line; sell: lowest low) between its two points. Until then it does not exist
+# (it does not end the older line from the same 1st point, it is not a 'newer line', a new pivot cannot 'touch' it). Never confirmed before its body break or its life: not drawn.
 KEEPOLD=int(sys.argv[10]) if len(sys.argv)>10 else 0  # 12/25 round 2 (#7): no redraw while an older line of the same direction (another 1st point) still holds the correction
 FLAT=0.3                                                                                     # 12/25 #10: nearly flat lines are no use (ATR per 10 bars)   # 12/25: 1 = a newer line ends an older one only when it is a redraw from the same 1st point
 P={'M15':('15min',15,2*1440,180,4*1440),'H1':('1h',60,7*1440,720,10*1440),'H4':('4h',240,40*1440,2*1440,40*1440),'D1':('1D',1440,200*1440,7*1440,200*1440)}
@@ -57,6 +60,12 @@ for tf,(rule,bar,look,grace,life) in P.items():
                 opp=[z for z in piv if z[1]==-r[1] and z[4]<=r[4] and (pr[2]<z[2]<r[2])]
                 if opp: EV.append((max(opp,key=lambda z:z[2]),r[4],'f'))
         lastk[r[1]]=r
+    def confirm(L):   # 12/27 CONFDRAW: move the line's start to the first close beyond the high between its points; False if that never comes in time
+        s_=L[6]; a,b=L[9],L[10]; hi=(h[a:b+1].max() if s_>0 else -l[a:b+1].min()); cy=c if s_>0 else -c
+        j1=min(len(J),J.searchsorted(L[7]-bar,'left') if L[7] else J.searchsorted(L[0]+life,'left'))
+        w=np.nonzero(cy[b+1:j1]>hi)[0]
+        if not len(w): return False
+        L[0]=max(L[0],int(J[b+1+w[0]])+bar); return L[0]<L[1] or not L[7]
     for r,kn,mode in EV:
         kind,tb,pb=r[1],r[2],r[3]; b=J.searchsorted(tb,'right')-1
         s=1 if kind<0 else -1                                   # +1 rising support from lows, -1 falling resistance from highs
@@ -112,6 +121,7 @@ for tf,(rule,bar,look,grace,life) in P.items():
         for j in range(jb,min(J.searchsorted(kn+life),len(J))):
             v=pa+(pb-pa)*(j-a)/(b-a)
             if (max(o[j],c[j])<v) if s>0 else (min(o[j],c[j])>v): L[7]=int(J[j])+bar; L[1]=L[7]+grace; break
+        if CONFDRAW and nm=='ptl' and not confirm(L): continue   # 推進TL only (the correction lines are left as they are)
         lines.append(L)
     if OUTW>=0:
         add=[]
@@ -140,8 +150,10 @@ for tf,(rule,bar,look,grace,life) in P.items():
                     for jj in range(k+1,min(J.searchsorted(kn2+life),len(J))):
                         vv=L[3]+(pm-L[3])*(jj-a)/(mm-a)
                         if (max(o[jj],c[jj])<vv) if s>0 else (min(o[jj],c[jj])>vv): N[7]=int(J[jj])+bar; N[1]=N[7]+grace; break
+                    if CONFDRAW and N[8]=='ptl' and not confirm(N): break
                     add.append(N); break
         print(tf,'外側への引き直し',len(add)); lines=sorted(lines+add,key=lambda L:L[0])
+    if CONFDRAW: lines.sort(key=lambda L:L[0])
     for i,L in enumerate(lines):                                 # life: until the next line of the same direction, at most LIFE
         nx=[q[0] for q in lines[i+1:i+400] if q[6]==L[6] and q[0]>L[0] and (not SAMEA or q[2]==L[2])]
         end=min([L[0]+(min(life,int(SPANK*(L[10]-L[9])*bar)) if SPANK else life)]+nx[:1]); a,b=L[9],L[10]; s=L[6]
