@@ -694,7 +694,7 @@
         ${S.saving || S.err ? `<div style="font-size:11px;color:${/でき|失敗|通信/.test(S.saving + S.err) ? '#f87171' : '#94a3b8'}">${esc(S.saving || S.err)}</div>` : ''}
       </div>
       <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;background:#111c31;border:1px solid #26364f;border-radius:12px;padding:5px;margin-top:4px">
-        <button onclick="eaClockTab(false)" style="${tab(!S.clockTab)}">テクニカル</button><button onclick="eaClockTab(true)" style="${tab(S.clockTab)}">クロック${live ? '（デモのみ）' : ''}</button></div>
+        <button onclick="eaClockTab(false)" style="${tab(!S.clockTab)}">テクニカル</button><button onclick="eaClockTab(true)" style="${tab(S.clockTab)}">クロック</button></div>
       ${S.clockTab ? `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px"><span style="font-size:11px;color:#94a3b8">${hOn} / ${HCARDS.length} が ON</span><span style="display:flex;gap:6px"><button onclick="eaClockAll('auto')" style="${btn};width:auto;padding:7px 12px;${offBtn}">全部 ON</button><button onclick="eaClockAll('off')" style="${btn};width:auto;padding:7px 12px;${offBtn}">全部停止</button></span></div>
       ${clockTools(c.clock)}
       <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">${clockGrid(c.clock)}</div>
