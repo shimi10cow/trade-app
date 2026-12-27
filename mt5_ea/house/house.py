@@ -1,8 +1,9 @@
 """トレードの家: opens and closes the 24 clock EAs at their times (2026-12). A process of its own next to the live EA (which needs minutes per
 M15 step), on the same MT5 account, sharing the app settings file, Telegram and the app's trade records.
 
-Settings (app -> config.house): {"on": true, "eas": {"A": {"on": true, "lev": 5}, ...}, "holidays": {...}}. Nothing is traded unless config.running
-AND house.on AND the EA are all on. lev = position size as a multiple of the account equity (5 = 5 x equity).
+Settings (app -> config.house): {"eas": {"A": {"mode": "auto" | "signal" | "off", "lev": 5, "syms": {"USDJPY": true}}, ...}, "dd_half": false, "holidays": {...}}.
+Nothing is traded unless config.running is on, the EA's mode is auto and the symbol is on. lev = position size as a multiple of the account equity.
+dd_half (off by default: in the backtest it cost profit without a smaller drawdown): half size while the equity is 10 % or more below its peak.
 Safety: every order carries a stop (150 pips, B 40 pips, NASDAQ 5 %); the closing time is also written in the order comment, so a restart or a lost
 state file never leaves a trade open; closing goes on even when the EA is stopped; no order is sent more than LATE seconds after its time.
 """
@@ -68,13 +69,18 @@ class House:
     # ---- settings
     def house(self): return (self.config() or {}).get('house') or {}
 
-    def running(self): c = self.config() or {}; return bool(c.get('running')) and bool((c.get('house') or {}).get('on'))
+    def running(self): return bool((self.config() or {}).get('running'))
 
-    def ea_cfg(self, ea):
-        c = (self.house().get('eas') or {}).get(ea) or {}
+    def ea_cfg(self, ea, sym=None):
+        """(mode, multiple); mode 'off' when the EA or the symbol is off or anything about the setting is unclear."""
+        c = (self.house().get('eas') or {}).get(ea) or {}; mode = c.get('mode'); sy = c.get('syms') or {}
         try: lev = float(c.get('lev', LEV[ea]))
         except (TypeError, ValueError): lev = 0.0
-        return bool(c.get('on', False)), min(max(lev, 0.0), LEV_MAX) if lev == lev else 0.0
+        lev = min(max(lev, 0.0), LEV_MAX) if lev == lev else 0.0
+        return (mode if mode in ('auto', 'signal') and lev > 0 and (sym is None or sy.get(sym) is True) else 'off'), lev
+
+    def equity(self):
+        eq = float(self.b.account()['equity']); self.state['peak'] = max(float(self.state.get('peak') or 0), eq); return eq
 
     def cal(self, now):
         x = self.house().get('holidays') or {}; k = (now.year, json.dumps(x, sort_keys=True), self._hver)
@@ -123,7 +129,7 @@ class House:
         for sym in R.FX9:
             sid = f'S|{sym}|{day}'; chk = f'S?|{sym}|{t:%Y%m%d%H}'
             if sid in self.state['done'] or chk in self.state['done']: continue
-            if not self.ea_cfg('S')[0] or not self.running(): continue
+            if self.ea_cfg('S', sym)[0] == 'off' or not self.running(): continue
             try: b = self.bars(sym, 4)
             except Exception as ex: self.say(now, 'S' + sym, 'error', f'トレードの家 S {sym}：価格データが取れません（{ex}）'); continue
             end = b.index + pd.Timedelta(minutes=15)
@@ -142,10 +148,10 @@ class House:
     def try_enter(self, o, now):
         done = self.state['done']
         if o.id in done: return
-        late = (now - o.start).total_seconds(); on, lev = self.ea_cfg(o.ea)
+        late = (now - o.start).total_seconds(); mode, lev = self.ea_cfg(o.ea, o.symbol)
         if late > (LATE_NQ if o.symbol == R.NQ else LATE):
             done[o.id] = str(now.date()); return
-        if not (on and self.running() and lev > 0): return                                       # switched on within the window: still allowed
+        if mode == 'off' or not self.running(): return                                       # switched on within the window: still allowed
         key = name(o.ea, o.symbol); side_j = '買い' if o.side == 1 else '売り'; cm = f'{key} x{o.end:%m%d%H%M}'
         try:
             q = self.b.server_now(o.symbol); age = (now - to_utc([q])[0]).total_seconds() if q is not None else 1e9
@@ -153,7 +159,8 @@ class House:
             if any(p.comment == cm for p in self.b.positions({MAGIC[o.ea, o.symbol]}, strict=True)): done[o.id] = str(now.date()); return
             bid, ask = self.b.quote(o.symbol); px = ask if o.side == 1 else bid; sp = self.b.spec(o.symbol)
             dist = px * SL_NQ if o.symbol == R.NQ else (SL_PIPS_B if o.ea == 'B' else SL_PIPS) * R.pip(o.symbol); sl = px - o.side * dist
-            eq = float(self.b.account()['equity']); lev *= FACTOR.get((o.ea, o.symbol), 1.0)
+            eq = self.equity(); lev *= FACTOR.get((o.ea, o.symbol), 1.0)
+            if self.house().get('dd_half') is True and eq <= self.state['peak'] * 0.9: lev /= 2
             one = px / sp.tick_size * sp.tick_value                                              # value of 1 lot in the account currency
             lots = min(int(lev * eq / one / sp.volume_step + 1e-9) * sp.volume_step, sp.volume_max); lots = round(lots, 8)
             risk = lots * sp.loss_per_lot(dist)
@@ -164,6 +171,9 @@ class House:
         if lots < sp.volume_min:
             done[o.id] = str(now.date()); self.record('eaSignal', dict(rec, status='最小ロットに届かない'))
             self.notify('signal', f'トレードの家 見送り {key} {side_j}：資金の {lev:g} 倍では最小ロット {sp.volume_min:g} に届きません'); return
+        if mode == 'signal':
+            done[o.id] = str(now.date()); self.record('eaSignal', dict(rec, status='シグナルのみ'))
+            self.notify('signal', f'トレードの家 シグナル {key} {side_j} {px:.5g}（決済 {jst(o.end)[5:16]}）'); return
         tries = self.state['tries'][o.id] = self.state['tries'].get(o.id, 0) + 1
         if tries >= 3: done[o.id] = str(now.date()); self.state['tries'].pop(o.id)
         self.save()
@@ -205,7 +215,7 @@ class House:
 
     def sweep(self, now, deal_reader=None):
         """Tickets that are closed now (time exit, stop or by hand): write the result once the closing deal is found (3 days at most)."""
-        try: live = {str(p.ticket) for p in self.b.positions(set(KEY_OF), strict=True)}
+        try: self.equity(); live = {str(p.ticket) for p in self.b.positions(set(KEY_OF), strict=True)}
         except Exception: return
         for t, i in list(self.state['tickets'].items()):
             if t in live: i.pop('gone', None); continue

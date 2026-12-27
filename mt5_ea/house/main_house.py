@@ -54,7 +54,7 @@ def main():
         logging.info('[%s] %s', k, t); c = {**dict(notifySignal=True, notifyEntry=True, notifyExit=True, notifyError=True), **(config().get('notify') or {})}
         (telegram.error(t, c) if k == 'error' else telegram.send(k, t, c))
     h = House(b, config, os.getenv('HOUSE_STATE_FILE') or HERE / 'house_state.json', kind, note, gas.enqueue)
-    logging.info('house started: account %s, %d EA-symbol pairs, on=%s', a['login'], len(KEYS), h.running()); last = 0.0
+    logging.info('house started: account %s, %d EA-symbol pairs, running=%s', a['login'], len(KEYS), h.running()); last = 0.0
     threading.Thread(target=background, args=(h, gas), daemon=True).start()
     while True:
         try:

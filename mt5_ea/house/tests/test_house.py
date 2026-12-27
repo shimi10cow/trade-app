@@ -68,7 +68,7 @@ class Sim(PaperBroker):
 
 def test_sim(fr, to, step=5):
     a, b = pd.Timestamp(fr, tz='UTC'), pd.Timestamp(to, tz='UTC'); B = {s: m15(s, a - pd.Timedelta(days=235), b + pd.Timedelta(days=3)) for s in R.SYMBOLS}
-    br = Sim(balance=1e7); br.load(B); rec = []; notes = []; f = tempfile.mktemp(); cfg = dict(running=True, house=dict(on=True, eas={k: dict(on=True, lev=v) for k, v in LEV.items()}))
+    br = Sim(balance=1e7); br.load(B); rec = []; notes = []; f = tempfile.mktemp(); cfg = dict(running=True, house=dict(eas={k: dict(mode='auto', lev=v, syms={s: True for s in R.EAS[k]}) for k, v in LEV.items()}))
     note = lambda k, t: notes.append((k, t)); mk = lambda: House(br, lambda: cfg, f, 'demo', note, lambda x, p: rec.append((x, p)))
     h = mk(); t = a; opened = []; n0 = 1000; lost = 0; seen = {}
     while t < b:
@@ -141,7 +141,7 @@ def test_mt5():
                 self.n += 1; self.pos.append(NS(ticket=self.n, symbol=r['symbol'], type=r['type'], volume=r['volume'], price_open=r['price'], sl=r['sl'], tp=0, magic=r['magic'], comment=r['comment'], time=srv))
             return NS(retcode=10009, order=self.n, price=r['price'], volume=r['volume'])
     m = F(); b = MT5Broker.__new__(MT5Broker); b.mt5 = m; b.deviation = 20; b._names = {}; b.path = ''
-    cfg = dict(running=True, house=dict(on=True, eas={k: dict(on=True, lev=v) for k, v in LEV.items()})); notes = []; f = tempfile.mktemp()
+    cfg = dict(running=True, house=dict(eas={k: dict(mode='auto', lev=v, syms={s: True for s in R.EAS[k]}) for k, v in LEV.items()})); notes = []; f = tempfile.mktemp()
     h = House(b, lambda: cfg, f, 'demo', lambda k, t: notes.append((k, t)), None)
     end = now + pd.Timedelta(hours=2); mk = lambda ea, s, side=1, st=now: R.Order(ea, s, side, st, end, now.date())
     for ea, s in M.KEYS: h.try_enter(mk(ea, s), now); h.try_enter(mk(ea, s), now)                       # twice: only one order
@@ -155,6 +155,11 @@ def test_mt5():
     n = m.n; h.try_enter(mk('A', 'USDJPY'), now); assert m.n == n                                       # stopped: no entry
     cfg['running'] = True; h.try_enter(mk('A', 'USDJPY', 1, now - pd.Timedelta(minutes=4)), now); assert m.n == n   # too late
     cfg['house']['eas']['G6']['lev'] = 10; h.try_enter(mk('G6', 'AUDUSD'), now); assert m.n == n and '16%' in notes[-1][1], notes[-1]   # 23 % at the stop
+    e = cfg['house']['eas']['A2']; e['syms']['USDJPY'] = False; h.try_enter(mk('A2', 'USDJPY'), now); assert m.n == n                      # symbol off
+    e['syms']['USDJPY'] = True; e['mode'] = 'signal'; h.try_enter(mk('A2', 'USDJPY'), now); assert m.n == n and notes[-1][0] == 'signal'     # signal only
+    h.state['peak'] = 1_200_000; h.try_enter(mk('G1', 'USDJPY'), now); full = m.pos[-1].volume                                               # DD 17 %: full size unless dd_half
+    cfg['house']['dd_half'] = True; h.try_enter(mk('G2', 'USDJPY'), now); assert abs(m.pos[-1].volume - full / 2) <= .011; n = m.n
+    h.config = lambda: dict(running=True); h.try_enter(mk('G3', 'USDJPY'), now); assert m.n == n; h.config = lambda: cfg                    # no house settings: nothing
     for t in m.ticks.values(): t.time = srv - 3600
     h.try_enter(mk('B', 'USDJPY'), now); assert m.n == n                                                 # market closed
     print(f'MT5 order path ok: {len(M.KEYS)} EA-symbol pairs')

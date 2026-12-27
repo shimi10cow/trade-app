@@ -45,8 +45,8 @@
   // Expected = the EA's own backtest average when it has >= 30 backtest trades, else the family average (per-EA backtests of 2-30 trades are noise).
   // Family average / spread of one trade's R from the backtest trades (research replay, D@ / DR / DX from the live module), 2026-11-20.
   const FAM_BT = {"C": {"avg": 0.29, "sd": 1.7}, "D": {"avg": 1.02, "sd": 3.41}, "DL": {"avg": 0.14, "sd": 1.19}, "DS": {"avg": 0.38, "sd": 1.71}, "HL": {"avg": 0.6, "sd": 3.77}, "IX": {"avg": 0.29, "sd": 1.09}, "J2": {"avg": 0.39, "sd": 2.58}, "M": {"avg": 0.15, "sd": 0.51}, "P": {"avg": 0.39, "sd": 2.23}, "Q": {"avg": 0.43, "sd": 2.67}, "R": {"avg": 1.01, "sd": 3.35}, "S": {"avg": 0.53, "sd": 3.52}, "T": {"avg": 0.28, "sd": 1.94}, "X": {"avg": 1.0, "sd": 3.14}};
-  const famOfKey = k => (CARDS.find(c => c.keys.some(x => x[0] === k)) || {}).id;
-  function expOf(k) { const b = (typeof BT !== 'undefined' && BT[k]) || {}, f = FAM_BT[famOfKey(k)] || {}; return b.n >= 30 && b.avgR != null ? b.avgR : f.avg; }
+  const famOfKey = k => (CARDS.concat(HCARDS).find(c => c.keys.some(x => x[0] === k)) || {}).id;
+  function expOf(k) { const b = (typeof BT !== 'undefined' && BT[k]) || {}, f = FAM_BT[famOfKey(k)] || HOUSE_FAM[famOfKey(k)] || {}; return b.n >= 30 && b.avgR != null ? b.avgR : f.avg; }
   function judge(n, avg, exp, sd) {
     if (!n || avg == null || exp == null || !sd) return null;      // 2026-11-20 (user): judged from the 1st trade (was 10)
     const z = (avg - exp) / (sd / Math.sqrt(n));
@@ -68,18 +68,29 @@
     ['G1', '祝日の朝', 'USDJPY', 5], ['G2', '米祝日明け', 'USDJPY', 5], ['G3', '最終金曜', 'USDJPY', 5], ['G4', '月末3日前の夕方', 'USDJPY', 5], ['G5', '株の翌朝の戻り', 'USDJPY', 5], ['G6', '米祝日の豪ドル', 'AUDUSD', 5],
     ['H', '株の大きな動きの戻り', 'US100・USDJPY・USDCHF', 1.5], ['J', 'ポンドの続き', 'GBPUSD', 2.5], ['K1', '円の戻り', 'EURJPY', 2.5], ['K2', 'ユーロの戻り', 'EURJPY', 2.5], ['L', '月末のポンド円', 'GBPJPY', 2.5],
     ['N', '株急落後のドル買い', 'GBPUSD・AUDUSD', 1], ['N2', '月末の最後の2時間', 'GBPUSD・AUDUSD・USDCHF・EURGBP', 1], ['O', 'ユーロの続き', 'EURUSD', 5], ['S', '3時間の勢い', 'FX 9ペア', 3]];
-  const HOUSE_LEV = [0.5, 1, 1.5, 2, 2.5, 3, 4, 5, 6, 7, 8, 10];
+  const HOUSE_LEV = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 7, 8, 9, 10];
   const HOUSE_HOL = [['add_jp', '日本の祝日に足す'], ['del_jp', '日本の祝日から外す'], ['add_us', '米国の祝日に足す'], ['del_us', '米国の祝日から外す']];
   // about how much of the price 150 pips are (2026-12); US100 = its 5 % stop. The PC refuses an order that would lose more than 16 %
   const HOUSE_STOP = {USDJPY: 0.93, EURUSD: 1.4, GBPUSD: 1.17, AUDUSD: 2.3, USDCHF: 1.74, EURJPY: 0.87, GBPJPY: 0.72, EURGBP: 1.79, EURAUD: 0.91, US100: 5};
   const HOUSE_FACTOR = {'F@AUDUSD': 0.5, 'H@US100': 0.55};
-  function houseLoss(k, sym, lev) {
-    const l = (k === 'S' ? Object.keys(HOUSE_STOP).filter(x => x !== 'US100') : sym.split('・')).map(x => lev * (HOUSE_FACTOR[k + '@' + x] || 1) * HOUSE_STOP[x] * (k === 'B' ? 40 / 150 : 1));
-    return Math.max.apply(null, l);
+  // backtest 2017-07..2026-10 per EA-symbol (costs in): [from, to, n, won, lost, win %, average R (1R = the stop), PF, max DD in R, per year, R per year,
+  //  usual loss, usual win, a year's result: % of the capital at 1x]
+  const HOUSE_BT = {"IEA@USDJPY":[2017,2026,450,270,180,60.0,0.049,1.77,1.6,48.2,2.4,0.185,0.217,2.709],"IEA2@USDJPY":[2017,2026,79,48,31,60.8,0.095,2.32,0.9,8.5,0.8,0.206,0.328,1.001],"IEA3@USDJPY":[2017,2026,80,44,36,55.0,0.012,1.51,0.4,8.6,0.1,0.06,0.072,0.108],"IEA4@USDJPY":[2017,2025,29,18,11,62.1,0.025,2.04,0.2,3.1,0.1,0.073,0.09,0.088],"IEB@USDJPY":[2017,2026,329,191,138,58.1,0.186,2.1,6.6,35.2,6.5,0.121,0.186,2.022],"IEC@EURUSD":[2017,2026,263,134,129,51.0,0.019,1.33,3.0,28.2,0.5,0.151,0.195,0.715],"IEC@GBPUSD":[2017,2026,263,132,131,50.2,0.018,1.2,2.1,28.2,0.5,0.21,0.252,0.617],"IED@AUDUSD":[2017,2026,112,67,45,59.8,0.028,1.53,1.7,12.0,0.3,0.279,0.292,0.748],"IED@GBPUSD":[2017,2026,112,70,42,62.5,0.076,1.83,3.6,12.0,0.9,0.281,0.31,1.062],"IED@USDCHF":[2017,2026,112,68,44,60.7,0.052,2.03,2.0,12.0,0.6,0.216,0.281,1.033],"IEE@USDCHF":[2017,2026,97,58,39,59.8,0.039,1.67,0.7,10.4,0.4,0.238,0.268,0.67],"IEF@AUDUSD":[2017,2026,189,112,77,59.3,0.035,2.64,0.5,20.2,0.7,0.117,0.209,1.546],"IEF@EURUSD":[2017,2026,368,196,172,53.3,0.015,1.43,1.5,39.4,0.6,0.104,0.128,0.766],"IEF@GBPUSD":[2017,2026,368,207,161,56.2,0.027,1.57,2.3,39.4,1.0,0.126,0.152,1.204],"IEG1@USDJPY":[2017,2026,207,128,79,61.8,0.038,2.02,1.4,22.2,0.8,0.108,0.139,0.987],"IEG2@USDJPY":[2017,2026,78,49,29,62.8,0.049,2.5,0.5,8.4,0.4,0.105,0.148,0.45],"IEG3@USDJPY":[2017,2026,111,65,46,58.6,0.028,2.07,0.5,11.9,0.3,0.072,0.108,0.398],"IEG4@USDJPY":[2017,2026,112,80,32,71.4,0.046,3.16,0.5,12.0,0.5,0.085,0.11,0.651],"IEG5@USDJPY":[2017,2026,256,158,98,61.7,0.054,2.1,1.6,27.4,1.5,0.146,0.192,1.712],"IEG6@AUDUSD":[2017,2026,62,39,23,62.9,0.026,2.02,0.3,6.6,0.2,0.147,0.175,0.367],"IEH@US100":[2017,2026,152,83,69,54.6,0.083,1.87,2.2,16.3,1.4,1.047,1.632,6.769],"IEH@USDCHF":[2017,2026,117,76,41,65.0,0.11,2.55,1.2,12.5,1.4,0.325,0.458,2.303],"IEH@USDJPY":[2017,2026,117,76,41,65.0,0.177,2.79,2.1,12.5,2.2,0.316,0.51,2.761],"IEJ@GBPUSD":[2017,2026,292,157,135,53.8,0.019,1.41,1.3,31.3,0.6,0.118,0.141,0.664],"IEK1@EURJPY":[2017,2026,121,70,51,57.9,0.083,1.85,1.9,13.0,1.1,0.242,0.329,1.143],"IEK2@EURJPY":[2017,2026,129,72,57,55.8,0.077,1.93,0.9,13.8,1.1,0.201,0.303,1.109],"IEL@GBPJPY":[2017,2026,105,62,43,59.0,0.108,2.07,1.1,11.2,1.2,0.229,0.339,1.2],"IEN@AUDUSD":[2018,2026,87,52,35,59.8,0.033,1.91,1.1,9.3,0.3,0.208,0.26,0.666],"IEN@GBPUSD":[2018,2026,87,56,31,64.4,0.051,1.9,1.8,9.3,0.5,0.194,0.199,0.553],"IEN2@AUDUSD":[2017,2026,74,45,29,60.8,0.025,1.71,1.2,7.9,0.2,0.193,0.217,0.445],"IEN2@EURGBP":[2017,2026,74,47,27,63.5,0.042,2.66,0.3,7.9,0.3,0.119,0.18,0.564],"IEN2@GBPUSD":[2017,2026,74,48,26,64.9,0.076,2.17,2.0,7.9,0.6,0.21,0.25,0.7],"IEN2@USDCHF":[2017,2026,74,45,29,60.8,0.051,2.24,1.2,7.9,0.4,0.173,0.246,0.65],"IEO@EURUSD":[2017,2026,45,31,14,68.9,0.093,4.77,0.4,4.8,0.4,0.11,0.228,0.593],"IES@AUDUSD":[2017,2026,33,17,16,51.5,0.016,1.22,1.2,3.5,0.1,0.328,0.396,0.158],"IES@EURAUD":[2017,2026,32,14,18,43.8,0.105,1.74,2.5,3.4,0.4,0.229,0.494,0.3],"IES@EURGBP":[2017,2026,92,47,45,51.1,-0.01,0.86,1.8,9.9,-0.1,0.235,0.196,-0.145],"IES@EURJPY":[2017,2026,49,30,19,61.2,0.194,2.88,1.2,5.2,1.0,0.282,0.489,0.996],"IES@EURUSD":[2017,2026,56,29,27,51.8,0.081,2.16,1.3,6.0,0.5,0.197,0.399,0.667],"IES@GBPJPY":[2017,2026,60,34,26,56.7,0.115,1.87,2.5,6.4,0.7,0.3,0.381,0.552],"IES@GBPUSD":[2017,2026,71,37,34,52.1,0.018,1.13,1.9,7.6,0.1,0.334,0.355,0.191],"IES@USDCHF":[2017,2026,58,32,26,55.2,0.08,2.45,1.4,6.2,0.5,0.2,0.407,0.836],"IES@USDJPY":[2018,2026,47,29,18,61.7,0.184,3.61,0.8,5.0,0.9,0.21,0.433,0.938]};
+  const HOUSE_FAM = {"IEA":{"avg":0.049,"sd":0.24},"IEA2":{"avg":0.095,"sd":0.296},"IEA3":{"avg":0.012,"sd":0.082},"IEA4":{"avg":0.025,"sd":0.098},"IEB":{"avg":0.186,"sd":0.918},"IEC":{"avg":0.018,"sd":0.231},"IED":{"avg":0.052,"sd":0.244},"IEE":{"avg":0.039,"sd":0.195},"IEF":{"avg":0.024,"sd":0.131},"IEG1":{"avg":0.038,"sd":0.164},"IEG2":{"avg":0.049,"sd":0.155},"IEG3":{"avg":0.028,"sd":0.103},"IEG4":{"avg":0.046,"sd":0.111},"IEG5":{"avg":0.054,"sd":0.202},"IEG6":{"avg":0.026,"sd":0.097},"IEH":{"avg":0.12,"sd":0.439},"IEJ":{"avg":0.019,"sd":0.158},"IEK1":{"avg":0.083,"sd":0.414},"IEK2":{"avg":0.077,"sd":0.325},"IEL":{"avg":0.108,"sd":0.405},"IEN":{"avg":0.042,"sd":0.196},"IEN2":{"avg":0.048,"sd":0.171},"IEO":{"avg":0.093,"sd":0.172},"IES":{"avg":0.077,"sd":0.421}};
+  const HCARDS = HOUSE.map(([k, t, sym, lev]) => ({id: 'IE' + k, code: k, title: t, lev: lev, house: k, keys: (k === 'S' ? Object.keys(HOUSE_STOP).filter(x => x !== 'US100') : sym.split('・')).map(x => ['IE' + k + '@' + x, x, ''])}));
+  const HKEYS = HCARDS.flatMap(c => c.keys.map(k => k[0]));
+  const houseStop = (k, x) => (HOUSE_FACTOR[k + '@' + x] || 1) * HOUSE_STOP[x] * (k === 'B' ? 40 / 150 : 1);      // % of the capital lost at the stop, at 1x
+  // % of the capital at 1x for the symbols that are on: they trade together (summed), S one by one (the largest)
+  function houseNums(card, e) {
+    const on = card.keys.filter(x => e.syms[x[1]]), k = card.house, f = x => HOUSE_FACTOR[k + '@' + x[1]] || 1;
+    const tot = g => { const v = on.map(g); return !v.length ? 0 : k === 'S' ? Math.max.apply(null, v) : v.reduce((a, b) => a + b, 0); };
+    return {stop: tot(x => houseStop(k, x[1])), loss: tot(x => HOUSE_BT[x[0]][11] * f(x)), win: tot(x => HOUSE_BT[x[0]][12] * f(x)),
+      year: on.reduce((a, x) => a + HOUSE_BT[x[0]][13] * f(x), 0), one: on.length ? Math.max.apply(null, on.map(x => houseStop(k, x[1]))) : 0};
   }
+  const man = v => { const a = Math.abs(v); return (v < 0 ? '−' : '+') + (a >= 10 ? a.toFixed(0) : a.toFixed(1)) + '万円'; };       // % of the capital = 万円 per 100 万円
   function houseCfg(c) {                                          // everything starts OFF
-    const h = c.house = c.house || {on: false}; h.eas = h.eas || {}; h.holidays = h.holidays || {};
-    HOUSE.forEach(([k, , , d]) => { if (!h.eas[k]) h.eas[k] = {on: false, lev: d}; });
+    const h = c.house = c.house || {}; h.eas = h.eas || {}; h.holidays = h.holidays || {}; if (h.dd_half === undefined) h.dd_half = false;
+    HCARDS.forEach(card => { const e = h.eas[card.house] = h.eas[card.house] || {mode: 'off', lev: card.lev}; e.syms = e.syms || {}; card.keys.forEach(x => { if (e.syms[x[1]] === undefined) e.syms[x[1]] = true; }); });
     return h;
   }
   function cfg() {
@@ -206,13 +217,14 @@
   // portfolio combinations (2026-11-08 later: + CA@AUDJPY and Q@AUDJPY in the FX tier, C@USDJPY with the triangle skip; same method gives 27 EAs 118/154/222/224/234%, the old table 119/155/224/227/238%) (2026-11-08: broker-time data 2017-07.., all 27 EAs in the app, live lot rules; earlier note 2026-11-03: live-code trades with all gates, R@EURUSD and A@EURUSD off, RM@ added, L / L2 daily side 4 ATR, P without the level / impulse conditions, J2 weekly trend, P@US500 / P@US100 full lot, RM off; same method as RESEARCH_LOG §107:
   // 1% risk, half at DD 10%, flat lots (no calendar x1.5 from 2026-11-08, D14), all full lot, backtest as is; trendlab/rm/combos.py)
   // 2026-11-14: T2@EURUSD with the H4-line skip (eas/h4lines.py) over its whole history: 375 -> 303 trades; table, totals and MC_MONTHS redone
+  // 2026-12-27: returns and DD redone hour by hour with the open positions included, swaps and costs in, half at DD 10 % (before: closed trades only)
   const COMBOS = [   // 2026-11-20: D@ B skips entries >= 2.0 ATR from the level; all 78 EAs, minimum accounts from the min-lot loss at 2026-11-04 prices
-    ["20 万円", "56 本", "FX・日経・BTC・US500 などの最小ロットで 1% 以内の EA（D@ 19・DR 12・DX 9・P 3・C 2・DL 2・Q 2・T2 1・HL 1・S 1・J2 1・右肩 1・IX 1・CA 1）", "+207%", "-14%", "約 227 回"],
-    ["30 万円", "61 本", "＋US500 右肩・BTC DR・銀 DX・US100 DX・US30 DX", "+234%", "-14%", "約 236 回"],
-    ["50 万円", "71 本", "＋銀 Q・US100 P・ゴールド S・ゴールド Q・US500 短い押し目・US500 IX・ゴールド DR・銀 DR・US100 DR・US30 DR", "+332%", "-16%", "約 325 回"],
-    ["100 万円", "75 本", "＋US30 トレンド・ゴールド 右肩・ゴールド P・ゴールド DX", "+369%", "-17%", "約 361 回"],
-    ["150 万円", "76 本", "＋US100 IX", "+377%", "-18%", "約 366 回"],
-    ["300 万円", "78 本（全部）", "＋US30 短い押し目・US30 IX", "+389%", "-17%", "約 381 回"],
+    ["20 万円", "56 本", "FX・日経・BTC・US500 などの最小ロットで 1% 以内の EA（D@ 19・DR 12・DX 9・P 3・C 2・DL 2・Q 2・T2 1・HL 1・S 1・J2 1・右肩 1・IX 1・CA 1）", "+125%", "-18%", "約 221 回"],
+    ["30 万円", "61 本", "＋US500 右肩・BTC DR・銀 DX・US100 DX・US30 DX", "+135%", "-18%", "約 230 回"],
+    ["50 万円", "71 本", "＋銀 Q・US100 P・ゴールド S・ゴールド Q・US500 短い押し目・US500 IX・ゴールド DR・銀 DR・US100 DR・US30 DR", "+194%", "-23%", "約 313 回"],
+    ["100 万円", "75 本", "＋US30 トレンド・ゴールド 右肩・ゴールド P・ゴールド DX", "+230%", "-21%", "約 348 回"],
+    ["150 万円", "76 本", "＋US100 IX", "+238%", "-22%", "約 353 回"],
+    ["300 万円", "78 本（全部）", "＋US30 短い押し目・US30 IX", "+239%", "-22%", "約 369 回"],
   ];
   function comboTable() {
     const tr = c => `<tr style="border-bottom:1px solid #1e293b"><td style="text-align:left;padding:6px 4px;white-space:nowrap">${c[0]}</td><td style="white-space:nowrap">${c[1]}</td><td style="color:#4ade80">${c[3]}</td><td style="color:#f87171">${c[4]}</td></tr>
@@ -221,59 +233,80 @@
       <table style="width:100%;border-collapse:collapse;font-size:11px;text-align:right">
         <tr style="color:#94a3b8;border-bottom:1px solid #334155"><th style="text-align:left;padding:4px">口座</th><th>EA</th><th>年利</th><th>最大 DD</th></tr>${COMBOS.map(tr).join('')}</table>
 
-      <div style="font-size:12px;font-weight:700;color:#cbd5e1;margin:14px 0 4px">全体（78 本すべて）</div>
+      <div style="font-size:12px;font-weight:700;color:#cbd5e1;margin:14px 0 4px">トレードの家と合わせた結果</div>
       <table style="width:100%;border-collapse:collapse;font-size:11px;text-align:right">
-        <tr style="color:#94a3b8;border-bottom:1px solid #334155"><th style="text-align:left;padding:4px">リスク</th><th>年利</th><th>最大 DD</th></tr><tr style="border-bottom:1px solid #1e293b"><td style="text-align:left;padding:6px 4px">0.5%</td><td style="color:#4ade80">+147%</td><td style="color:#f87171">-12.2%</td></tr><tr style="border-bottom:1px solid #1e293b"><td style="text-align:left;padding:6px 4px">1%</td><td style="color:#4ade80">+389%</td><td style="color:#f87171">-17.4%</td></tr><tr style="border-bottom:1px solid #1e293b"><td style="text-align:left;padding:6px 4px">1.5%</td><td style="color:#4ade80">+675%</td><td style="color:#f87171">-23.2%</td></tr><tr style="border-bottom:1px solid #1e293b"><td style="text-align:left;padding:6px 4px">2%</td><td style="color:#4ade80">+1121%</td><td style="color:#f87171">-28.8%</td></tr></table>
-      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px">${[['トレード数', '3,557 回'], ['勝ち・負け', '1,582 勝 1,975 敗'], ['勝率', '44.5%'], ['月のトレード', '約 32 回'], ['負けた月', '13%'], ['年あたり', '+199R'], ['平均', '+0.52R'], ['最大 DD', '24.9R']].map(([a, b]) => `<div style="background:#0f172a;border:1px solid #1e293b;border-radius:8px;padding:6px 8px"><div style="font-size:10px;color:#94a3b8">${a}</div><div style="font-size:12px;font-weight:700;color:#e2e8f0;margin-top:2px">${b}</div></div>`).join('')}</div>
-      <div style="font-size:10px;color:#64748b;margin-top:6px">2017 年 7 月〜2026 年 10 月のバックテスト（コスト込み・1 回 1R）。D 系（D@・DR@・DX@）49 本も含む</div>`;
+        <tr style="color:#94a3b8;border-bottom:1px solid #334155"><th style="text-align:left;padding:4px"></th><th>今の EA</th><th>家</th><th>合算</th></tr>
+        ${[['年の利益（資金100万円）', '131 万円', '117 万円', '268 万円', 1], ['最大 DD（資金100万円）', '25 万円', '20 万円', '26 万円', 2], ['最大 DD（複利）', '-21.6%', '-19.0%', '-22.9%', 2], ['PF', '1.88', '1.86', '1.87'], ['勝率', '44%', '58%', '53%'], ['年のトレード', '369 回', '613 回', '982 回'], ['負けた月', '14%', '14%', '6%']].map(x =>
+          `<tr style="border-bottom:1px solid #1e293b"><td style="text-align:left;padding:6px 4px">${x[0]}</td>${[1, 2, 3].map(i => `<td style="white-space:nowrap;font-weight:700;color:${x[4] === 1 ? '#4ade80' : x[4] === 2 ? '#f87171' : '#e2e8f0'}">${x[i]}</td>`).join('')}</tr>`).join('')}</table>
+      <div style="font-size:12px;font-weight:700;color:#cbd5e1;margin:14px 0 4px">今の EA のリスク別 最大 DD</div>
+      <table style="width:100%;border-collapse:collapse;font-size:11px;text-align:right">
+        <tr style="color:#94a3b8;border-bottom:1px solid #334155"><th style="text-align:left;padding:4px">リスク</th><th>今の EA だけ</th><th>家と合算</th></tr>${[['0.5%', '-13.8%', '-20.0%'], ['1%', '-21.6%', '-22.9%'], ['1.5%', '-28.3%', '-26.5%'], ['2%', '-35.4%', '-29.9%']].map(x => `<tr style="border-bottom:1px solid #1e293b"><td style="text-align:left;padding:6px 4px">${x[0]}</td><td style="color:#f87171">${x[1]}</td><td style="color:#f87171">${x[2]}</td></tr>`).join('')}</table>`;
   }
   // money lost by one losing trade at the minimum lot (2026-11-19: median stop width of the trades since 2023 from the live code, XM KIWAMI specs, prices 2026-11-04, 1 USD = 158.4 JPY)
   // [EA, loss at the minimum lot, median stop width]. Live settings: gold 右肩 = above the right shoulder, buy only (§103);
   // US500 右肩 = buy only, above the left shoulder (§103). Checked against real XM trades 2026-10-25 (BTC 0.01 lot, UK100 1 lot = 1 GBP / point)
   const MINLOT_LOSS = [["FX：T2・C・DL・HL・J2・CA・Q（ユーロドル・ドル円・豪ドル円）", "約 348〜798 円", "約 33〜73 pips"], ["FX：P（MAクロス後の押し目、ユーロドル・ドル円）", "約 594〜909 円", "約 57〜59 pips"], ["FX：D@（H4 の帯、6 通貨＋ドル円のダブル）", "約 213〜695 円", "約 13〜70 pips"], ["FX：DR@（押し安値・戻り高値の反発、10 通貨）", "約 234〜653 円", "約 23〜65 pips"], ["FX：DX@（出入り口のリターンムーブ、6 通貨）", "約 305〜1,084 円", "約 19〜108 pips"], ["ゴールド DR（押し安値・戻り高値の反発）", "約 3,058 円", "約 19 ドル（0.5%）"], ["ゴールド Q（静観後のブレイク）", "約 3,507 円", "約 22 ドル（0.6%）"], ["ゴールド S（H4MA押し目）", "約 4,082 円", "約 26 ドル（0.7%）"], ["ゴールド DX（出入り口のリターンムーブ）", "約 5,064 円", "約 32 ドル（0.8%）"], ["ゴールド 右肩", "約 5,267 円", "約 33 ドル（0.8%）"], ["ゴールド P（MAクロス後の押し目）", "約 5,376 円", "約 34 ドル（0.9%）"], ["銀 DX（出入り口のリターンムーブ）", "約 2,029 円", "約 0.26 ドル"], ["銀 DR（押し安値・戻り高値の反発）", "約 3,451 円", "約 0.44 ドル"], ["銀 Q（静観後のブレイク）", "約 4,408 円", "約 0.56 ドル"], ["BTC Q（静観後のブレイク）", "約 1,255 円", "約 792 ドル（1.0%）"], ["BTC S（H4MA押し目）", "約 1,467 円", "約 926 ドル（1.2%）"], ["BTC DX（出入り口のリターンムーブ）", "約 1,859 円", "約 1,174 ドル（1.5%）"], ["BTC DR（押し安値・戻り高値の反発）", "約 2,352 円", "約 1,485 ドル（1.9%）"], ["日経 DX（出入り口のリターンムーブ）", "約 37 円", "約 371 円幅（0.6%）"], ["日経 DR（押し安値・戻り高値の反発）", "約 49 円", "約 493 円幅（0.8%）"], ["日経 右肩", "約 172 円", "約 1,721 円幅（2.7%）"], ["日経 IX（指数の H4 転換）", "約 218 円", "約 2,182 円幅（3.4%）"], ["US500 DR（押し安値・戻り高値の反発）", "約 531 円", "約 34 ポイント（0.4%）"], ["US500 P（MAクロス後の押し目）", "約 692 円", "約 44 ポイント（0.6%）"], ["US500 DX（出入り口のリターンムーブ）", "約 727 円", "約 46 ポイント（0.6%）"], ["US500 右肩", "約 2,383 円", "約 151 ポイント（2.0%）"], ["US500 M（短い押し目）", "約 3,175 円", "約 201 ポイント（2.6%）"], ["US500 IX（指数の H4 転換）", "約 3,502 円", "約 221 ポイント（2.9%）"], ["US100 DX（出入り口のリターンムーブ）", "約 2,806 円", "約 177 ポイント（0.6%）"], ["US100 P（MAクロス後の押し目）", "約 3,120 円", "約 197 ポイント（0.7%）"], ["US100 DR（押し安値・戻り高値の反発）", "約 4,704 円", "約 297 ポイント（1.0%）"], ["US100 IX（指数の H4 転換）", "約 1.3 万円", "約 851 ポイント（3.0%）"], ["US30 DX（出入り口のリターンムーブ）", "約 2,104 円", "約 133 ポイント（0.3%）"], ["US30 DR（押し安値・戻り高値の反発）", "約 3,114 円", "約 197 ポイント（0.4%）"], ["US30 T（トレンド）", "約 5,655 円", "約 357 ポイント（0.7%）"], ["US30 M（短い押し目）", "約 2.1 万円", "約 1,330 ポイント（2.5%）"], ["US30 IX（指数の H4 転換）", "約 2.1 万円", "約 1,338 ポイント（2.6%）"]];
-  window.eaHouseToggle = function () { S.houseOpen = !S.houseOpen; render(); };
-  window.eaHouseOn = function (v) { cfg().house.on = v; save(); };
-  window.eaHouseEa = function (k) { const e = cfg().house.eas[k]; e.on = !e.on; save(); };
-  window.eaHouseAll = function (v) { const h = cfg().house; HOUSE.forEach(x => { h.eas[x[0]].on = v; }); save(); };
-  window.eaHouseLev = function (k, v) { const n = Number(v); if (n > 0 && n <= 10) { cfg().house.eas[k].lev = n; save(); } };
-  window.eaHouseReset = function () { const h = cfg().house; HOUSE.forEach(x => { h.eas[x[0]].lev = x[3]; }); save(); };
+  window.eaHouseTab = function (v) { S.houseTab = v; render(); };
+  const houseEa = id => cfg().house.eas[id];
+  window.eaHouseMode = function (k, m) { houseEa(k).mode = m; save(); };
+  window.eaHouseSym = function (k, x) { const e = houseEa(k); e.syms[x] = !e.syms[x]; save(); };
+  window.eaHouseLev = function (k, v) { const n = Number(v); if (n > 0 && n <= 10) { houseEa(k).lev = n; save(); } };
+  window.eaHouseAll = function (m) { HCARDS.forEach(x => { houseEa(x.house).mode = m; }); save(); };
+  window.eaHouseDD = function (v) { cfg().house.dd_half = v; save(); };
   window.eaHouseHol = function (k, v) {
     const ok = String(v).split(/[\s,、]+/).map(x => x.replace(/\//g, '-')).filter(x => /^20\d\d-\d\d-\d\d$/.test(x) && !isNaN(new Date(x + 'T00:00:00Z')) && new Date(x + 'T00:00:00Z').toISOString().slice(0, 10) === x);
     cfg().house.holidays[k] = ok; save();
   };
-  function houseSection() {
-    const h = cfg().house, n = HOUSE.filter(x => h.eas[x[0]].on).length, open = !!S.houseOpen, live = S.acc === 'live';
-    const head = `<button onclick="eaHouseToggle()" aria-expanded="${open}" style="width:100%;text-align:left;color:inherit;background:none;border:0;padding:0;display:flex;justify-content:space-between;align-items:center;gap:8px">
-        <span><span style="font-size:14px;font-weight:800">トレードの家</span><span style="font-size:11px;color:#94a3b8;margin-left:8px">時刻で売買する 24 本</span></span>
-        <span style="font-size:11px;color:${h.on && n ? '#4ade80' : '#94a3b8'};white-space:nowrap">${h.on ? n + ' / 24 が ON' : '停止中'} ${open ? '▲' : '▼'}</span></button>`;
-    let body = '';
-    if (open) {
-      const rows = HOUSE.map(([k, t, sym, d]) => { const e = h.eas[k], lv = Number(e.lev), ls = houseLoss(k, sym, lv), opts = HOUSE_LEV.indexOf(lv) < 0 ? HOUSE_LEV.concat(lv).sort((a, b) => a - b) : HOUSE_LEV;
-        return `<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid #1e293b">
-          <div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:800">${k} <span style="font-size:12px;font-weight:600;color:#cbd5e1">${t}</span></div><div style="font-size:11px;color:#94a3b8;margin-top:2px">${sym}</div><div style="font-size:11px;margin-top:2px;color:${ls > 16 ? '#f87171' : ls >= 8 ? '#fbbf24' : '#94a3b8'}">損切り時 約 −${ls.toFixed(1)}%${ls > 16 ? '（16% 超は注文しない）' : ''}</div></div>
-          <select aria-label="${k} の倍率" onchange="eaHouseLev('${k}',this.value)" style="background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:9px;padding:9px 6px;font-size:16px;width:92px;flex:none">${opts.map(v => `<option value="${v}"${v === lv ? ' selected' : ''}>${v} 倍</option>`).join('')}</select>
-          <button onclick="eaHouseEa('${k}')" aria-pressed="${!!e.on}" style="${btn};width:58px;flex:none;${e.on ? neon('#4ade80', '74,222,128') : offBtn}">${e.on ? 'ON' : 'OFF'}</button></div>`; }).join('');
-      const hol = HOUSE_HOL.map(([k, l]) => `<label style="display:block;font-size:11px;color:#94a3b8;margin-top:8px">${l}<input class="ea-input" style="width:100%;margin-top:4px;font-size:16px" placeholder="例 2027-06-01" value="${esc((h.holidays[k] || []).join(' '))}" onchange="eaHouseHol('${k}',this.value)"></label>`).join('');
-      body = `<div style="font-size:11px;color:#94a3b8;line-height:1.6">倍率 ＝ 資金の何倍の大きさで持つか。損切りは 150pips（B は 40pips、US100 は 5%）。「損切り時」は 1 回損切りに当たった時の負けの目安（銘柄が複数の EA は一番大きい 1 銘柄分）。上の「リスク %」「最小ロット」「DD10%で半分」はここには効きません</div>
-        ${live ? '<div style="font-size:11px;color:#fbbf24">本番口座では、まだ動きません（先にデモで確認）</div>' : ''}
-        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px"><button onclick="eaHouseOn(true)" style="${btn};${h.on ? neon('#4ade80', '74,222,128') : offBtn}">稼働</button><button onclick="eaHouseOn(false)" style="${btn};${!h.on ? neon('#f87171', '248,113,113') : offBtn}">停止</button></div>
-        <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px"><button onclick="eaHouseAll(true)" style="${btn};${offBtn}">全部 ON</button><button onclick="eaHouseAll(false)" style="${btn};${offBtn}">全部 OFF</button><button onclick="eaHouseReset()" style="${btn};${offBtn}">倍率を初期値</button></div>
-        <div>${rows}</div>
-        <details${S.houseHol ? ' open' : ''}><summary style="font-size:12px;font-weight:700;color:#cbd5e1;padding:6px 0" onclick="window.eaHouseHolOpen()">祝日の手直し（普段は不要）</summary>
-          <div style="font-size:11px;color:#94a3b8;line-height:1.6">祝日は毎年自動で計算します。臨時の祝日や、米国市場の臨時休場があった時だけ日付を入れてください。空白で区切って何日でも入ります</div>${hol}</details>`;
-    }
-    return `<div style="background:#111c31;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px;border:1px solid ${h.on && n ? '#4ade80' : '#26364f'}">${head}${body}</div>`;
+  const houseOn = (h, card) => h.eas[card.house].mode !== 'off' && card.keys.some(x => h.eas[card.house].syms[x[1]]);
+  function houseGrid(h) {
+    return HCARDS.map(card => {
+      const e = h.eas[card.house], md = MODE[e.mode] || MODE.off, syms = card.keys.filter(x => e.syms[x[1]]).map(x => x[1]), active = houseOn(h, card), v = houseNums(card, e);
+      const style = active && e.mode === 'auto' ? 'border:1px solid #4ade80;box-shadow:0 0 10px rgba(74,222,128,.22)' : active ? 'border:1px solid #22d3ee;box-shadow:0 0 8px rgba(34,211,238,.14)' : 'border:1px solid #26364f;opacity:.7';
+      return `<button onclick="eaLiveOpen('${card.id}')" style="text-align:left;color:inherit;border-radius:12px;padding:10px;min-height:86px;background:#111c31;${style}">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px"><span style="font-size:15px;font-weight:800">${card.code}</span><span style="font-size:10px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${card.title}</span></div>
+        <div style="font-size:11px;color:#cbd5e1;margin-top:5px;line-height:1.4;min-height:15px">${syms.length === 9 ? 'FX 9 ペア' : syms.length ? syms.join(' · ') : '銘柄なし'}</div>
+        <div style="margin-top:6px;display:flex;justify-content:space-between;align-items:center;gap:6px"><span style="font-size:10px;font-weight:700;padding:2px 7px;border-radius:4px;color:${md[1]};background:rgba(${md[2]},.12)">${md[0]}</span>
+          <span style="font-size:11px;font-weight:700;color:#e2e8f0">${e.lev}倍</span></div></button>`;
+    }).join('');
   }
-  window.eaHouseHolOpen = function () { S.houseHol = !S.houseHol; };
+  function houseTools(h) {
+    return `<div style="display:flex;align-items:center;gap:8px"><div style="min-width:80px;font-size:12px;color:#94a3b8">DD10%で半分</div>
+        <div style="flex:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px"><button onclick="eaHouseDD(true)" style="${btn};${h.dd_half ? neon('#22d3ee', '34,211,238') : offBtn}">ON</button><button onclick="eaHouseDD(false)" style="${btn};${!h.dd_half ? neon('#f87171', '248,113,113') : offBtn}">OFF</button></div></div>`;
+  }
+  function houseHol(h) {
+    return `<div class="ea-card" style="padding:8px 12px"><button onclick="eaHouseHolOpen()" style="width:100%;display:flex;justify-content:space-between;background:none;border:0;color:#cbd5e1;font-weight:700;font-size:12px;padding:2px 0"><span>📅 祝日の追加・削除</span><span style="color:#94a3b8">${S.houseHol ? '▲' : '▼'}</span></button>
+      ${S.houseHol ? HOUSE_HOL.map(([k, l]) => `<label style="display:block;font-size:11px;color:#94a3b8;margin-top:8px">${l}<input class="ea-input" style="width:100%;margin-top:4px;font-size:16px" placeholder="2027-06-01" value="${esc((h.holidays[k] || []).join(' '))}" onchange="eaHouseHol('${k}',this.value)"></label>`).join('') : ''}</div>`;
+  }
+  function houseSheet(card) {
+    const h = cfg().house, k = card.house, e = h.eas[k], v = houseNums(card, e), lv = Number(e.lev), red = '#f87171', grn = '#4ade80';
+    const modes = ['auto', 'signal', 'off'].map(m => `<button onclick="eaHouseMode('${k}','${m}')" style="${btn};${e.mode === m ? neon(MODE[m][1], MODE[m][2]) : offBtn}">${MODE[m][0]}</button>`).join('');
+    const chips = card.keys.map(([, x]) => `<button onclick="eaHouseSym('${k}','${x}')" aria-pressed="${!!e.syms[x]}" style="${e.syms[x] ? neon('#4ade80', '74,222,128') : 'border:1px solid #334155;background:#0f172a;color:#94a3b8'};border-radius:999px;padding:8px 12px;font-size:12px;font-weight:700">${x}</button>`).join('');
+    const opts = HOUSE_LEV.indexOf(lv) < 0 ? HOUSE_LEV.concat(lv).sort((a, b) => a - b) : HOUSE_LEV;
+    const levs = opts.map(m => { const no = v.one * m > 16; return `<button ${no ? 'disabled' : `onclick="eaHouseLev('${k}',${m})"`} aria-pressed="${m === lv}" style="${btn};padding:8px 2px;${m === lv ? neon('#22d3ee', '34,211,238') : offBtn}${no ? ';opacity:.3' : ''}"><div style="font-size:14px;color:${m === lv ? '#22d3ee' : '#e2e8f0'}">${m}倍</div><div style="font-size:11px;color:${red};margin-top:2px">${v.stop ? man(-v.stop * m) : '—'}</div></button>`; }).join('');
+    const tile = (a, b, col) => `<div style="background:#0f172a;border:1px solid #1e293b;border-radius:8px;padding:7px 8px"><div style="font-size:10px;color:#94a3b8">${a}</div><div style="font-size:14px;font-weight:700;color:${col || '#e2e8f0'};margin-top:2px">${b}</div></div>`;
+    const bt = card.keys.filter(x => e.syms[x[1]]).map(([key, x]) => { const b = HOUSE_BT[key]; return `<tr style="border-top:1px solid #1e293b"><td style="text-align:left;padding:6px 4px">${x}</td><td>${Math.round(b[9])}回</td><td>${b[5].toFixed(0)}%</td><td>${b[7].toFixed(2)}</td><td style="color:${b[13] < 0 ? red : grn}">${man(b[13] * lv * (HOUSE_FACTOR[k + '@' + x] || 1))}</td></tr>`; }).join('');
+    const lab = t => `<div style="font-size:11px;color:#94a3b8;font-weight:700;margin-bottom:6px">${t}</div>`;
+    return `<div onclick="if(event.target===this)eaLiveClose()" style="position:fixed;inset:0;background:rgba(2,6,23,.72);z-index:300;display:flex;align-items:flex-end">
+      <div style="width:100%;max-height:85vh;overflow:auto;background:#111c31;border:1px solid #26364f;border-radius:16px 16px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div style="font-size:18px;font-weight:800">${card.code} <span style="font-size:12px;color:#94a3b8;font-weight:600">${card.title}</span></div>
+          <button onclick="eaLiveClose()" aria-label="閉じる" style="flex:none;width:36px;height:36px;border-radius:9px;border:1px solid #334155;background:#172033;color:#cbd5e1;font-size:18px">×</button></div>
+        <div>${lab('稼働モード')}<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px">${modes}</div></div>
+        <div>${lab('使う銘柄')}<div style="display:flex;flex-wrap:wrap;gap:6px">${chips}</div></div>
+        <div><div style="display:flex;justify-content:space-between;align-items:baseline">${lab('ロット（資金の何倍）')}<span style="font-size:11px;color:${red}">損切り 1 回 / 資金 100 万円</span></div>
+          <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px">${levs}</div></div>
+        <div>${lab(`${lv}倍・資金 100 万円なら`)}<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px">${tile('損切りに当たった時', v.stop ? man(-v.stop * lv) : '—', red)}${tile('ふだんの負け', v.loss ? man(-v.loss * lv) : '—', red)}${tile('ふだんの勝ち', v.win ? man(v.win * lv) : '—', grn)}${tile('1 年の利益', v.win ? man(v.year * lv) : '—', v.year < 0 ? red : grn)}</div></div>
+        ${bt ? `<table style="width:100%;border-collapse:collapse;font-size:12px;text-align:right"><tr style="color:#94a3b8;font-size:11px"><th style="text-align:left;padding:4px">銘柄</th><th>年</th><th>勝率</th><th>PF</th><th>年の利益</th></tr>${bt}</table>` : ''}
+        ${S.saving ? `<div style="font-size:11px;color:#94a3b8">${esc(S.saving)}</div>` : ''}
+      </div></div>`;
+  }
+  window.eaHouseHolOpen = function () { S.houseHol = !S.houseHol; render(); };
 
   function minLotSection() {
     const rows = MINLOT_LOSS.map(([n, v, w]) => `<div style="padding:7px 0;border-bottom:1px solid #1e293b;font-size:12px"><div style="display:flex;justify-content:space-between;gap:10px"><span>${esc(n)}</span><b style="white-space:nowrap">${esc(v)}</b></div>
       <div style="font-size:10px;color:#64748b;margin-top:2px">損切り幅（真ん中）${esc(w)}</div></div>`).join('');
     return `<div class="ea-card" style="padding:8px 12px;margin-top:4px"><button onclick="eaLiveML()" style="width:100%;display:flex;justify-content:space-between;background:none;border:0;color:#cbd5e1;font-weight:700;font-size:12px;padding:2px 0">
       <span>💴 最小ロットで 1 回負けた時の金額（目安）</span><span style="color:#94a3b8">${S.mlOpen ? '▲' : '▼'}</span></button>
-      ${S.mlOpen ? `<div style="font-size:10px;color:#64748b;margin:6px 0 2px;line-height:1.5">損切りまで行った時の損失。損切り幅は過去のトレードの真ん中の値なので、これより大きい回も小さい回もある。最小ロットのリスク・1% のリスク・OFF を決める目安に。</div>${rows}
-        <div style="font-size:10px;color:#94a3b8;margin-top:8px;line-height:1.6">前提：XM KIWAMI 口座の最小ロット（FX・ゴールド・銀・BTC 0.01、指数 0.1 ＝ 1 ポイントで 0.1 ドル）、2026-11-04 の値段、1 ドル 158.4 円（11/19 に全部の EA で計算し直し、損切り幅は 2023 年以降のトレードの真ん中）。実際の約定（BTC 0.01・UK100）と合うことを確認済み。金額が大きいのはロットではなく損切り幅が広いため。スタンダード・マイクロ口座や値段が変わると金額も変わる。<br>
-        今の決まり：最小ロットでも損失が口座の「リスク」で選んだ % を超える回は自動で見送り（10 万円・1% なら 1,000 円まで、2% なら 2,000 円まで）。</div>` : ''}</div>`;
+      ${S.mlOpen ? `${rows}` : ''}</div>`;
   }
   function featSection() {
     const rows = ALL_KEYS.slice().sort((a, b) => (MIN_ACC[a] - MIN_ACC[b]) || (BTX[b][7] - BTX[a][7])).map(k => {
@@ -285,7 +318,7 @@
     }).join('');
     return `<div class="ea-card" style="padding:8px 12px;margin-top:4px"><button onclick="eaLiveFT()" style="width:100%;display:flex;justify-content:space-between;background:none;border:0;color:#cbd5e1;font-weight:700;font-size:12px;padding:2px 0">
       <span>📘 EA の特徴</span><span style="color:#94a3b8">${S.ftOpen ? '▲' : '▼'}</span></button>
-      ${S.ftOpen ? `<div style="font-size:10px;color:#64748b;margin:6px 0 2px;line-height:1.5">バックテスト（コスト込み・1 回 1R）。「◯万円〜」は最小ロットで 1 回負けても口座の 1% 以下になる額。</div>${rows}` : ''}</div>`;
+      ${S.ftOpen ? `${rows}` : ''}</div>`;
   }
   function btSection() {
     return `<div class="ea-card" style="padding:8px 12px;margin-top:4px"><button onclick="eaLiveBT()" style="width:100%;display:flex;justify-content:space-between;background:none;border:0;color:#cbd5e1;font-weight:700;font-size:12px;padding:2px 0">
@@ -360,8 +393,7 @@
         <table style="width:100%;border-collapse:collapse;font-size:11px;text-align:right">
           <tr style="color:#94a3b8;border-bottom:1px solid #334155"><th style="text-align:left;padding:4px">リスク</th><th>破産確率</th><th>真ん中</th><th>DD 真ん中</th><th>DD 悪い 5%</th></tr>
           ${r.rows.map(x => `<tr style="border-bottom:1px solid #1e293b;${x.risk === r.o.risk ? 'background:rgba(34,211,238,.08)' : ''}"><td style="text-align:left;padding:6px 4px">${x.risk}%</td><td style="color:${col(x.ruin)};font-weight:700">${x.ruin.toFixed(1)}%</td><td style="color:${x.p50 >= 1 ? '#4ade80' : '#f87171'}">${pc(x.p50)}</td><td style="color:#f87171">-${(x.dd50 * 100).toFixed(0)}%</td><td style="color:#f87171">-${(x.dd95 * 100).toFixed(0)}%</td></tr>`).join('')}
-        </table>
-        <div style="font-size:10px;color:#64748b;margin-top:6px;line-height:1.6">対象 ${r.n} 本 · ${r.o.sims} 回 · 2017 年 7 月〜2026 年 10 月の月をランダムに並べ替えて、口座の % で複利。同じ月のトレードはまとめて動かすので、一緒に負ける時期も入る。「DD 悪い 5%」は 20 回に 1 回はこれ以上の DD になる目安。</div>`;
+        </table>`;
     }
     return `<div class="ea-card" style="padding:8px 12px;margin-top:4px"><button onclick="eaLiveMCOpen()" style="width:100%;display:flex;justify-content:space-between;background:none;border:0;color:#cbd5e1;font-weight:700;font-size:12px;padding:2px 0">
       <span>🎲 モンテカルロ（破産確率）</span><span style="color:#94a3b8">${S.mcOpen ? '▲' : '▼'}</span></button>
@@ -600,11 +632,13 @@
       .sort((x, y) => String(y.EntryTime || y.SignalTime).localeCompare(String(x.EntryTime || x.SignalTime))).slice(0, 15).map(t => {   // newest first
       const pr = Number(t.Profit), col = t.Status === 'OPEN' ? '#22d3ee' : pr > 0 ? '#4ade80' : pr < 0 ? '#f87171' : '#94a3b8';
       return `<div onclick="eaLiveTrade('${esc(t.TradeID)}')" style="cursor:pointer;display:flex;justify-content:space-between;gap:8px;padding:8px 2px;border-bottom:1px solid #1e293b;font-size:12px">
-        <div><b>${esc(t.EA)}</b> ${t.Direction === 'BUY' ? '買い' : '売り'}<div style="color:#94a3b8;font-size:11px">${esc(String(t.EntryTime).slice(5, 16))} · ${esc(t.Lot)} lot${markIcon(t) ? ' · ' + markIcon(t) : ''}</div></div>
+        <div><b>${esc(eaName(t.EA))}</b> ${t.Direction === 'BUY' ? '買い' : '売り'}<div style="color:#94a3b8;font-size:11px">${esc(String(t.EntryTime).slice(5, 16))} · ${esc(t.Lot)} lot${markIcon(t) ? ' · ' + markIcon(t) : ''}</div></div>
         <div style="text-align:right;color:${col};font-weight:700">${t.Status === 'OPEN' ? '保有中' : yen(t.Profit)}<div style="font-size:11px;color:#94a3b8">${t.R !== '' && t.R != null ? Number(t.R).toFixed(2) + 'R' : ''}</div></div></div>`;
     }).join('') || '<div style="color:#94a3b8;font-size:12px;padding:10px 0">まだ EA のトレードはありません</div>';
+    const hOn = HCARDS.filter(x => houseOn(c.house, x)).length;
     let sheet = '';
-    if (S.sheet) {
+    if (/^IE/.test(S.sheet || '')) sheet = houseSheet(HCARDS.find(x => x.id === S.sheet));
+    else if (S.sheet) {
       const card = CARDS.find(x => x.id === S.sheet), m = cardMode(c, card);
       const modes = ['auto', 'signal', 'off'].map(v => `<button onclick="eaLiveMode('${card.id}','${v}')" style="${btn};${m === v ? neon(MODE[v][1], MODE[v][2]) : offBtn}">${MODE[v][0]}</button>`).join('');
       const chips = card.keys.map(([k, sym, note]) => { const on = c.eas[k].on;
@@ -656,9 +690,13 @@
             `<button onclick="eaLiveNotify('${k}')" style="${btn};${n[k] !== false ? neon('#22d3ee', '34,211,238') : offBtn}">${l}</button>`).join('')}</div></div>
         ${S.saving || S.err ? `<div style="font-size:11px;color:${/でき|失敗|通信/.test(S.saving + S.err) ? '#f87171' : '#94a3b8'}">${esc(S.saving || S.err)}</div>` : ''}
       </div>
-      <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:4px"><div style="font-size:12px;font-weight:700;color:#94a3b8">EA 一覧</div><div style="display:flex;align-items:center;gap:8px"><span style="font-size:11px;color:#94a3b8">${onCount} / ${ALL_KEYS.length} が ON</span>${onCount < ALL_KEYS.length ? `<button onclick="eaLiveAllOn()" style="${btn};${offBtn};padding:4px 9px;font-size:11px">すべて ON</button>` : ''}</div></div>
-      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">${cards}</div>
-      ${houseSection()}
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;background:#111c31;border:1px solid #26364f;border-radius:12px;padding:5px;margin-top:4px">
+        <button onclick="eaHouseTab(false)" style="${tab(!S.houseTab)}">今の EA</button><button onclick="eaHouseTab(true)" style="${tab(S.houseTab)}">トレードの家${live ? '（デモのみ）' : ''}</button></div>
+      ${S.houseTab ? `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px"><span style="font-size:11px;color:#94a3b8">${hOn} / ${HCARDS.length} が ON</span><span style="display:flex;gap:6px"><button onclick="eaHouseAll('auto')" style="${btn};width:auto;padding:7px 12px;${offBtn}">全部 ON</button><button onclick="eaHouseAll('off')" style="${btn};width:auto;padding:7px 12px;${offBtn}">全部停止</button></span></div>
+      ${houseTools(c.house)}
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">${houseGrid(c.house)}</div>
+      ${houseHol(c.house)}` : `      <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:4px"><div style="font-size:12px;font-weight:700;color:#94a3b8">EA 一覧</div><div style="display:flex;align-items:center;gap:8px"><span style="font-size:11px;color:#94a3b8">${onCount} / ${ALL_KEYS.length} が ON</span>${onCount < ALL_KEYS.length ? `<button onclick="eaLiveAllOn()" style="${btn};${offBtn};padding:4px 9px;font-size:11px">すべて ON</button>` : ''}</div></div>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">${cards}</div>`}
       ${alertSection()}
       ${featSection()}
       ${btSection()}
@@ -675,13 +713,15 @@
   // ---------- EA trades outside the EA tab: home (open), history (closed), analysis (per EA vs backtest), detail
   // Backtest per EA (research feat/final_trades.pkl, R after costs): trades, per year, win %, average R, PF, data from
   const BT = {"DX@AUDJPY": {"n": 2, "py": 0.2, "wr": 0.0, "avgR": -1.027, "pf": 0.0, "since": "2023"}, "DX@AUDUSD": {"n": 5, "py": 0.5, "wr": 40.0, "avgR": 0.202, "pf": 1.33, "since": "2019"}, "DX@BTCUSD": {"n": 6, "py": 0.6, "wr": 33.3, "avgR": 0.335, "pf": 1.45, "since": "2017"}, "DX@EURJPY": {"n": 9, "py": 0.5, "wr": 11.1, "avgR": -0.182, "pf": 0.72, "since": "2008"}, "DX@EURUSD": {"n": 17, "py": 0.8, "wr": 41.2, "avgR": 1.213, "pf": 3.69, "since": "2007"}, "DX@GBPJPY": {"n": 15, "py": 0.8, "wr": 53.3, "avgR": 0.509, "pf": 2.52, "since": "2007"}, "DX@GBPUSD": {"n": 8, "py": 0.4, "wr": 50.0, "avgR": 0.888, "pf": 2.82, "since": "2011"}, "DX@XAUUSD": {"n": 13, "py": 0.7, "wr": 69.2, "avgR": 2.829, "pf": 12.01, "since": "2014"}, "DX@JP225": {"n": 4, "py": 0.4, "wr": 25.0, "avgR": 0.084, "pf": 1.12, "since": "2017"}, "DX@XAGUSD": {"n": 7, "py": 0.7, "wr": 28.6, "avgR": 2.679, "pf": 4.09, "since": "2019"}, "DX@US100": {"n": 10, "py": 1.0, "wr": 30.0, "avgR": 0.97, "pf": 2.5, "since": "2018"}, "DX@US30": {"n": 5, "py": 0.5, "wr": 40.0, "avgR": 0.555, "pf": 1.88, "since": "2017"}, "DX@US500": {"n": 7, "py": 0.7, "wr": 42.9, "avgR": 0.895, "pf": 2.6, "since": "2019"}, "DR@AUDJPY": {"n": 6, "py": 0.6, "wr": 66.7, "avgR": 6.679, "pf": 19.13, "since": "2019"}, "DR@AUDUSD": {"n": 15, "py": 1.5, "wr": 46.7, "avgR": 1.336, "pf": 3.61, "since": "2019"}, "DR@BTCUSD": {"n": 7, "py": 0.7, "wr": 57.1, "avgR": 2.884, "pf": 7.61, "since": "2021"}, "DR@CADJPY": {"n": 14, "py": 0.7, "wr": 50.0, "avgR": 0.918, "pf": 2.78, "since": "2007"}, "DR@CHFJPY": {"n": 14, "py": 0.7, "wr": 35.7, "avgR": 0.365, "pf": 1.59, "since": "2007"}, "DR@EURJPY": {"n": 15, "py": 0.8, "wr": 33.3, "avgR": 1.104, "pf": 2.74, "since": "2007"}, "DR@EURUSD": {"n": 14, "py": 0.7, "wr": 14.3, "avgR": 0.171, "pf": 1.2, "since": "2007"}, "DR@GBPJPY": {"n": 21, "py": 1.1, "wr": 33.3, "avgR": 0.707, "pf": 2.03, "since": "2010"}, "DR@GBPUSD": {"n": 23, "py": 1.1, "wr": 47.8, "avgR": 0.913, "pf": 2.87, "since": "2007"}, "DR@XAUUSD": {"n": 12, "py": 0.6, "wr": 16.7, "avgR": -0.333, "pf": 0.62, "since": "2013"}, "DR@JP225": {"n": 11, "py": 1.1, "wr": 18.2, "avgR": -0.593, "pf": 0.32, "since": "2017"}, "DR@XAGUSD": {"n": 11, "py": 1.1, "wr": 36.4, "avgR": 0.176, "pf": 1.23, "since": "2018"}, "DR@US100": {"n": 8, "py": 0.8, "wr": 62.5, "avgR": 0.966, "pf": 3.5, "since": "2019"}, "DR@US30": {"n": 12, "py": 1.2, "wr": 66.7, "avgR": 1.794, "pf": 6.28, "since": "2019"}, "DR@US500": {"n": 11, "py": 1.1, "wr": 54.5, "avgR": 1.9, "pf": 5.63, "since": "2019"}, "DR@USDCAD": {"n": 15, "py": 0.8, "wr": 60.0, "avgR": 1.715, "pf": 5.14, "since": "2007"}, "DR@USDCHF": {"n": 12, "py": 0.6, "wr": 33.3, "avgR": 0.253, "pf": 1.36, "since": "2007"}, "DY@AUDJPY": {"n": 32, "py": 3.2, "wr": 34.4, "avgR": 0.935, "pf": 2.44, "since": "2018"}, "DY@AUDUSD": {"n": 42, "py": 4.2, "wr": 33.3, "avgR": 0.352, "pf": 1.52, "since": "2018"}, "DY@EURJPY": {"n": 74, "py": 3.7, "wr": 28.4, "avgR": 0.453, "pf": 1.68, "since": "2007"}, "DY@EURUSD": {"n": 70, "py": 3.5, "wr": 38.6, "avgR": 0.545, "pf": 1.9, "since": "2007"}, "DY@GBPJPY": {"n": 81, "py": 4.0, "wr": 40.7, "avgR": 0.698, "pf": 2.2, "since": "2006"}, "DY@GBPUSD": {"n": 67, "py": 3.4, "wr": 40.3, "avgR": 0.635, "pf": 2.04, "since": "2007"}, "DY@USDJPY": {"n": 63, "py": 3.1, "wr": 30.2, "avgR": 0.395, "pf": 1.57, "since": "2006"}, "DC@AUDJPY": {"n": 4, "py": 0.4, "wr": 25.0, "avgR": -0.473, "pf": 0.05, "since": "2019"}, "DC@AUDUSD": {"n": 3, "py": 0.3, "wr": 66.7, "avgR": 0.215, "pf": 17.65, "since": "2021"}, "DC@EURJPY": {"n": 9, "py": 0.5, "wr": 55.6, "avgR": 1.152, "pf": 4.51, "since": "2010"}, "DC@EURUSD": {"n": 7, "py": 0.3, "wr": 85.7, "avgR": 2.068, "pf": 15.04, "since": "2007"}, "DC@GBPJPY": {"n": 5, "py": 0.2, "wr": 60.0, "avgR": 0.673, "pf": 16.71, "since": "2012"}, "DC@GBPUSD": {"n": 6, "py": 0.3, "wr": 16.7, "avgR": -0.626, "pf": 0.02, "since": "2014"}, "DC@USDJPY": {"n": 14, "py": 0.7, "wr": 57.1, "avgR": 0.419, "pf": 3.57, "since": "2007"}, "DA@AUDJPY": {"n": 14, "py": 1.9, "wr": 35.7, "avgR": 1.425, "pf": 3.21, "since": "2019"}, "DB@AUDJPY": {"n": 5, "py": 0.5, "wr": 40.0, "avgR": 4.345, "pf": 7.89, "since": "2020"}, "DW@AUDJPY": {"n": 26, "py": 2.6, "wr": 42.3, "avgR": 1.187, "pf": 3.42, "since": "2019"}, "DA@AUDUSD": {"n": 13, "py": 1.6, "wr": 23.1, "avgR": -0.301, "pf": 0.64, "since": "2018"}, "DB@AUDUSD": {"n": 7, "py": 0.7, "wr": 57.1, "avgR": 2.856, "pf": 7.2, "since": "2019"}, "DW@AUDUSD": {"n": 15, "py": 1.5, "wr": 33.3, "avgR": 0.193, "pf": 1.28, "since": "2018"}, "DA@EURJPY": {"n": 25, "py": 1.3, "wr": 28.0, "avgR": 0.11, "pf": 1.15, "since": "2008"}, "DB@EURJPY": {"n": 21, "py": 1.1, "wr": 33.3, "avgR": 1.178, "pf": 2.84, "since": "2007"}, "DW@EURJPY": {"n": 45, "py": 2.2, "wr": 35.6, "avgR": 0.528, "pf": 1.92, "since": "2008"}, "DA@EURUSD": {"n": 28, "py": 1.4, "wr": 28.6, "avgR": 0.315, "pf": 1.51, "since": "2007"}, "DB@EURUSD": {"n": 20, "py": 1.0, "wr": 20.0, "avgR": -0.395, "pf": 0.49, "since": "2007"}, "DW@EURUSD": {"n": 41, "py": 2.0, "wr": 36.6, "avgR": 0.462, "pf": 1.83, "since": "2008"}, "DA@GBPJPY": {"n": 26, "py": 1.3, "wr": 46.2, "avgR": 0.852, "pf": 2.54, "since": "2007"}, "DB@GBPJPY": {"n": 19, "py": 0.9, "wr": 31.6, "avgR": 1.054, "pf": 2.54, "since": "2008"}, "DW@GBPJPY": {"n": 36, "py": 1.8, "wr": 58.3, "avgR": 1.123, "pf": 4.07, "since": "2008"}, "DA@GBPUSD": {"n": 42, "py": 2.1, "wr": 42.9, "avgR": 0.702, "pf": 2.24, "since": "2007"}, "DB@GBPUSD": {"n": 16, "py": 0.8, "wr": 37.5, "avgR": 3.431, "pf": 6.77, "since": "2007"}, "DW@GBPUSD": {"n": 37, "py": 1.9, "wr": 51.4, "avgR": 1.411, "pf": 3.86, "since": "2008"}, "DA@USDJPY": {"n": 29, "py": 1.5, "wr": 17.2, "avgR": 0.012, "pf": 1.01, "since": "2007"}, "DB@USDJPY": {"n": 15, "py": 0.8, "wr": 26.7, "avgR": 0.877, "pf": 2.13, "since": "2007"}, "DW@USDJPY": {"n": 28, "py": 1.4, "wr": 46.4, "avgR": 1.08, "pf": 3.3, "since": "2007"}, "Q@AUDJPY":{"n":111,"py":5.3,"wr":44.1,"avgR":0.683,"pf":2.21,"since":"2005"},"CA@AUDJPY":{"n":231,"py":10.7,"wr":48.5,"avgR":0.248,"pf":1.49,"since":"2005"},"C@EURUSD":{"n":199,"py":9.3,"wr":54.8,"avgR":0.461,"pf":2.1,"since":"2005"},"C@USDJPY":{"n":224,"py":10.4,"wr":46.4,"avgR":0.373,"pf":1.75,"since":"2005"},"DS@JP225":{"n":124,"py":13.4,"wr":39.5,"avgR":0.255,"pf":1.83,"since":"2017"},"DS@US500":{"n":57,"py":6.2,"wr":42.1,"avgR":0.259,"pf":1.78,"since":"2017"},"DS@XAUUSD":{"n":189,"py":9.0,"wr":49.2,"avgR":0.27,"pf":1.58,"since":"2005"},"J2@USDJPY":{"n":234,"py":11.5,"wr":41.5,"avgR":0.565,"pf":2.01,"since":"2006"},"M@US30":{"n":91,"py":9.9,"wr":71.4,"avgR":0.077,"pf":1.41,"since":"2017"},"M@US500":{"n":89,"py":9.7,"wr":76.4,"avgR":0.132,"pf":1.85,"since":"2017"},"Q@XAGUSD":{"n":254,"py":12.2,"wr":40.6,"avgR":0.512,"pf":1.92,"since":"2005"},"Q@XAUUSD":{"n":457,"py":21.0,"wr":44.6,"avgR":0.545,"pf":2.04,"since":"2005"},"S@BTCUSD":{"n":349,"py":37.3,"wr":33.2,"avgR":0.581,"pf":1.82,"since":"2017"},"S@XAUUSD":{"n":410,"py":19.0,"wr":35.6,"avgR":0.498,"pf":1.78,"since":"2005"},"T2@EURUSD":{"n":303,"py":14.0,"wr":42.2,"avgR":0.533,"pf":1.91,"since":"2005"},"T@US30":{"n":101,"py":10.9,"wr":40.6,"avgR":0.304,"pf":1.49,"since":"2017"},"P@XAUUSD":{"n":318,"py":14.9,"wr":48.4,"avgR":0.95,"pf":3.0,"since":"2005"},"P@EURUSD":{"n":158,"py":7.4,"wr":51.3,"avgR":0.373,"pf":1.81,"since":"2005"},"P@USDJPY":{"n":178,"py":8.2,"wr":42.7,"avgR":0.266,"pf":1.5,"since":"2005"},"P@US500":{"n":128,"py":13.9,"wr":49.2,"avgR":0.254,"pf":1.53,"since":"2017"},"P@US100":{"n":122,"py":13.3,"wr":50.8,"avgR":0.298,"pf":1.64,"since":"2017"},"DL@EURUSD":{"n":44,"py":2.0,"wr":59.1,"avgR":0.249,"pf":1.59,"since":"2005"},"DL@USDJPY":{"n":46,"py":2.1,"wr":54.3,"avgR":0.322,"pf":1.76,"since":"2005"},"HL@EURUSD":{"n":89,"py":4.2,"wr":52.8,"avgR":1.32,"pf":4.19,"since":"2005"},"Q@BTCUSD":{"n":332,"py":36.2,"wr":37.7,"avgR":0.728,"pf":2.19,"since":"2017"},"IX@US30":{"n":48,"py":5.5,"wr":52.1,"avgR":0.143,"pf":1.35,"since":"2018"},"IX@US500":{"n":50,"py":5.4,"wr":56.0,"avgR":0.144,"pf":1.43,"since":"2017"},"IX@US100":{"n":52,"py":5.6,"wr":59.6,"avgR":0.331,"pf":1.97,"since":"2017"},"IX@JP225":{"n":58,"py":6.3,"wr":58.6,"avgR":0.311,"pf":1.96,"since":"2017"}};
+  HKEYS.forEach(k => { const b = HOUSE_BT[k]; BT[k] = {n: b[2], py: b[9], wr: b[5], avgR: b[6], pf: b[7], since: String(b[0])}; });
+  const famBt = id => FAM_BT[id] || HOUSE_FAM[id];
   const ACC_JA = {demo: 'デモ', live: '本番'};
   let V = {histAcc: 'demo', anAcc: 'demo'};
   function eaName(key) {
     if (/^RES:/.test(String(key || ''))) return '予約エントリー';
-    const k = String(key || ''), card = CARDS.find(c => c.keys.some(x => x[0] === k));
+    const k = String(key || ''), card = CARDS.concat(HCARDS).find(c => c.keys.some(x => x[0] === k));
     const sym = k.split('@')[1] || '';
-    return k;                                   // 2026-11-20 (user): EAs are written as their code everywhere (P@EURUSD, DB@GBPUSD ...)
+    return k.replace(/^IE/, '家');               // 2026-11-20 (user): EAs are written as their code everywhere (P@EURUSD, DB@GBPUSD ...)
   }
   const rawTrades = () => ((S.dash && S.dash.trades) || []).filter(t => !/^RES:/.test(String(t.EA)));   // reservations are recorded as 裁量 trades (Trades)
   const isEx = t => !!String(t.Excluded || '').trim();      // 2026-11-20: left out of every result by the trader (wrong lot ...)
@@ -728,13 +768,13 @@
       if (!appKey()) return '<div style="color:#94a3b8;text-align:center;padding:20px">EA 設定タブで合言葉を入れると、EA のトレードが出ます</div>';
       const tab = a => `<button class="toggle-btn ${V.histAcc === a ? 'active' : ''}" onclick="eaLiveHistAcc('${a}')" style="flex:1">${ACC_JA[a]}口座</button>`;
       let xs = rawTrades().filter(t => String(t.Account) === V.histAcc && t.Status !== 'OPEN');
-      const cardOf = k => /^RES:/.test(String(k)) ? 'RES' : ((CARDS.find(c => c.keys.some(x => x[0] === k)) || {}).id || '');
+      const cardOf = k => /^RES:/.test(String(k)) ? 'RES' : ((CARDS.concat(HCARDS).find(c => c.keys.some(x => x[0] === k)) || {}).id || '');
       // 2026-11-20: every EA family is a chip (with its count, dimmed when none yet) + 旧 EA (keys no longer in the app);
       // a family with several EAs gets a second row per symbol (D@: B / C / W x symbol)
       const cnt = {}; xs.forEach(t => { const c = cardOf(t.EA) || 'OLD'; cnt[c] = (cnt[c] || 0) + 1; });
       const chip = (id, label, n, on, fn) => `<button class="toggle-btn ${on ? 'active' : ''}" onclick="${fn}('${id}')" style="flex:none;font-size:11px;padding:5px 9px;white-space:nowrap${n ? '' : ';opacity:.4'}">${label}${n ? ' <span style="color:#94a3b8">' + n + '</span>' : ''}</button>`;
-      let chips = `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">${chip('', 'すべて', xs.length, !V.histEA, 'eaLiveHistEA')}${CARDS.map(c => chip(c.id, famCode(c), cnt[c.id] || 0, V.histEA === c.id, 'eaLiveHistEA')).join('')}${cnt.OLD ? chip('OLD', '旧 EA', cnt.OLD, V.histEA === 'OLD', 'eaLiveHistEA') : ''}</div>`;
-      const card = CARDS.find(c => c.id === V.histEA);
+      let chips = `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">${chip('', 'すべて', xs.length, !V.histEA, 'eaLiveHistEA')}${CARDS.map(c => chip(c.id, famCode(c), cnt[c.id] || 0, V.histEA === c.id, 'eaLiveHistEA')).join('')}${HCARDS.filter(c => cnt[c.id]).map(c => chip(c.id, '家' + c.code, cnt[c.id], V.histEA === c.id, 'eaLiveHistEA')).join('')}${cnt.OLD ? chip('OLD', '旧 EA', cnt.OLD, V.histEA === 'OLD', 'eaLiveHistEA') : ''}</div>`;
+      const card = CARDS.concat(HCARDS).find(c => c.id === V.histEA);
       if (V.histEA) xs = xs.filter(t => (cardOf(t.EA) || 'OLD') === V.histEA);
       if (card && card.keys.length > 1) {
         const kc = {}; xs.forEach(t => { kc[t.EA] = (kc[t.EA] || 0) + 1; });
@@ -755,32 +795,34 @@
       const xs = allTrades().filter(t => String(t.Account) === V.anAcc && t.Status === 'CLOSED');
       const by = {}; xs.forEach(t => (by[t.EA] = by[t.EA] || []).push(t));
       const num = (v, d) => v == null || isNaN(v) ? '—' : Number(v).toFixed(d);
-      const famOf = k => (CARDS.find(c => c.keys.some(x => x[0] === k)) || {}).id;
+      const famOf = k => (CARDS.concat(HCARDS).find(c => c.keys.some(x => x[0] === k)) || {}).id;
       const st = g => { const R = g.map(t => Number(t.R) || 0), n = R.length, w = R.filter(r => r > 0).length, pos = R.filter(r => r > 0).reduce((a, b) => a + b, 0),
         neg = -R.filter(r => r < 0).reduce((a, b) => a + b, 0), sum = R.reduce((a, b) => a + b, 0); return {n, w, sum, avg: n ? sum / n : null, pf: neg > 0 ? pos / neg : null}; };
       const mark = j => j ? `<span style="font-weight:800;color:${j.c}">${j.m}</span>` : '<span style="color:#64748b">—</span>';
-      const famRows = CARDS.map(c => {
-        const g = c.keys.flatMap(k => by[k[0]] || []), a = st(g), j = judge(a.n, a.avg, FAM_BT[c.id].avg, FAM_BT[c.id].sd);
-        return `<tr style="border-bottom:1px solid #1e293b"><td style="padding:6px 4px;text-align:left;font-weight:700">${famCode(c)}</td><td>${mark(j)}</td><td>${a.n}</td>
-          <td>${num(a.avg, 2)}<div style="color:#64748b">${num(FAM_BT[c.id].avg, 2)}</div></td><td>${a.n ? (a.sum > 0 ? '+' : '') + a.sum.toFixed(1) : '—'}</td></tr>`;
-      }).join('');
-      const rows = ALL_KEYS.map(k => {
-        const a = st(by[k] || []), b = BT[k] || {}, f = FAM_BT[famOf(k)] || {}, exp = expOf(k), j = judge(a.n, a.avg, exp, f.sd);
-        return `<tr style="border-bottom:1px solid #1e293b"><td style="padding:6px 4px;text-align:left">${esc(k)}</td><td>${mark(j)}</td><td>${a.n}</td>
+      const famRow = c => {
+        const g = c.keys.flatMap(k => by[k[0]] || []), a = st(g), j = judge(a.n, a.avg, famBt(c.id).avg, famBt(c.id).sd);
+        return `<tr style="border-bottom:1px solid #1e293b"><td style="padding:6px 4px;text-align:left;font-weight:700">${c.house ? '家' + c.code : famCode(c)}</td><td>${mark(j)}</td><td>${a.n}</td>
+          <td>${num(a.avg, 2)}<div style="color:#64748b">${num(famBt(c.id).avg, 2)}</div></td><td>${a.n ? (a.sum > 0 ? '+' : '') + a.sum.toFixed(1) : '—'}</td></tr>`;
+      };
+      const keyRow = k => {
+        const a = st(by[k] || []), b = BT[k] || {}, f = famBt(famOf(k)) || {}, exp = expOf(k), j = judge(a.n, a.avg, exp, f.sd);
+        return `<tr style="border-bottom:1px solid #1e293b"><td style="padding:6px 4px;text-align:left">${esc(eaName(k))}</td><td>${mark(j)}</td><td>${a.n}</td>
           <td>${a.n ? (a.w / a.n * 100).toFixed(0) + '%' : '—'}<div style="color:#64748b">${num(b.wr, 0)}%</div></td>
           <td>${num(a.avg, 2)}<div style="color:#64748b">${num(exp, 2)}</div></td>
           <td>${a.pf != null ? a.pf.toFixed(2) : a.n ? '∞' : '—'}<div style="color:#64748b">${num(b.pf, 2)}</div></td>
           <td>${a.n ? (a.sum > 0 ? '+' : '') + a.sum.toFixed(1) : '—'}<div style="color:#64748b">${num(b.py, 0)}回/年</div></td></tr>`;
-      }).join('');
+      };
+      const famRows = CARDS.map(famRow).join(''), rows = ALL_KEYS.map(keyRow).join(''), hFam = HCARDS.map(famRow).join(''), hRows = HKEYS.map(keyRow).join('');
       const th = '<tr style="color:#94a3b8;border-bottom:1px solid #334155"><th style="text-align:left;padding:4px">EA</th><th>判定</th><th>回数</th>';
       return `<div class="section" style="margin-bottom:14px"><div class="section-title" style="margin-bottom:8px">🤖 EA の成績（${ACC_JA[V.anAcc]}口座 · 実際 / <span style="color:#64748b">バックテスト</span>）</div>
-        <div style="font-size:11px;color:#94a3b8;line-height:1.6;margin-bottom:6px">○ 範囲内 · △ 下振れ（バックテストの平均から、回数に応じたブレの 1〜2 倍下） · × 要確認（2 倍より下） · — まだトレードなし。回数が少ないうちはブレが大きいので途中経過として見る</div>
         <div style="font-size:12px;font-weight:700;color:#cbd5e1;margin:8px 0 4px">系統ごと</div>
         <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:11px;text-align:right;white-space:nowrap">${th}<th>平均R</th><th>合計R</th></tr>${famRows}</table></div>
         <div style="font-size:12px;font-weight:700;color:#cbd5e1;margin:12px 0 4px">EA ごと</div>
         <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:11px;text-align:right;white-space:nowrap">${th}<th>勝率</th><th>平均R</th><th>PF</th><th>合計R</th></tr>${rows}</table></div>
-        <div style="font-size:10px;color:#64748b;margin-top:6px;line-height:1.6">下の灰色がバックテスト。EA ごとの平均 R の目安は、バックテストが 30 回以上ならその EA の平均、少なければ系統の平均。ブレ＝系統の 1 回あたりのばらつき ÷ √回数。
-          大勝ちで稼ぐ EA（D@・DR・DX・S・Q など）は、大勝ちが来るまで △ になりやすい。× が続く時に止めるか考える。</div></div>`;
+        <div style="font-size:12px;font-weight:700;color:#cbd5e1;margin:14px 0 4px">トレードの家</div>
+        <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:11px;text-align:right;white-space:nowrap">${th}<th>平均R</th><th>合計R</th></tr>${hFam}</table></div>
+        <div style="font-size:12px;font-weight:700;color:#cbd5e1;margin:12px 0 4px">トレードの家（銘柄ごと）</div>
+        <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:11px;text-align:right;white-space:nowrap">${th}<th>勝率</th><th>平均R</th><th>PF</th><th>合計R</th></tr>${hRows}</table></div></div>`;
     }
   };
   function refreshViews() {
@@ -990,8 +1032,8 @@
   };
   function setupAnalysis() {
     const fe = document.getElementById('flt-ea'), fs = document.getElementById('flt-ea-sym');
-    if (fe && fe.options.length <= 1) ALL_KEYS.forEach(k => fe.add(new Option(eaName(k), k)));
-    if (fs && fs.options.length <= 1) [...new Set(ALL_KEYS.map(k => k.split('@')[1]))].sort().forEach(x => fs.add(new Option(x, x)));
+    if (fe && fe.options.length <= 1) ALL_KEYS.concat(HKEYS).forEach(k => fe.add(new Option(eaName(k), k)));
+    if (fs && fs.options.length <= 1) [...new Set(ALL_KEYS.concat(HKEYS).map(k => k.split('@')[1]))].sort().forEach(x => fs.add(new Option(x, x)));
     const fa = document.getElementById('flt-acc'); if (fa && !fa._eal) { fa._eal = 1; fa.addEventListener('change', () => { const an = document.getElementById('eal-analysis'); if (an && an.style.display !== 'none') an.innerHTML = window.eaLive.analysisHtml(); }); }
     if (typeof updateAnalysisFilterVisibility === 'function') updateAnalysisFilterVisibility();
   }
