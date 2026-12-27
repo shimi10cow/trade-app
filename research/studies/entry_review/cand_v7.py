@@ -371,6 +371,13 @@ def _accept(e):
         if fl>=2 and abs(ma(j)-ma(j-10))<ad: return False
     if RMV:   # 12/25 7b B2 (2-4): at the return move to a broken H4 propulsion TL of our side (for a buy: under a broken up line, within RMV ATR4)
         if any(r[6]==v and r[7] and te-10*1440<=r[7]<=te and 0<=v*(lv_at(r,te)-px)<=RMV*e['a4'] for r in PT['H4']): return False
+    if CHASE and e.get('ft') is not None:   # 12/27 CHASE (user: 「追撃は位置が悪い」; E1DIAG: entries 1 ATR4 or more past the first M15 trigger of the pullback = 2R 23%):
+        # the first M15 trigger (neck break) since 1 h before the pullback's first touch; entering CHASE ATR4 or more past it = a chase, no entry
+        v=e['v']; i_=MJ.searchsorted(e['ft'],'right')-1; x_=(Ml if v>0 else Mh)[i_-3:i_+1]; x_=float(x_.min() if v>0 else x_.max())
+        r_=trig(v,e['ft']-60,e['te']-1,x_,e['a4'])
+        if r_ and r_[1] not in ('失敗','時間切れ') and r_[0]<e['te']:
+            ie_=MJ.searchsorted(e['te'],'right')-1; i1_=MJ.searchsorted(r_[0],'right')-1
+            if v*(Mc[ie_]-Mc[i1_])>=CHASE*e['a4']: WHY[0]='追撃（最初のきっかけより遠い）'; return False
     return True
 def episodes(viewf,name,a,b):
     """as cand_v2, but a candidate the later rules reject does not end the pullback: the next touch in it is still looked at (12/25 #7)"""
@@ -384,6 +391,7 @@ def episodes(viewf,name,a,b):
             hit=[(p,k) for p,k in levels(v,t) if -0.3*a4<=v*(x-p)<=TOUCHTOL*a4]   # 12/27 TOUCHTOL (default 0.3): how far short of the level (buy: above it) still counts as a touch
             if not hit: continue
             hp=[r for r in P4[:PK['H4'].searchsorted(t,'right')] if r[1]==v]; leg=hp[-1][0] if hp else -1
+            FT.setdefault((v,leg),t)   # 12/27 CHASE: the first touch of this pullback
             hit=[(p,k) for p,k in hit if (v,leg,k,round(p/(0.3*a4))) not in USED]
             if not hit: continue
             if E1FIRST and (v,leg) in FIRST: SKIP.append(dict(v=v,t0=t,first_t0=FIRST[(v,leg)][0],first_te=FIRST[(v,leg)][1],first_trig=FIRST[(v,leg)][2],why=(FIRST[(v,leg)][3] if len(FIRST[(v,leg)])>3 else ''))); continue   # 12/27 E1FIRST=1 (user: 「15分転換で入るのは固定。その時に入れないならスルー。後の転換で追撃しない」):
@@ -394,15 +402,17 @@ def episodes(viewf,name,a,b):
             if E1FIRST and r and r[1] not in ('失敗','時間切れ'): FIRST[(v,leg)]=(t,r[0],r[1])
             te=r[0] if r else t+2*1440
             e=dict(v=v,t0=t,te=te,trig=(r[1] if r else '時間切れ'),line='・'.join(sorted(set(k for _,k in hit))),a4=a4)
+            e['ft']=None if (v,leg) in ENTLEG else FT[(v,leg)]   # a second entry in the pullback is left as it is (user: 「2 回目の入りは今はそのまま」)
             if E1DIAG and e['trig'] not in('失敗','時間切れ'):   # 12/27 E1DIAG=1: log every M15 trigger the touches produced, taken or not, with the reason
                 ok_=_accept(e); LOG.append(dict(v=v,leg=leg,t0=t,te=te,trig=e['trig'],line=e['line'],ok=bool(ok_),why=('' if ok_ else (WHY[0] or 'ほかの条件'))))
             if e['trig'] not in('失敗','時間切れ') and NEWEP and not _accept(e):
                 if E1FIRST and FIRST.get((v,leg),(0,0))[1]==te: FIRST[(v,leg)]=FIRST[(v,leg)][:3]+(WHY[0] or 'ほかの条件',)
                 continue
             E.append(e)
+            if e['trig'] not in('失敗','時間切れ'): ENTLEG.add((v,leg))
             if not (TRIG==7 and e['trig']=='時間切れ'): v_end[v]=te+60   # 12/25: a touch that never triggered does not block the next touch for 2 days
     return E
-NEWEP=int(os.environ.get('NEWEP','0')); E1FIRST=int(os.environ.get('E1FIRST','0')); FIRST={}; SKIP=[]; WHY=['']; E1DIAG=int(os.environ.get('E1DIAG','0')); TOUCH15=int(os.environ.get('TOUCH15','0')); TRIGSAME=int(os.environ.get('TRIGSAME','0')); TOUCHTOL=float(os.environ.get('TOUCHTOL','0.3')); LOG=[]
+NEWEP=int(os.environ.get('NEWEP','0')); E1FIRST=int(os.environ.get('E1FIRST','0')); FIRST={}; SKIP=[]; WHY=['']; E1DIAG=int(os.environ.get('E1DIAG','0')); TOUCH15=int(os.environ.get('TOUCH15','0')); TRIGSAME=int(os.environ.get('TRIGSAME','0')); TOUCHTOL=float(os.environ.get('TOUCHTOL','0.3')); CHASE=float(os.environ.get('CHASE','0')); FT={}; ENTLEG=set(); LOG=[]
 E_=[]; USED.clear()
 VIEW=os.environ.get('VIEW','u')
 if VIEW=='any': pass   # 12/25: u = your view (from marks), h4 = the H4 Dow, v1 = view_v1.json (H4 Dow + waits)
