@@ -4,7 +4,7 @@
 # WNAME (default wide) = output folder, WEXTRA = env added to WIDE (12/26: wide_nt = M15TL=0).
 # Output: results/<WNAME>/<name>.json (20 years, hold-out years left out; 2003 from the dev run because the data starts in May 2003).
 cd "$(dirname "$0")/.."; W=${WNAME:-wide}; O=/tmp/claude-0/s/784052288241/scratchpad/$W; mkdir -p $O results/$W
-WIDE="BR=1 BRF=0 H1S=0 R2=1 R4=1 TORI=2 HZ=2 DOORTOL=0.3 TWICE=4 TWX=0.3 TRIG=7 ZZ=0.5 TMG=0.1 DBP=0.3 NEWEP=1 STG=2 STGN=1 VIEW=any FX=2 LVFIX=1 CONFTF=1 $WEXTRA"   # 12/27 LVFIX=1 is the standard
+WIDE="BR=1 BRF=0 H1S=0 R2=1 R4=1 TORI=2 HZ=2 DOORTOL=0.3 TWICE=4 TWX=0.3 TRIG=7 ZZ=0.5 TMG=0.1 DBP=0.3 NEWEP=1 STG=2 STGN=1 VIEW=any FX=2 LVFIX=1 CONFTF=1 TLRUN=3 $WEXTRA"   # 12/27 LVFIX=1, TLRUN=3 are the standard; lines = review/data (12/27 L2 standard: CONFDRAW=2 lines)
 run() {  # name, extra env
   n=$1; shift
   for y in dev 2004 2005 2006 2007 2009 2010 2011 2012 2013 2014 2016 2017 2018 2019 2021 2022 2023 2024 2025 2026; do echo $y; done | \
