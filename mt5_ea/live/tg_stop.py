@@ -24,6 +24,8 @@ from pathlib import Path
 
 import requests
 
+from mt5_ea.telegram_notify import redact
+
 LEASE_SEC = 120
 
 
@@ -112,7 +114,7 @@ class Relay:
                     self._append(rows)
             except Exception as ex:
                 if not self._warned:
-                    logging.warning('Telegram commands unavailable: %s', ex); self._warned = True
+                    logging.warning('Telegram commands unavailable: %s', redact(ex)); self._warned = True
                 time.sleep(30)
 
     def start(self):

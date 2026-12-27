@@ -1,10 +1,16 @@
 """Non-blocking Telegram notifications for Hybrid EA."""
-import os, queue, threading, time, logging
+import os, queue, re, threading, time, logging
 import requests
 
 def _credentials():
     # Read at use-time so tests/relaunchers can refresh credentials without module reload.
     return os.getenv("EA_TELEGRAM_BOT_TOKEN","").strip(),os.getenv("EA_TELEGRAM_CHAT_ID","").strip()
+def redact(x):
+    """Error text without the bot token (requests puts the whole address, token included, into its messages)."""
+    s=str(x); token=_credentials()[0]
+    if token:s=s.replace(token,"***")
+    return re.sub(r"\d{5,}:[A-Za-z0-9_-]{20,}","***",s)
+
 _q=queue.Queue(maxsize=500)
 _started=False
 _lock=threading.Lock()
@@ -22,7 +28,7 @@ def connectivity_check(timeout=5):
         r=requests.get(f"https://api.telegram.org/bot{token}/getMe",timeout=timeout);r.raise_for_status()
         r=requests.get(f"https://api.telegram.org/bot{token}/getChat",params={"chat_id":chat_id},timeout=timeout);r.raise_for_status()
         return True,"OK"
-    except Exception as e:return False,str(e)
+    except Exception as e:return False,redact(e)
 
 def _worker():
     while True:
@@ -36,7 +42,7 @@ def _worker():
                     r=requests.post(f"https://api.telegram.org/bot{token}/sendMessage",data={"chat_id":chat_id,"text":text},timeout=5)
                     r.raise_for_status();delivered=True;break
                 except Exception as e:
-                    if attempt==2:logging.warning("Telegram notification failed after retries (%s): %s",kind,e)
+                    if attempt==2:logging.warning("Telegram notification failed after retries (%s): %s",kind,redact(e))
                     else:time.sleep(1.5*(attempt+1))
             if not delivered and not configured():logging.warning("Telegram notification dropped (%s): credentials missing",kind)
         finally:
