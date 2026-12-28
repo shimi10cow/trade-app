@@ -375,10 +375,54 @@ def trig5(v,t0,tmax,lv,a4):
             _ORIG[(v,int(t0),t)]=float(b)   # 12/25: the turn's origin (last M15 low before the neck break) = the stop
             return (t,f"M15 {tl}{('ダブルボトム' if v>0 else 'ダブルトップ') if dbl else 'ダウ転換'}")
     return None
+def trig8(v,t0,tmax,lv,a4):
+    """12/28 TRIGN=1 (user: 「ダウ転換がメイン。トレンド転換やから。ただそれだけじゃ遅いパターンがあるから、ダブルトップでのエントリーも入れましょう。早い方で入る」
+    「線に刺さってストンと落ちた時はダブルトップにならないから、ダウ転換で入るは OK」「24 時間前から見るのはあり。確定するのが触れた後であればいい。
+    その水平線でダブルトップを形成していることが確認できたらいい」). Buy shown (sell is the mirror). M15 zigzag (ZZ x ATR4) from 24 h before the touch, bars up to now only.
+    ダウ転換: the lowest low since then = the move's bottom, which must be at the line (at most 1 ATR4 below it, at most TOUCHTOL above it);
+      neck = the last fixed high before that bottom (the 戻り高値 the bottom was made from). A V bottom (stab and back) enters here.
+    ダブルボトム: the last fixed high, the low after it (the bottom so far) and the fixed low before it within 0.3 ATR4 of each other, both at the line as above;
+      neck = that high (between the two lows), DBP above the first low. Usually breaks before the ダウ転換 neck (it is the earlier entry).
+    Enter at the first M15 close TMG beyond either neck after the touch; a neck already closed through after its bottom does not count; a neck must be PROM above the bottom.
+    The same 失敗 rule (1 ATR4 beyond the line) and M15 correction TL naming as trig5."""
+    i0,i1=MJ.searchsorted(t0,'left' if TRIGSAME else 'right'),MJ.searchsorted(tmax,'right'); a=max(0,MJ.searchsorted(t0-24*60))
+    C=[r for r in CT['M15'] if (r[5]-r[3])*v<0 and r[2]>=t0-2*1440 and r[7] and t0-4*60<r[7]<=tmax]
+    tlb=min((r[7] for r in C),default=None)
+    has=[r for r in CT['M15'] if (r[5]-r[3])*v<0 and r[2]>=t0-2*1440 and r[0]<=tmax]
+    zz=ZZ*a4; mg=float(os.environ.get('TMG','0'))*a4; X=(Ml if v>0 else Mh)
+    at=lambda x: -1.0*a4<=v*(x-lv)<=TOUCHTOL*a4
+    for i in range(i0,i1):
+        t=int(MJ[i])
+        if v*(X[i]-lv)<-1.0*a4: return (t,'失敗')
+        if i-a<2: continue
+        P=zigzag(a,i,zz); seg=X[a:i]
+        li=a+int(seg.argmin() if v>0 else seg.argmax()); lo=float(X[li]); hit=[]
+        H=[p for p in P if p[0]==v and p[1]<li]
+        if at(lo) and H:
+            L=H[-1][2]
+            if v*(L-lo)>=PROM*a4 and not (v*(Mc[li+1:i]-L)>mg).any() and v*(Mc[i]-L)>mg: hit.append(('dow',H[-1],lo,li,None))
+        Q=[p for p in P if p[0]==v]
+        if Q:
+            m,L=Q[-1][1],Q[-1][2]; bot=X[m+1:i]
+            if len(bot):
+                bi=m+1+int(bot.argmin() if v>0 else bot.argmax()); b=float(X[bi]); pl=[p for p in P if p[0]==-v and p[1]<m]
+                if pl and abs(pl[-1][2]-b)<=0.3*a4 and at(b) and at(pl[-1][2]) and v*(L-pl[-1][2])>=DBP_*a4 and v*(L-b)>=PROM*a4 \
+                   and not (v*(Mc[m+1:i]-L)>mg).any() and v*(Mc[i]-L)>mg: hit.append(('db',Q[-1],b,bi,pl[-1]))
+        if hit:
+            k_,nk,b,bi,p1=([h for h in hit if h[0]=='db'] or hit)[0]
+            _open=any(r[0]<=t and not (r[7] and r[7]<=t) for r in has) and (tlb is None or t<tlb)
+            tl='TL抜け→' if tlb is not None and tlb<=t else ('TL未抜け→' if _open else '')
+            _ORIG[(v,int(t0),t)]=float(b)
+            NK[(v,int(t0),t)]=dict(k=k_,both=len(hit)>1,tn=int(MJ[nk[1]]),pn=float(nk[2]),tb=int(MJ[bi]),pb=float(b),t1=int(MJ[p1[1]]) if p1 else None,p1=float(p1[2]) if p1 else None,lv=float(lv))
+            return (t,f"M15 {tl}{('ダブルボトム' if v>0 else 'ダブルトップ') if k_=='db' else 'ダウ転換'}")
+    return None
+NK={}
 M15TL=int(os.environ.get('M15TL','1')); NECKH=int(os.environ.get('NECKH','0')); NKDBG=int(os.environ.get('NKDBG','0')); NKM=float(os.environ.get('NKM','0'))   # 12/26 (user: TL 待ちで遅れているかも): 0 = enter on the neck break without waiting for the M15 correction TL
 ZZ=float(os.environ.get('ZZ','0.3')); BAND=float(os.environ.get('BAND','0')); HZX=int(os.environ.get('HZX','0')); RUNW=float(os.environ.get('RUNW','0')); DBPOS=float(os.environ.get('DBPOS','0')); LH=int(os.environ.get('LH','0')); OPP=float(os.environ.get('OPP','0')); CTR=float(os.environ.get('CTR','0')); LHRUN=float(os.environ.get('LHRUN','0')); IMPX=float(os.environ.get('IMPX','0')); RUNMAX=float(os.environ.get('RUNMAX','0'))
 H1ONLY=int(os.environ.get('H1ONLY','0')); D1RUN=float(os.environ.get('D1RUN','0')); D1RNG=int(os.environ.get('D1RNG','0')); RMV=float(os.environ.get('RMV','0'))
 if TRIG==7: trig=trig5
+TRIGN=int(os.environ.get('TRIGN','0')); REARM=int(os.environ.get('REARM','0')); TLOG=int(os.environ.get('TLOG','0')); NEXT={}; DBP_=float(os.environ.get('DBP','0'))
+if TRIGN: trig=trig8   # 12/28 TRIGN=1: ダウ転換 (main) or ダブルボトム (earlier), whichever breaks first, both at the line
 
 _lv=base
 yrs=sum((b-a)/525600 for _,a,b in WIN)
@@ -485,7 +529,7 @@ def episodes(viewf,name,a,b):
             if not hit: continue
             hp=[r for r in P4[:PK['H4'].searchsorted(t,'right')] if r[1]==v]; leg=hp[-1][0] if hp else -1
             FT.setdefault((v,leg),t)   # 12/27 CHASE: the first touch of this pullback
-            hit=[(p,k) for p,k in hit if (v,leg,k,round(p/(0.3*a4))) not in USED]
+            hit=[(p,k) for p,k in hit if (NEXT.get((v,leg,k,round(p/(0.3*a4))),-1)<=t if REARM else (v,leg,k,round(p/(0.3*a4))) not in USED)]   # 12/28 REARM=1 (user: 「1 回目の反発では形にならず、2 回目の反発で形になることがある。2 回とも根拠が出たら 2 回とも入る」): the line can be touched again once the last touch on it is over
             if not hit: continue
             if E1FIRST and (v,leg) in FIRST: SKIP.append(dict(v=v,t0=t,first_t0=FIRST[(v,leg)][0],first_te=FIRST[(v,leg)][1],first_trig=FIRST[(v,leg)][2],why=(FIRST[(v,leg)][3] if len(FIRST[(v,leg)])>3 else ''))); continue   # 12/27 E1FIRST=1 (user: 「15分転換で入るのは固定。その時に入れないならスルー。後の転換で追撃しない」):
             # only the first M15 turn in a pullback (the same H4 leg) is judged; after it (entered or not) no later turn in that pullback is used
@@ -494,9 +538,13 @@ def episodes(viewf,name,a,b):
             r=trig(v,t,t+TOUCHH*60,lv,a4)   # 12/28 TOUCHH (user: 「触れてから入るまで 24 時間以上は切っちゃって大丈夫。本来意図してるやつじゃない」): hours a touch waits for the M15 trigger (was 48)
             if E1FIRST and r and r[1] not in ('失敗','時間切れ'): FIRST[(v,leg)]=(t,r[0],r[1])
             te=r[0] if r else t+2*1440
+            if REARM:
+                for p,kk in hit: NEXT[(v,leg,kk,round(p/(0.3*a4)))]=int(r[0] if r else t+TOUCHH*60)+15
             e=dict(v=v,t0=t,te=te,trig=(r[1] if r else '時間切れ'),line='・'.join(sorted(set(k for _,k in hit))),a4=a4)
             e['ft']=None if (v,leg) in ENTLEG else FT[(v,leg)]   # a second entry in the pullback is left as it is (user: 「2 回目の入りは今はそのまま」)
             if CHASE and e['trig'] not in('失敗','時間切れ'): TRL.append((v,te))
+            e['nk']=NK.get((v,int(t),int(te))) if TRIGN else None; e['lv']=float(lv)
+            if TLOG and e['trig'] in('失敗','時間切れ'): LOG.append(dict(v=v,leg=leg,t0=t,te=int(te) if r else None,trig=e['trig'],line=e['line'],lv=float(lv),a4=float(a4),ok=False,why='入らず'))   # 12/28 TLOG=1: touches that ended with no entry (record)
             if E1DIAG and e['trig'] not in('失敗','時間切れ'):   # 12/27 E1DIAG=1: log every M15 trigger the touches produced, taken or not, with the reason
                 ok_=_accept(e); LOG.append(dict(v=v,leg=leg,t0=t,te=te,trig=e['trig'],line=e['line'],ok=bool(ok_),why=('' if ok_ else (WHY[0] or 'ほかの条件'))))
             if e['trig'] not in('失敗','時間切れ') and NEWEP and not _accept(e):
@@ -610,7 +658,7 @@ if os.environ.get('DUMP') and E1DIAG:
         e['pre']=pre
     json.dump(dict(log=LOG,pre={f"{e['te']}_{e['v']}":e['pre'] for e in ent}),open(os.environ['DUMP'].replace('.json','_diag.json'),'w'),ensure_ascii=False)
 if os.environ.get('DUMP') and E1FIRST: json.dump(SKIP,open(os.environ['DUMP'].replace('.json','_skip.json'),'w'))
-if os.environ.get('DUMP'): json.dump([dict(v=e['v'],t0=e['t0'],te=e['te'],line=e['line'],trig=str(e.get('trig','')),tdx=e.get('tdx'),ldx=e.get('ldx'),gnear=e.get('gnear'),gx=e.get('gx'),ct4=e.get('ct4'),ct1=e.get('ct1'),**_outcome(e),**_feat(e)) for e in ent],open(os.environ['DUMP'],'w'))
+if os.environ.get('DUMP'): json.dump([dict(v=e['v'],t0=e['t0'],te=e['te'],line=e['line'],trig=str(e.get('trig','')),tdx=e.get('tdx'),ldx=e.get('ldx'),gnear=e.get('gnear'),gx=e.get('gx'),nk=e.get('nk'),lv=e.get('lv'),ct4=e.get('ct4'),ct1=e.get('ct1'),**_outcome(e),**_feat(e)) for e in ent],open(os.environ['DUMP'],'w'))
 if os.environ.get('TAB'):
     import collections
     T=collections.Counter(); G=collections.Counter()
