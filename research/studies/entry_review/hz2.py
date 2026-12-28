@@ -26,13 +26,13 @@ def hz_new(v,t):
         # 12/27 TRDIR (user: 「これは厳密には砦ではない。ダブルトップとかの場合。ダブルトップ砦と言おう。一旦エントリーなし、今後検討」):
         #  no 砦 while the H4 Dow is against the entry (a small H4 swing broken inside the opposite trend)
         _tr=(not TRDIR) or S4[T4.searchsorted(t,'right')-1][1]==v
-        if _tr and s is not None and not (v*(Hc[kb:j+1]-s)<0).any(): out.append((float(s),'砦')); EV[('砦',round(float(s),5))]=dict(ev=int(HJ[kb]),hi=int(r[2]))
+        if _tr and s is not None and not (v*(Hc[kb:j+1]-s)<0).any(): out.append((float(s),'砦')); GEV[('砦',round(float(s),5))]=dict(ev=int(HJ[kb]),hi=int(r[2]))
         # 12/27 PHTR (user: 「前の高値で入るときはトレンドが方向に続くとき、それがレジサポとなってエントリーするところ。逆でエントリーするんやったら違う」
         #  W3 2006-03-15): the high was made, and broken, while the H4 Dow was in the entry direction
         _ph=(not PHTR) or (S4[T4.searchsorted(r[2],'right')-1][1]==v and S4[T4.searchsorted(HJ[kb],'right')-1][1]==v)
         # 12/28 PHDAYS (user: 「出入口と前の高値は 10 日、それでいい」): 前の高値 only up to PHDAYS days after the H4 close that broke it (0 = no limit)
         _pd=PHDAYS<=0 or t-HJ[kb]<=PHDAYS*1440
-        if _ph and _pd and not (v*(Hc[kb:j+1]-r[3])<-HZTOL*a).any(): out.append((float(r[3]),'前の高値')); EV[('前の高値',round(float(r[3]),5))]=dict(ev=int(HJ[kb]),hi=int(r[2]))
+        if _ph and _pd and not (v*(Hc[kb:j+1]-r[3])<-HZTOL*a).any(): out.append((float(r[3]),'前の高値')); GEV[('前の高値',round(float(r[3]),5))]=dict(ev=int(HJ[kb]),hi=int(r[2]))
         break
     return out
 def hz_old(v,t):
