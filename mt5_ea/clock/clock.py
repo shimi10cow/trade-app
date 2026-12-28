@@ -164,7 +164,9 @@ class Clock:
         T = self.tables(day, cal, now); k = (day, T is not None)
         if k not in self._plan:
             self._plan = {q: v for q, v in self._plan.items() if abs((q[0] - day).days) < 4}
-            self._plan[k] = R.orders(day, cal, R.signals(day, cal, T) if T is not None else None)
+            o = self._plan[k] = R.orders(day, cal, R.signals(day, cal, T) if T is not None else None)
+            if T is not None:                       # so that "no order" can be told apart from "not checked"
+                logging.info('plan %s: %s', day, ', '.join(f'{name(x.ea, x.symbol)} {"buy" if x.side == 1 else "sell"} {jst(x.start)[5:16]}' for x in sorted(o, key=lambda x: x.start)) or 'none (S is checked every hour)')
         return self._plan[k]
 
     # ---- one step (every few seconds)

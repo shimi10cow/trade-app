@@ -823,7 +823,7 @@ def main():
     first = True
     while True:
         try:
-            last = b.bars('EURUSD', 2).t.iat[-1]
+            last = b.bars('EURUSD', 10).t.iat[-1]      # 10 days: after a weekend / Christmas 2 days hold fewer than 10 bars (2026-12-28)
             if str(last) != st['last_bar']:
                 since = pd.Timestamp(last) - (pd.Timedelta(minutes=15) if first else pd.Timedelta(hours=1))
                 profs = [p for p in cfg.get('profiles') or [] if p.get('on')] if cfg.get('on', True) else []
