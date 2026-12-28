@@ -53,10 +53,36 @@ def lab(v, te, px):
     if i1 > i0:
         e = Ml[i0:i1].min() if v > 0 else Mh[i0:i1].max()
         if armed and v * (e - M20[k]) <= 0.1 * a: n += 1; armed = False
-    # 12/28 (user: 「押しは何回目の押しかを記録するようにして」): every pullback, shallow ones too = H1 Dow pullback lows (sell: highs)
-    #  made after the cross and confirmed by the entry; this pullback is the next one → pba
-    pv = [r for r in P1[:PT.searchsorted(te, 'right')] if r[1] == -v and r[2] >= HJ[c] - 60]
-    o.update(pb=0 if armed else n, npb=n, b75=b75, pba=len(pv) + 1)
+    # 12/28 C (user: 「ダウでいいよ。C でいいよ。C で回して」): pba = which pullback since the cross by the Dow = H1 pullback lows
+    #  (sell: highs; pivots of dow_EURUSD_H1, bar = HJ.searchsorted(t,'right')) made after the cross, each counted once an H1 close
+    #  later went past the high before it (高値更新), + 1 for the pullback of the entry. dep = depth of every pullback, the entry's
+    #  last: 届かない (low stayed more than 0.1 H1 ATR off 20) / 20 まで / 75 まで (within 0.1 ATR of 75 or past it).
+    #  b20 = how many of the earlier pullbacks reached 20 (the B count, from the same pullbacks).
+    def depth(i0, i1, e_now=None):
+        r = '届かない'
+        for i in range(i0, i1 + 1):
+            if v * (ext(i) - M75[i]) <= 0.1 * A1[i]: return '75 まで'
+            if v * (ext(i) - M20[i]) <= 0.1 * A1[i]: r = '20 まで'
+        if e_now is not None:
+            if v * (e_now - M75[k]) <= 0.1 * a: return '75 まで'
+            if v * (e_now - M20[k]) <= 0.1 * a: r = '20 まで'
+        return r
+    pv = [r for r in P1[:PT.searchsorted(te, 'right')] if HJ.searchsorted(r[2], 'right') >= c]
+    hp = max((top(i) for i in range(c, k + 1)), key=lambda z: v * z) if False else None
+    bi = lambda r: int(HJ.searchsorted(r[2], 'right'))
+    hp = None; last_hi_i = c; dep = []; start = c
+    for r in pv:
+        if r[1] == v:
+            if hp is None or v * (r[3] - hp) > 0: hp = r[3]; last_hi_i = bi(r)
+        elif hp is not None:
+            j = bi(r); later = [i for i in range(j + 1, k + 1) if v * (Hc[i] - hp) > 0]
+            if later: dep.append(depth(last_hi_i, later[0])); start = later[0]; hp = None
+    if hp is None:   # no high pivot yet after the last break: the push high is the best H1 high since then
+        hp = max((top(i) for i in range(start, k + 1)), key=lambda z: v * z); last_hi_i = max(range(start, k + 1), key=lambda i: v * top(i))
+    i0, i1 = MJ.searchsorted(HJ[k], 'right'), MJ.searchsorted(te, 'right')
+    e_now = (Ml[i0:i1].min() if v > 0 else Mh[i0:i1].max()) if i1 > i0 else None
+    dep.append(depth(last_hi_i, k, e_now))
+    o.update(pb=0 if armed else n, npb=n, b75=b75, pba=len(dep), dep=dep, b20=sum(d != '届かない' for d in dep[:-1]))
     return o
 out = {}
 for e in json.load(open(f'{ER}/results/{W}/wide.json')): out[f"{e['te']},{e['v']}"] = lab(e['v'], e['te'], e['px'])
