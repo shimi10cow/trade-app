@@ -95,9 +95,11 @@ if ($Kind -eq "demo" -and $env:EA_ALERTS_AUTO -ne "0") {
 }
 
 # The two programs of this account. Each one is restarted on its own; the other keeps running.
+# After a failure the wait is Reset seconds when the program had run for over 10 minutes, otherwise twice the last wait (up to 5 minutes).
+# 2026-12-28: the clock must enter within 60 s of its time, so it is looked at every 2 s and waits 5, 10, 20, 40 ... s. The EA keeps 10 s and 30 / 60 ... s.
 $programs = @(
-    [pscustomobject]@{ Name = "the EA"; Module = "mt5_ea.live.main_live"; Env = @{}; OffFile = $null; AliveFile = $null; Proc = $null; Started = $null; Wait = 30; Next = [datetime]::MinValue; Stale = 0; ToldOff = $false }
-    [pscustomobject]@{ Name = "the clock"; Module = "mt5_ea.clock.main_clock"; Env = $clockEnv; OffFile = $clockOff; AliveFile = $clockAlive; Proc = $null; Started = $null; Wait = 30; Next = [datetime]::MinValue; Stale = 0; ToldOff = $false }
+    [pscustomobject]@{ Name = "the EA"; Module = "mt5_ea.live.main_live"; Env = @{}; OffFile = $null; AliveFile = $null; Proc = $null; Started = $null; Wait = 30; Reset = 30; Fast = $false; Next = [datetime]::MinValue; Stale = 0; ToldOff = $false }
+    [pscustomobject]@{ Name = "the clock"; Module = "mt5_ea.clock.main_clock"; Env = $clockEnv; OffFile = $clockOff; AliveFile = $clockAlive; Proc = $null; Started = $null; Wait = 2.5; Reset = 5; Fast = $true; Next = [datetime]::MinValue; Stale = 0; ToldOff = $false }
 )
 
 function Start-Program($p) {
@@ -127,23 +129,27 @@ function Is-Hung($p) {
     return ($p.Stale -ge 2)
 }
 
+$tick = 0
 while ($true) {
-    if (-not (Mt5Running)) {
+    $full = ($tick % 5 -eq 0); $tick++                        # every 5th pass (10 s) looks at everything; the passes between only at the clock's exit
+    if ($full -and -not (Mt5Running)) {
         if ($programs | Where-Object { $_.Proc }) { Say "MT5 closed: restarting MT5 and both programs" Yellow }
         foreach ($p in $programs) { Stop-Program $p }
         Ensure-Mt5
     }
     foreach ($p in $programs) {
+        if (-not $full -and -not $p.Fast) { continue }
         if ($p.Proc -and $p.Proc.HasExited) {
             # A run that lasted over 10 minutes resets the wait; quick failures wait longer each time (up to 5 minutes)
-            if (((Get-Date) - $p.Started).TotalMinutes -gt 10) { $p.Wait = 30 } else { $p.Wait = [Math]::Min($p.Wait * 2, 300) }
+            if (((Get-Date) - $p.Started).TotalMinutes -gt 10) { $p.Wait = $p.Reset } else { $p.Wait = [Math]::Min($p.Wait * 2, 300) }
             Say ("{0} stopped (exit {1}): starting again in {2} s" -f $p.Name, $p.Proc.ExitCode, $p.Wait) Yellow
             $p.Proc = $null; $p.Next = (Get-Date).AddSeconds($p.Wait)
-        } elseif ($p.Proc -and (Is-Hung $p)) {
+        } elseif ($full -and $p.Proc -and (Is-Hung $p)) {
             Say ("{0} shows no sign of life for 5 minutes: restarting it" -f $p.Name) Yellow
             Stop-Program $p
         }
         if (-not $p.Proc -and (Get-Date) -ge $p.Next) {
+            if (-not $full -and -not (Mt5Running)) { continue }   # MT5 closed: the next full pass starts it first (Python would start MT5 inside this window)
             if ($p.OffFile -and (Test-Path $p.OffFile)) {
                 if (-not $p.ToldOff) { Say ("{0} is not started while {1} exists" -f $p.Name, (Split-Path -Leaf $p.OffFile)) Yellow; $p.ToldOff = $true }
                 continue
@@ -152,5 +158,5 @@ while ($true) {
             Start-Program $p
         }
     }
-    Start-Sleep 10
+    Start-Sleep 2
 }
