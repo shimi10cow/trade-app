@@ -395,7 +395,7 @@ def trig8(v,t0,tmax,lv,a4):
         t=int(MJ[i])
         if v*(X[i]-lv)<-1.0*a4: return (t,'失敗')
         if i-a<2: continue
-        P=zigzag(a,i,zz); seg=X[a:i]
+        P=(zigzag_m(a,i) if ZZM else zigzag(a,i,zz)); seg=X[a:i]   # 12/28 ZZM>0 (user: 「0.5ATR4、1.9ATR、この差を見たい」): the highs and lows as the chart's Dow points (ZZM x M15 ATR7)
         li=a+int(seg.argmin() if v>0 else seg.argmax()); lo=float(X[li]); hit=[]
         H=[p for p in P if p[0]==v and p[1]<li]
         if at(lo) and H:
