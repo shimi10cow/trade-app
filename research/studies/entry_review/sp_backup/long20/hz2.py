@@ -4,7 +4,7 @@
 前の高値 (buy): that same broken high; a return-move level only until an H4 close goes back through it by HZTOL ATR.
 Needs P4, PK, HJ, Hc, Hh, Hl, A4 (exec after cand_v6's set-up). Sell is the mirror."""
 import os
-HZTOL=float(os.environ.get('HZTOL','0.3')); PHTR=int(os.environ.get('PHTR','0')); TRDIR=int(os.environ.get('TRDIR','0'))
+HZTOL=float(os.environ.get('HZTOL','0.3')); PHTR=int(os.environ.get('PHTR','0')); TRDIR=int(os.environ.get('TRDIR','0')); PHDAYS=float(os.environ.get('PHDAYS','0'))
 def hz_new(v,t):
     j=HJ.searchsorted(t,'right')-1
     if j<2: return []
@@ -30,7 +30,9 @@ def hz_new(v,t):
         # 12/27 PHTR (user: 「前の高値で入るときはトレンドが方向に続くとき、それがレジサポとなってエントリーするところ。逆でエントリーするんやったら違う」
         #  W3 2006-03-15): the high was made, and broken, while the H4 Dow was in the entry direction
         _ph=(not PHTR) or (S4[T4.searchsorted(r[2],'right')-1][1]==v and S4[T4.searchsorted(HJ[kb],'right')-1][1]==v)
-        if _ph and not (v*(Hc[kb:j+1]-r[3])<-HZTOL*a).any(): out.append((float(r[3]),'前の高値'))
+        # 12/28 PHDAYS (user: 「出入口と前の高値は 10 日、それでいい」): 前の高値 only up to PHDAYS days after the H4 close that broke it (0 = no limit)
+        _pd=PHDAYS<=0 or t-HJ[kb]<=PHDAYS*1440
+        if _ph and _pd and not (v*(Hc[kb:j+1]-r[3])<-HZTOL*a).any(): out.append((float(r[3]),'前の高値'))
         break
     return out
 def hz_old(v,t):

@@ -66,7 +66,7 @@ def door(v,t):
     if k<1 or S4[k][1]!=v: return []
     while k>0 and S4[k-1][1]==v: k-=1
     tt=S4[k][0]
-    if t-tt>30*1440: return []
+    if t-tt>float(os.environ.get('DOORDAYS','30'))*1440: return []   # 12/28 DOORDAYS (user: 「出入口と前の高値は 10 日、それでいい」): days from the H4 turn
     H=[r for r in P4[:PK['H4'].searchsorted(tt,'right')] if r[1]==v and r[2]<tt]
     if not H: return []
     p=H[-1][3]; j0=HJ.searchsorted(tt); j=HJ.searchsorted(t,'right')-1; a=A4[j]
