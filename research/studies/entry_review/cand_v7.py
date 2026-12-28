@@ -390,15 +390,21 @@ def trig8(v,t0,tmax,lv,a4):
     tlb=min((r[7] for r in C),default=None)
     has=[r for r in CT['M15'] if (r[5]-r[3])*v<0 and r[2]>=t0-2*1440 and r[0]<=tmax]
     zz=ZZ*a4; mg=float(os.environ.get('TMG','0'))*a4; X=(Ml if v>0 else Mh)
-    at=lambda x: -1.0*a4<=v*(x-lv)<=TOUCHTOL*a4
+    sl_=TLS.get((v,int(t0)),0.0) if TRIGB else 0.0; ln=lambda j: lv+sl_*(float(MJ[j])-t0)   # 12/28 TRIGB=1 (user: 「直す案の 1、2、3、4 年で 1 回やってみよう」): ② a TL is compared at each bar's own time (its price then), not fixed at the touch
+    at=(lambda x,j: -1.0*a4<=v*(x-ln(j))<=TOUCHTOL*a4) if TRIGB else (lambda x,j: -1.0*a4<=v*(x-lv)<=TOUCHTOL*a4)
     for i in range(i0,i1):
         t=int(MJ[i])
-        if v*(X[i]-lv)<-1.0*a4: return (t,'失敗')
+        if v*(X[i]-ln(i))<-1.0*a4: return (t,'失敗')
         if i-a<2: continue
-        P=(zigzag_m(a,i) if ZZM else zigzag(a,i,zz)); seg=X[a:i]   # 12/28 ZZM>0 (user: 「0.5ATR4、1.9ATR、この差を見たい」): the highs and lows as the chart's Dow points (ZZM x M15 ATR7)
-        li=a+int(seg.argmin() if v>0 else seg.argmax()); lo=float(X[li]); hit=[]
+        P=(zigzag_m(a,i) if ZZM else zigzag(a,i,zz))
+        s_=a
+        if TRIGB:   # ① the bottom = the lowest low from the start of the move into the line (the last fixed high before the touch), not the lowest of the 24 h
+            hb=[p for p in P if p[0]==v and p[1]<i0]
+            if hb: s_=hb[-1][1]
+        seg=X[s_:i]   # 12/28 ZZM>0 (user: 「0.5ATR4、1.9ATR、この差を見たい」): the highs and lows as the chart's Dow points (ZZM x M15 ATR7)
+        li=s_+int(seg.argmin() if v>0 else seg.argmax()); lo=float(X[li]); hit=[]
         H=[p for p in P if p[0]==v and p[1]<li]
-        if at(lo) and H:
+        if at(lo,li) and H:
             L=H[-1][2]
             if v*(L-lo)>=PROM*a4 and not (v*(Mc[li+1:i]-L)>mg).any() and v*(Mc[i]-L)>mg: hit.append(('dow',H[-1],lo,li,None))
         Q=[p for p in P if p[0]==v]
@@ -406,14 +412,14 @@ def trig8(v,t0,tmax,lv,a4):
             m,L=Q[-1][1],Q[-1][2]; bot=X[m+1:i]
             if len(bot):
                 bi=m+1+int(bot.argmin() if v>0 else bot.argmax()); b=float(X[bi]); pl=[p for p in P if p[0]==-v and p[1]<m]
-                if pl and abs(pl[-1][2]-b)<=0.3*a4 and at(b) and at(pl[-1][2]) and v*(L-pl[-1][2])>=DBP_*a4 and v*(L-b)>=PROM*a4 \
+                if pl and abs(pl[-1][2]-b)<=0.3*a4 and at(b,bi) and at(pl[-1][2],pl[-1][1]) and v*(L-pl[-1][2])>=DBP_*a4 and v*(L-b)>=PROM*a4 \
                    and not (v*(Mc[m+1:i]-L)>mg).any() and v*(Mc[i]-L)>mg: hit.append(('db',Q[-1],b,bi,pl[-1]))
         if hit:
             k_,nk,b,bi,p1=([h for h in hit if h[0]=='db'] or hit)[0]
             _open=any(r[0]<=t and not (r[7] and r[7]<=t) for r in has) and (tlb is None or t<tlb)
             tl='TL抜け→' if tlb is not None and tlb<=t else ('TL未抜け→' if _open else '')
             _ORIG[(v,int(t0),t)]=float(b)
-            NK[(v,int(t0),t)]=dict(k=k_,both=len(hit)>1,tn=int(MJ[nk[1]]),pn=float(nk[2]),tb=int(MJ[bi]),pb=float(b),t1=int(MJ[p1[1]]) if p1 else None,p1=float(p1[2]) if p1 else None,lv=float(lv))
+            NK[(v,int(t0),t)]=dict(k=k_,both=len(hit)>1,tn=int(MJ[nk[1]]),pn=float(nk[2]),tb=int(MJ[bi]),pb=float(b),t1=int(MJ[p1[1]]) if p1 else None,p1=float(p1[2]) if p1 else None,lv=float(lv),pr=round(float(v*(nk[2]-b)/a4),3),sl=sl_)   # pr = 出入口／ネック above the bottom (ATR4), for a later PROM choice (③ PROM unchanged)
             return (t,f"M15 {tl}{('ダブルボトム' if v>0 else 'ダブルトップ') if k_=='db' else 'ダウ転換'}")
     return None
 NK={}
@@ -421,7 +427,7 @@ M15TL=int(os.environ.get('M15TL','1')); NECKH=int(os.environ.get('NECKH','0')); 
 ZZ=float(os.environ.get('ZZ','0.3')); BAND=float(os.environ.get('BAND','0')); HZX=int(os.environ.get('HZX','0')); RUNW=float(os.environ.get('RUNW','0')); DBPOS=float(os.environ.get('DBPOS','0')); LH=int(os.environ.get('LH','0')); OPP=float(os.environ.get('OPP','0')); CTR=float(os.environ.get('CTR','0')); LHRUN=float(os.environ.get('LHRUN','0')); IMPX=float(os.environ.get('IMPX','0')); RUNMAX=float(os.environ.get('RUNMAX','0'))
 H1ONLY=int(os.environ.get('H1ONLY','0')); D1RUN=float(os.environ.get('D1RUN','0')); D1RNG=int(os.environ.get('D1RNG','0')); RMV=float(os.environ.get('RMV','0'))
 if TRIG==7: trig=trig5
-TRIGN=int(os.environ.get('TRIGN','0')); REARM=int(os.environ.get('REARM','0')); TLOG=int(os.environ.get('TLOG','0')); NEXT={}; DBP_=float(os.environ.get('DBP','0'))
+TRIGB=int(os.environ.get('TRIGB','0')); TLS={}; TRIGN=int(os.environ.get('TRIGN','0')); REARM=int(os.environ.get('REARM','0')); TLOG=int(os.environ.get('TLOG','0')); NEXT={}; DBP_=float(os.environ.get('DBP','0'))
 if TRIGN: trig=trig8   # 12/28 TRIGN=1: ダウ転換 (main) or ダブルボトム (earlier), whichever breaks first, both at the line
 
 _lv=base
@@ -535,6 +541,11 @@ def episodes(viewf,name,a,b):
             # only the first M15 turn in a pullback (the same H4 leg) is judged; after it (entered or not) no later turn in that pullback is used
             lv,k=hit[0]
             for p,kk in hit: USED.add((v,leg,kk,round(p/(0.3*a4))))
+            if TRIGB and 'TL' in k:   # ② the touched TL's slope per minute: the same kind's level an hour before, nearest in price
+                pp=[p for p,kk in levels(v,t-60) if kk==k]
+                if pp:
+                    p0=min(pp,key=lambda p:abs(p-lv))
+                    if abs(p0-lv)<=1.0*a4: TLS[(v,int(t))]=(lv-p0)/60.0
             r=trig(v,t,t+TOUCHH*60,lv,a4)   # 12/28 TOUCHH (user: 「触れてから入るまで 24 時間以上は切っちゃって大丈夫。本来意図してるやつじゃない」): hours a touch waits for the M15 trigger (was 48)
             if E1FIRST and r and r[1] not in ('失敗','時間切れ'): FIRST[(v,leg)]=(t,r[0],r[1])
             te=r[0] if r else t+2*1440
