@@ -146,7 +146,7 @@ def tl_conf(r,v):
             _CONF[key]=ok
     return _CONF[key]
 CONFTF=int(os.environ.get('CONFTF','0')); CM=float(os.environ.get('CM','0')); TLAGE=float(os.environ.get('TLAGE','0')); TLRUN=float(os.environ.get('TLRUN','0')); TLAWAY=float(os.environ.get('TLAWAY','0')); CONFLO=int(os.environ.get('CONFLO','0')); TLAFTER=int(os.environ.get('TLAFTER','0'))
-DBN=int(os.environ.get('DBN','0')); DBREV=int(os.environ.get('DBREV','0')); DBDAYS=float(os.environ.get('DBDAYS','30'))
+TOUCHH=float(os.environ.get('TOUCHH','48')); DBN=int(os.environ.get('DBN','0')); DBREV=int(os.environ.get('DBREV','0')); DBDAYS=float(os.environ.get('DBDAYS','30'))
 def dbneck(v,t):
     """12/27 the neck of an H4 double bottom (buy; top for sell), exactly as mt5_ea/live/eas/dsc.py's W scene (user: 「前に決めたやつでやれ」):
     two consecutive H4 lows 6..60 H4 bars apart, the 2nd 0..0.5 ATR above the 1st (切り上げ), the neck = the highest H4 high between them,
@@ -486,7 +486,7 @@ def episodes(viewf,name,a,b):
             # only the first M15 turn in a pullback (the same H4 leg) is judged; after it (entered or not) no later turn in that pullback is used
             lv,k=hit[0]
             for p,kk in hit: USED.add((v,leg,kk,round(p/(0.3*a4))))
-            r=trig(v,t,t+2*1440,lv,a4)
+            r=trig(v,t,t+TOUCHH*60,lv,a4)   # 12/28 TOUCHH (user: 「触れてから入るまで 24 時間以上は切っちゃって大丈夫。本来意図してるやつじゃない」): hours a touch waits for the M15 trigger (was 48)
             if E1FIRST and r and r[1] not in ('失敗','時間切れ'): FIRST[(v,leg)]=(t,r[0],r[1])
             te=r[0] if r else t+2*1440
             e=dict(v=v,t0=t,te=te,trig=(r[1] if r else '時間切れ'),line='・'.join(sorted(set(k for _,k in hit))),a4=a4)
