@@ -41,7 +41,8 @@ class Position:
     time: pd.Timestamp
 
 
-GUARD_MAX_LOSS = 0.05        # 2026-11-21: one EA order may never lose more than 5% of the equity at its stop (the app's risk is at most 2%)
+GUARD_MAX_LOSS = 0.055       # one EA order may never lose more than this share of the equity at its stop. 2026-12-28 (user): 5% -> 5.5%, because the
+                             # app's risk goes up to 5% and a price move between sizing and sending could stop a correct order
 
 
 class MT5Broker:
@@ -254,7 +255,7 @@ class MT5Broker:
         if max_loss is not None and max_loss > 0 and loss > 1.5 * float(max_loss) + 1:
             raise OrderBlocked(f'損失 {loss:,.0f} がロット計算の想定 {max_loss:,.0f} の 1.5 倍を超える')
         if equity_cap and a.equity > 0 and loss > equity_cap * a.equity:
-            raise OrderBlocked(f'損失 {loss:,.0f} が口座の {equity_cap:.0%}（{equity_cap * a.equity:,.0f}）を超える')
+            raise OrderBlocked(f'損失 {loss:,.0f} が口座の {equity_cap * 100:g}%（{equity_cap * a.equity:,.0f}）を超える')
         mg = mt5.order_calc_margin(otype, name, float(volume), float(price))
         if mg is not None and a.margin_free > 0 and mg > 0.5 * a.margin_free:
             raise OrderBlocked(f'必要証拠金 {mg:,.0f} が余力 {a.margin_free:,.0f} の半分を超える')

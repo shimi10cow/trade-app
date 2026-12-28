@@ -80,8 +80,8 @@ def main():
     m4 = FakeMT5(calc_none=True); b4 = broker(m4)
     ok.append(expect_block('損益計算ができない（ロット計算）', lambda: b4.spec('XAUUSD')))
     ok.append(expect_block('損益計算ができない（注文）', lambda: b4.open('XAUUSD', 1, 0.01, 4100.3 - 65, None, 1, 'S', max_loss=10000)))
-    # 5. a big loss even though the settings asked for it (more than 5% of the equity)
-    ok.append(expect_block('口座の 5% を超える損失（30 lot ユーロドル 50 pips）', lambda: b.open('EURUSD', 1, 3.0, 1.16002 - 0.0050, None, 1, 'T', max_loss=300000)))
+    # 5. a big loss even though the settings asked for it (more than 5.5% of the equity)
+    ok.append(expect_block('口座の 5.5% を超える損失（30 lot ユーロドル 50 pips）', lambda: b.open('EURUSD', 1, 3.0, 1.16002 - 0.0050, None, 1, 'T', max_loss=300000)))
     # 6. margin over half of the free margin
     m6 = FakeMT5(margin_per_lot={'EURUSD#': 400_000}); b6 = broker(m6)
     ok.append(expect_block('証拠金が余力の半分を超える', lambda: b6.open('EURUSD', 1, 2.0, 1.16002 - 0.0005, None, 1, 'T', max_loss=20000)))
@@ -92,7 +92,7 @@ def main():
     mS = FakeMT5(equity=10_000, margin_free=10_000); bS = broker(mS)
     ok.append(expect_pass('予約（自分で決めた 0.01 lot、1 万円口座）', lambda: bS.open('XAUUSD', 1, 0.01, 4100.3 - 65, None, 1, 'R', max_loss=10270, equity_cap=None)))
     ok.append(expect_block('予約でも 2 通りの計算が合わなければ止める', lambda: broker(FakeMT5(profit_in_usd=True)).open('XAUUSD', 1, 0.01, 4100.3 - 65, None, 1, 'R', max_loss=10270, equity_cap=None)))
-    ok.append(expect_block('EA の注文なら 1 万円口座で 0.01 lot ゴールドは止める（5%）', lambda: bS.open('XAUUSD', 1, 0.01, 4100.3 - 65, None, 1, 'S', max_loss=10270)))
+    ok.append(expect_block('EA の注文なら 1 万円口座で 0.01 lot ゴールドは止める（5.5%）', lambda: bS.open('XAUUSD', 1, 0.01, 4100.3 - 65, None, 1, 'S', max_loss=10270)))
     # 8. normal EURUSD: 1% risk, 30 pips -> passes, and the order really is sent
     sp2 = b.spec('EURUSD'); l2, mny, _ = sizing.lots_for(sp2, 1_000_000, 1_000_000, 0.01, 1, 1, 0.0030)
     ok.append(expect_pass(f'ユーロドル 正しいロット {l2} lot（想定 {mny:,.0f} 円）', lambda: b.open('EURUSD', 1, l2, 1.16002 - 0.0030, None, 1, 'T', max_loss=mny)))
