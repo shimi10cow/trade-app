@@ -76,6 +76,7 @@ def door(v,t):
         j0=br[0]
     if (v*(Hc[j0:j+1]-p)<-float(os.environ.get('DOORTOL','0'))*a).any(): return []   # 12/25 #3: same return tolerance as 前の高値
     near=v*((Hl if v>0 else Hh)[j0:j+1]-p)<=0.3*a; rets=int(((near[1:])&(~near[:-1])).sum())
+    if rets<=2: EV[('出入口',round(float(p),5))]=dict(ev=int(tt),hi=int(H[-1][2]))
     return [(float(p),'出入口')] if rets<=2 else []
 def twice(v,t):
     """a level that stopped price twice (CHART_READING 4-1, 7-21): two or more H4 lows (buy) within 0.3 ATR4 in 120 days, not closed through since"""
@@ -96,7 +97,7 @@ def twice(v,t):
             for y in range(x+1,len(L)):
                 if abs(L[x][3]-L[y][3])<=0.3*a:
                     p=(L[x][3]+L[y][3])/2; k0=HJ.searchsorted(L[x][2],'right')
-                    if not (v*(Hc[k0:j+1]-p)<-TWX*a).any() and all(abs(p-q)>0.3*a for q,_ in out): out.append((float(p),'2回止まった'))
+                    if not (v*(Hc[k0:j+1]-p)<-TWX*a).any() and all(abs(p-q)>0.3*a for q,_ in out): out.append((float(p),'2回止まった')); EV[('2回止まった',round(float(p),5))]=dict(ev=int(L[y][2]),first=int(L[x][2]))
         return out
     if TW==3:   # the stops inside the current H4 trend, whichever way it goes (a double top at the end of an up trend counts for a sell)
         k=T4.searchsorted(t,'right')-1
@@ -146,7 +147,8 @@ def tl_conf(r,v):
             _CONF[key]=ok
     return _CONF[key]
 CONFTF=int(os.environ.get('CONFTF','0')); CM=float(os.environ.get('CM','0')); TLAGE=float(os.environ.get('TLAGE','0')); TLRUN=float(os.environ.get('TLRUN','0')); TLAWAY=float(os.environ.get('TLAWAY','0')); CONFLO=int(os.environ.get('CONFLO','0')); TLAFTER=int(os.environ.get('TLAFTER','0'))
-TOUCHH=float(os.environ.get('TOUCHH','48')); DBN=int(os.environ.get('DBN','0')); DBREV=int(os.environ.get('DBREV','0')); DBDAYS=float(os.environ.get('DBDAYS','30'))
+TOUCHH=float(os.environ.get('TOUCHH','48')); DBSHAPE=int(os.environ.get('DBSHAPE','0')); EV={}   # 12/28 EV: (kind, price) -> the line's event, filled by the ground functions (record only)
+DBN=int(os.environ.get('DBN','0')); DBREV=int(os.environ.get('DBREV','0')); DBDAYS=float(os.environ.get('DBDAYS','30'))
 def dbneck(v,t):
     """12/27 the neck of an H4 double bottom (buy; top for sell), exactly as mt5_ea/live/eas/dsc.py's W scene (user: 「前に決めたやつでやれ」):
     two consecutive H4 lows 6..60 H4 bars apart, the 2nd 0..0.5 ATR above the 1st (切り上げ), the neck = the highest H4 high between them,
@@ -169,6 +171,7 @@ def dbneck(v,t):
             if d2>1.5 or (d2<0 and (lc[ka:kb+1]<p1).any()): continue   #  the kind carries the numbers (r = move before, d = 2nd - 1st, ATR)
         elif not 0<=d2<=0.5: continue
         neck=hh[ka:kb+1].max(); ext=min(p1,p2)
+        if DBSHAPE and (kb-ka<8 or int((hh[ka:kb+1]>=neck-0.3*A).sum())<2): continue   # 12/28 DBSHAPE (user: 「1、2 両方とも入れちゃっていい」): 谷の間 >= 8 H4 bars, the neck made by >= 2 H4 bars within 0.3 ATR
         if neck-max(p1,p2)<A or neck-ext>=6*A: continue
         k0=max(0,ka-60); rise=(hh[k0:ka+1].max()-ext)/A
         if rise<4 or (DBN<3 and rise>=8): continue
@@ -183,7 +186,8 @@ def dbneck(v,t):
         if born is None or t-HJ[born]>DBDAYS*1440: continue   # 12/27 DBDAYS (default 30): days the neck can be used after the break
         nk=v*neck
         if (v*(Hc[born:j+1]-nk)<-0.3*A4[j]).any(): continue
-        if all(abs(nk-q)>0.3*A4[j] for q,_ in out): out.append((float(nk),'ダブルボトムのネック'+(f'|r{rise:.1f}|d{d2:.2f}|{int(HJ[ka])}|{int(HJ[kb])}' if DBN>=3 else '')))
+        if all(abs(nk-q)>0.3*A4[j] for q,_ in out):   # 12/28: the kind keeps its plain name; the W numbers go to EV (record)
+            out.append((float(nk),'ダブルボトムのネック')); EV[('ダブルボトムのネック',round(float(nk),5))]=dict(ev=int(HJ[born]),t1=int(a_[2]),t2=int(b[2]),rise=round(float(rise),2),d2=round(float(d2),2),w=int(kb-ka))
     return out
 def grounds(v,t,x,a4):
     """the grounds touched at t (within 0.3 ATR4 of the pullback extreme x), each with what is needed to check it later"""
@@ -433,6 +437,7 @@ def _accept(e):
         G=grounds(v,e['t0'],x,e['a4']); e['g']=[g for g in G if alive_at(g,v,e['t0'],e['te'])]
         if not e['g']: WHY[0]='触れた所（'+e['line']+'）が、この時はまだ根拠に使えない'; return False
         e['line']='・'.join(sorted(set(g[1] for g in e['g'])))
+        e['gx']=[dict(k=g[1],p=float(g[2]),**EV.get((g[1],round(float(g[2]),5)),{})) if g[0]=='hz' else dict(k=g[1],t1=int(g[3][2]),p1=float(g[3][3]),t2=int(g[3][4]),p2=float(g[3][5])) for g in e['g']]   # 12/28 record: each ground's line and event
         # 12/27 (user: 「どこまで近づいたら反発とみなすか」「15 分の転換で入る時に、根拠の線からどれだけ離れているか」): record, per entry, for the closest ground:
         #   tdx = how far the pullback extreme stayed from the line at the touch (ATR4; + = short of the line, - = poked through)
         #   ldx = how far the entry price is from the same line at the entry (ATR4)
@@ -605,7 +610,7 @@ if os.environ.get('DUMP') and E1DIAG:
         e['pre']=pre
     json.dump(dict(log=LOG,pre={f"{e['te']}_{e['v']}":e['pre'] for e in ent}),open(os.environ['DUMP'].replace('.json','_diag.json'),'w'),ensure_ascii=False)
 if os.environ.get('DUMP') and E1FIRST: json.dump(SKIP,open(os.environ['DUMP'].replace('.json','_skip.json'),'w'))
-if os.environ.get('DUMP'): json.dump([dict(v=e['v'],t0=e['t0'],te=e['te'],line=e['line'],trig=str(e.get('trig','')),tdx=e.get('tdx'),ldx=e.get('ldx'),gnear=e.get('gnear'),ct4=e.get('ct4'),ct1=e.get('ct1'),**_outcome(e),**_feat(e)) for e in ent],open(os.environ['DUMP'],'w'))
+if os.environ.get('DUMP'): json.dump([dict(v=e['v'],t0=e['t0'],te=e['te'],line=e['line'],trig=str(e.get('trig','')),tdx=e.get('tdx'),ldx=e.get('ldx'),gnear=e.get('gnear'),gx=e.get('gx'),ct4=e.get('ct4'),ct1=e.get('ct1'),**_outcome(e),**_feat(e)) for e in ent],open(os.environ['DUMP'],'w'))
 if os.environ.get('TAB'):
     import collections
     T=collections.Counter(); G=collections.Counter()
