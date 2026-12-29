@@ -37,3 +37,10 @@ for r in rows:
     if not prev: print('|', r[0], '|', r[1], '| — |'); continue
     s = prev[-1]; push = v * (c['hi'][1] - s[3]) / e['a4']
     print(f"| {r[0]} | {r[1]} | {push:.2f} | {(c['hi'][0] - s[2]) / 60:.0f} | {(c['hi'][0] - (px['cx'] - 60)) / 60:+.0f} | {v * (c['hi'][1] - c['lo'][1]) / e['a4'] / push if push > 0 else 0:.2f} |")
+print()
+print('| 件 | 答え | 間の高値がその前の高値を越えた幅 ATR4 | 間の戻り ATR4 | 値段の差 ATR4 |')
+for r in rows:
+    i = 'EURUSD-H43' + r[0]; e = key[i]; px = PX[f"{e['t0']},{e['te']},{e['v']}"]; c = px.get('c1') or px.get('c2'); v = e['v']; pb = e['ma'].get('pbx') or []
+    if not pb: print(f'| {r[0]} | {r[1]} | — | — | — |'); continue
+    i0, i1 = HJ.searchsorted(c['lo'][0], 'right'), HJ.searchsorted(pb[0]['t'], 'right'); mid = Hh[i0:i1].max() if v > 0 else Hl[i0:i1].min()
+    print(f"| {r[0]} | {r[1]} | {v * (mid - c['hi'][1]) / e['a4']:.2f} | {r[5]} | {r[6]} |")
