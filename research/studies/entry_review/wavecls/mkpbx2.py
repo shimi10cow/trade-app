@@ -89,11 +89,19 @@ for g, L in G:
                 dict(k='H1 の MA', c=[dict(t=f"20・75 {ma}、クロス後の押し {pbn(e)} 回目" if e['ma'].get('x') else '20・75 クロス前', s='g')]),
                 dict(k='根拠', c=[dict(t='・'.join(LN[(e['te'], e['v'])]), s='g')])]
         it["id"] = f"EURUSD-H43P{g[:2]}-{pd.Timestamp(int(t0) * 60, unit='s').strftime('%Y-%m-%d-%H%M')}"; it['when'] = dts(t0)
-        px = PX[kx(e)]; c = px.get('c1') or px.get('c2'); hb = lambda t: int(t)   # H1 marks: the pivot's own bar
-        it['marks'] += [dict(t=int(px['cx']) - 60, p=round(float(_M20[_H1J.searchsorted(int(px['cx']))]), 5), txt='20・75 クロス', tf='H1', hl=v), dict(t=hb(c['lo'][0]), p=c['lo'][1], txt='数えていない押し', tf='H1', hl=-v), dict(t=hb(c['hi'][0]), p=c['hi'][1], txt='その前の高値' if v > 0 else 'その前の安値', tf='H1', hl=v)]
-        for q, b in enumerate(e['ma'].get('pbx') or []): it['marks'].append(dict(t=int(b['t']), p=b['p'], txt=f'数えた押し {q + 1}', tf='H1', hl=-v))
-        rows.insert(3, dict(k='押しの数え', c=[dict(t=(lambda q: f"前の数え：押し {pbn(e)} 回目 → 付け直し：押し {q['pba2']} 回目（{q['cls']}）。{'①' if 'c1' in px else '②'} の形の押し（{dts(c['lo'][0])} {c['lo'][1]:.5f}）：その前の上げ {q['push']} ATR4、次の押しとの値段の差 {q['near']}、間の伸び {q['over']}。決め方：上げ 2 以上なら数える、ただし差 0.5 以内かつ伸び 0.5 以下なら次の押しと合わせて 1 つ")(P2X[kx(e)]), s='w')]))
-        it['pts'] = rows; it['mtf'] = 1; it['marks'] += wavesW(int(t0), v); it['ln']['tf'] = 'H1'   # 12/30 user: 「デフォルト 1 時間足」
+        px = PX[kx(e)]; c = px.get('c1') or px.get('c2'); q = P2X[kx(e)]   # 12/30 (user: 「今のカウントだけ書いて」): only the pullbacks of the new count, numbered
+        L = [(int(b['t']), b['p']) for b in (e['ma'].get('pbx') or [])]
+        if q['cls'] == '数える': L = sorted(L + [(int(c['lo'][0]), c['lo'][1])])
+        grp_ = [[x] for x in L]
+        if q['cls'] == '合わせて1つ':   # the skipped pullback and the next one are one pullback: both points carry the same number
+            if grp_: grp_[0] = [(int(c['lo'][0]), c['lo'][1])] + grp_[0]
+        it['marks'] += [dict(t=int(px['cx']) - 60, p=round(float(_M20[_H1J.searchsorted(int(px['cx']))]), 5), txt='20・75 クロス', tf='H1', hl=v)]
+        for n_, g_ in enumerate(grp_):
+            for (t_, p_) in g_: it['marks'].append(dict(t=t_, p=p_, txt=f'押し {n_ + 1}', tf='H1', hl=-v))
+        cu = e['ma']['cur']; it['marks'].append(dict(t=int(cu['i']) - 60, p=cu['p'], txt=f"押し {q['pba2']}（入り）", tf='H1', hl=-v))
+        if q['cls'] == '合わせて1つ' and not grp_: it['marks'].append(dict(t=int(c['lo'][0]), p=c['lo'][1], txt=f"押し {q['pba2']}（入り）", tf='H1', hl=-v))
+        rows.insert(3, dict(k='押しの数え', c=[dict(t=f"クロス後の押し {q['pba2']} 回目（チャートの「押し 1」「押し 2」…が今の数え。同じ番号の点が 2 つある所は、2 つで 1 つの押し）", s='w')]))
+        it['pts'] = rows; it['mtf'] = 1; pass;   # 12/30 user: 「今のカウントだけ」 — no wave numbers here it['ln']['tf'] = 'H1'   # 12/30 user: 「デフォルト 1 時間足」
         it['ln']['_'] = 0; it['q'] = it['text'] = it['kind'] = g
         out.append(it)
 json.dump(out, open(f'{ER}/results/chk_pbx2_20261230.json', 'w'), ensure_ascii=False); print('出す', len(out), len(set(x['id'] for x in out)))
