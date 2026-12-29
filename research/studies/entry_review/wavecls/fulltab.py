@@ -18,7 +18,8 @@ def until(e):   # minute the trade ends at 2R or the stop (whichever first), for
         if (H[k] >= tp if e['v'] > 0 else L[k] <= tp): return int(MJ[k])
     return int(MJ[min(len(MJ) - 1, i + 30 * 96)])
 E.sort(key=lambda e: (e['te'], e['t0']));
-CUT1 = lambda e: (e['ma'].get('x') and not e['ma'].get('ok')) or (e['ma'].get('x') and e['ma'].get('ok') and (e['lab'].get('H1', {}).get('own') or {}).get('ph') == '推進' and e['lab']['H1']['own']['n'] >= 7)   # 12/29 1 段目（あなたが決めた）: H1 20・75 クロス済みで 75 が逆か平ら、または クロス済み・75 が向きで H1 7 波以上（表の旧「推進 6 以上」） seen = collections.Counter(); OPEN = []
+CUT1 = lambda e: (e['ma'].get('x') and not e['ma'].get('ok')) or (e['ma'].get('x') and e['ma'].get('ok') and (e['lab'].get('H1', {}).get('own') or {}).get('ph') == '推進' and e['lab']['H1']['own']['n'] >= 7)   # 12/29 1 段目（あなたが決めた）: H1 20・75 クロス済みで 75 が逆か平ら、または クロス済み・75 が向きで H1 7 波以上（表の旧「推進 6 以上」）
+seen = collections.Counter(); OPEN = []
 for e in E:
     k = (e['te'], e['v']); seen[k] += 1; e['dup'] = seen[k]
     e['nopen'] = sum(1 for v, te, tu in OPEN if v == e['v'] and te < e['te'] < tu)
