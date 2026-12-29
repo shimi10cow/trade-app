@@ -577,6 +577,13 @@ def episodes(viewf,name,a,b):
             if TLOG and e['trig'] in('失敗','時間切れ'): LOG.append(dict(v=v,leg=leg,t0=t,te=int(te) if r else None,trig=e['trig'],line=e['line'],lv=float(lv),a4=float(a4),ok=False,why='入らず'))   # 12/28 TLOG=1: touches that ended with no entry (record)
             if E1DIAG and e['trig'] not in('失敗','時間切れ'):   # 12/27 E1DIAG=1: log every M15 trigger the touches produced, taken or not, with the reason
                 ok_=_accept(e); LOG.append(dict(v=v,leg=leg,t0=t,te=te,trig=e['trig'],line=e['line'],ok=bool(ok_),why=('' if ok_ else (WHY[0] or 'ほかの条件'))))
+                if CTREC and not ok_ and WHY[0] in ('4H の調整TL がまだ割れていない','1時間の調整TL がまだ割れていない'):   # 12/30 CTREC=1 (user: 「後追いはできる」「フラグ付けとこう」): a touch the correction-TL rule stopped — would it have entered without that rule? (record only; the run's entries do not change)
+                    w_=WHY[0]; c_=dict(e); globals()['CTOFF']=1
+                    try: ok2=_accept(c_)
+                    finally: globals()['CTOFF']=0
+                    LOG[-1]['ctx']=bool(ok2)
+                    if ok2: c_['ctwhy']=w_; CTX.append(c_)
+                    WHY[0]=w_
             if e['trig'] not in('失敗','時間切れ') and NEWEP and not _accept(e):
                 if E1FIRST and FIRST.get((v,leg),(0,0))[1]==te: FIRST[(v,leg)]=FIRST[(v,leg)][:3]+(WHY[0] or 'ほかの条件',)
                 continue
@@ -584,6 +591,7 @@ def episodes(viewf,name,a,b):
             if e['trig'] not in('失敗','時間切れ'): ENTLEG.add((v,leg))
             if not (TRIG==7 and e['trig']=='時間切れ') and not NOBLOCK: v_end[v]=te+60   # 12/29 NOBLOCK=1 (user: 「触れるたびに全部見てもらったらいい。同じ位置で 2 回入るのは後で切れる」): an entry or a 失敗 no longer stops the next touch of the same side (the same line still waits for its own touch: REARM)   # 12/25: a touch that never triggered does not block the next touch for 2 days
     return E
+CTREC=int(os.environ.get('CTREC','0')); CTX=[]; TLUP=int(os.environ.get('TLUP','0'))
 NEWEP=int(os.environ.get('NEWEP','0')); E1FIRST=int(os.environ.get('E1FIRST','0')); FIRST={}; SKIP=[]; WHY=['']; E1DIAG=int(os.environ.get('E1DIAG','0')); TOUCH15=int(os.environ.get('TOUCH15','0')); TRIGSAME=int(os.environ.get('TRIGSAME','0')); TOUCHTOL=float(os.environ.get('TOUCHTOL','0.3')); CHASE=float(os.environ.get('CHASE','0')); FT={}; ENTLEG=set(); TRL=[]; LOG=[]
 E_=[]; USED.clear()
 VIEW=os.environ.get('VIEW','u')
@@ -676,6 +684,24 @@ def _feat(e):
     return dict(ctbD1=ctb['D1'],ctbH4=ctb['H4'],ctbH1=ctb['H1'],oppbrk=min(ob) if ob else None,h4=int(h4tr(t)*v),h1=int(h1*v),d1=int(d1*v),d1run=d1run,d1flip=fl,d1flat=flat,far=far,runw=runw,run4m=float(_run4(-v,t)),opp=bool(opp),
         npull=int(npull(v,t)),stage=stage(v,t),hz=any(g[0]=='hz' for g in G),h1only=bool(G) and all(g[1]=='推進TL H1' for g in G),
         kinds=sorted(set(g[1] for g in G)),a4=float(a4),ad=ad)
+if TLUP:   # 12/30 TLUP=1 (user: 「H4 で高値更新が起きたら、その H1 の TL は H4 で引ける。そこからは H4 の線として」「必ず 2 点とも H4、もしくは 2 点とも D1」): the touched H1 (H4) TL counts as an H4 (D1) line
+    # by wavecls/tlup.py (a: both points are Dow points of the bigger TF and it made a new high after the 2nd point; b: a line of the bigger TF's Dow points at the same place). Names only — the entries do not change.
+    # Kept: hk0 / line0 (the old names) and tlup = {old kind: [new kind, time it counts as the bigger TF's line, 'a' or 'b']}.
+    import importlib.util as _iu
+    _sp=_iu.spec_from_file_location('tlup',os.path.join(os.path.dirname(os.path.abspath(__file__)),'wavecls','tlup.py')); _TU=_iu.module_from_spec(_sp); _sp.loader.exec_module(_TU)
+    for e in ent:
+        e['hk0'],e['line0'],e['tlup']=e['hk'],e['line'],{}
+        ed=dict(t0=int(e['t0']),v=int(e['v']),a4=float(e['a4']),lv=float(e['lv']))
+        for k in ('推進TL H1','推進TL H4'):
+            if k not in e['hk'].split('・') and k not in e['line'].split('・'): continue
+            tf,big=('H1','H4') if k.endswith('H1') else ('H4','D1')
+            ups=[u for u in (_TU.up_time(r,tf,big,ed['t0'],ed['a4']) for r in _TU.line_of(ed,tf)) if u is not None]
+            if ups: e['tlup'][k]=['推進TL '+big,int(min(ups)),'a']; continue
+            bl=_TU.big_line(ed,big)
+            if bl: e['tlup'][k]=['推進TL '+big,int(min(x[2] for x in bl)),'b']
+        ren=lambda s_: '・'.join(sorted(set(e['tlup'][k][0] if k in e['tlup'] else k for k in s_.split('・'))))
+        e['hk'],e['line']=ren(e['hk']),ren(e['line'])
+if os.environ.get('DUMP') and CTREC: json.dump([dict(v=c['v'],t0=c['t0'],te=c['te'],line=c['line'],hk=c.get('hk'),lv=c.get('lv'),ctwhy=c['ctwhy'],**_outcome(c)) for c in CTX],open(os.environ['DUMP'].replace('.json','_ctx.json'),'w'),ensure_ascii=False)
 if os.environ.get('DUMP') and E1DIAG:
     # 12/27 E1 (user: 「俺が遅いと言った所は、もっと早く入れる M15 がある。その差分がなぜか見たい」):
     # for each entry, every M15 trigger (neck break, as trig5 reads it) from 12 h before the touch up to the entry
@@ -689,7 +715,7 @@ if os.environ.get('DUMP') and E1DIAG:
         e['pre']=pre
     json.dump(dict(log=LOG,pre={f"{e['te']}_{e['v']}":e['pre'] for e in ent}),open(os.environ['DUMP'].replace('.json','_diag.json'),'w'),ensure_ascii=False)
 if os.environ.get('DUMP') and E1FIRST: json.dump(SKIP,open(os.environ['DUMP'].replace('.json','_skip.json'),'w'))
-if os.environ.get('DUMP'): json.dump([dict(v=e['v'],t0=e['t0'],te=e['te'],line=e['line'],trig=str(e.get('trig','')),tdx=e.get('tdx'),ldx=e.get('ldx'),gnear=e.get('gnear'),gx=e.get('gx'),nk=e.get('nk'),hk=e.get('hk'),lv=e.get('lv'),ct4=e.get('ct4'),ct1=e.get('ct1'),**_outcome(e),**_feat(e)) for e in ent],open(os.environ['DUMP'],'w'))
+if os.environ.get('DUMP'): json.dump([dict(v=e['v'],t0=e['t0'],te=e['te'],line=e['line'],trig=str(e.get('trig','')),tdx=e.get('tdx'),ldx=e.get('ldx'),gnear=e.get('gnear'),gx=e.get('gx'),nk=e.get('nk'),hk=e.get('hk'),lv=e.get('lv'),ct4=e.get('ct4'),ct1=e.get('ct1'),**({'hk0':e['hk0'],'line0':e['line0'],'tlup':e['tlup']} if TLUP else {}),**_outcome(e),**_feat(e)) for e in ent],open(os.environ['DUMP'],'w'))
 if os.environ.get('TAB'):
     import collections
     T=collections.Counter(); G=collections.Counter()

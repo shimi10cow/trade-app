@@ -6,12 +6,12 @@
 import json, os
 os.environ.setdefault('WNAME', 'full20')
 exec(open('/home/user/trade-app/research/studies/entry_review/wavecls/h1ma.py').read().split('out = {}')[0])
-R = f'{ER}/results/full20'; PX = json.load(open(f'{R}/h1pbx.json')); A = json.load(open(f'{R}/all.json')); K = {tuple(x) for x in json.load(open(f'{R}/keep2a.json'))}
+R = f'{ER}/results/' + os.environ.get('WNAME', 'full20'); PX = json.load(open(f'{R}/h1pbx.json')); A = json.load(open(f'{R}/all.json')); K = None if os.environ.get('PBXALL') else {tuple(x) for x in json.load(open(f'{R}/keep2a.json'))}   # 12/30 PBXALL=1: every entry (first on its bar), not only keep2a
 PUSH, NEAR, OVER = 2.0, 0.5, 0.5
 out = {}
 for e in A:
     k = f"{e['t0']},{e['te']},{e['v']}"
-    if (e['t0'], e['te'], e['v']) not in K or e['dup'] != 1 or k not in PX: continue
+    if (K is not None and (e['t0'], e['te'], e['v']) not in K) or e['dup'] != 1 or k not in PX: continue
     px = PX[k]; v, a4 = e['v'], e['a4']; pba = e['ma'].get('pba') or 0; c = px.get('c1') or px.get('c2')
     if not c: out[k] = dict(pba2=pba, cls='なし'); continue
     P = {}

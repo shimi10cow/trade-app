@@ -6,9 +6,9 @@
 import json, sys, os
 os.environ.setdefault('WNAME', 'full20')
 src = open('/home/user/trade-app/research/studies/entry_review/wavecls/h1ma.py').read().split('out = {}')[0]; exec(src)
-R = f'{ER}/results/full20'; MA = json.load(open(f'{R}/h1ma.json'))
-A = json.load(open(f'{R}/all.json')); K = {tuple(x) for x in json.load(open(f'{R}/keep2a.json'))}
-E = [e for e in A if (e['t0'], e['te'], e['v']) in K and e['dup'] == 1 and e['ma'].get('x')]
+R = f'{ER}/results/' + os.environ.get('WNAME', 'full20'); MA = json.load(open(f'{R}/h1ma.json'))
+A = json.load(open(f'{R}/all.json')); K = None if os.environ.get('PBXALL') else {tuple(x) for x in json.load(open(f'{R}/keep2a.json'))}   # 12/30 PBXALL=1: every entry (first on its bar), not only keep2a
+E = [e for e in A if (K is None or (e['t0'], e['te'], e['v']) in K) and e['dup'] == 1 and e['ma'].get('x')]
 N2 = int(os.environ.get('N2', '6'))
 def find(e):
     v, te = e['v'], e['te']; k = HJ.searchsorted(te, 'right') - 1; d = v * (M20 - M75); c = k
