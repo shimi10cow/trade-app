@@ -5,7 +5,7 @@ import json, sys, re, numpy as np, pandas as pd
 ER = '/home/user/trade-app/research/studies/entry_review'; SP = '/tmp/claude-0/s/784052288241/scratchpad'
 sys.path.insert(0, f'{ER}/waves'); sys.path.insert(0, SP); import vnow, pagetime; from rvlib import server_to_jst_min
 m = pd.read_pickle(f'{SP}/EURUSD_long_server.pkl'); TB = {}
-for tf, r in (('H1', '1h'), ('H4', '4h')):
+for tf, r in (('H1', '1h'), ('H4', '4h'), ('D1', '1D')):
     Y = m.resample(r).agg({'h': 'max', 'l': 'min'}).dropna(); TB[tf] = (np.asarray(server_to_jst_min(pd.DatetimeIndex(Y.index))), Y.h.values, Y.l.values)
 def marks(te, v):
     now = te if pagetime.usdst(te) else te - 60; S = vnow.snapshot(now); M = []
@@ -19,9 +19,10 @@ def marks(te, v):
     for mk in M:
         if mk['tf'] not in TB: continue
         J, H, L = TB[mk['tf']]
-        for sh in (0, -60, 60):
-            k = J.searchsorted(mk['t'] + sh)
-            if k < len(J) and J[k] == mk['t'] + sh and (abs(H[k] - mk['p']) < 1.5e-5 or abs(L[k] - mk['p']) < 1.5e-5): mk['t'] += sh; break
+        # 12/29 (user: 「丸がチャートとずれてる」): put every mark on the start of the bar (of its TF) whose high/low is its price — H4 / D1 marks were 1 h inside the bar
+        k0 = J.searchsorted(mk['t'], 'right') - 1
+        for k in (k0, k0 - 1, k0 + 1):
+            if 0 <= k < len(J) and abs(J[k] - mk['t']) <= 1440 and (abs(H[k] - mk['p']) < 1.5e-5 or abs(L[k] - mk['p']) < 1.5e-5): mk['t'] = int(J[k]); break
     return M
 H43 = json.load(open(f'{ER}/results/chk_h43_20261229.json')); out = []
 for it in H43:
