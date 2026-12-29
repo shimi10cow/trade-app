@@ -410,8 +410,11 @@ def trig8(v,t0,tmax,lv,a4):
         elif TRIGBOT==2:   # 12/29 (user: 「今エントリーしているところから M15 のトレンドを遡って初めて転換したところ」): the latest low = the low after the last fixed high
             Qf=[p for p in P if p[0]==v]
             if Qf and Qf[-1][1]+1<i: m_=Qf[-1][1]; sg=X[m_+1:i]; li=m_+1+int(sg.argmin() if v>0 else sg.argmax())
+        if BOTRESET and TRIGBOT==0 and i>max(a,i0-3):   # 12/29 BOTRESET=1 (user: 「山は近いところを見てほしい」「1 回目と 2 回目でそれぞれダウ転換を見てほしい、損切りもそれで決める」): the bottom is taken again at each touch = the lowest since the touch hour (not the 24 h lowest)
+            s0=max(a,i0-3); sg=X[s0:i]; li=s0+int(sg.argmin() if v>0 else sg.argmax())
         lo=float(X[li]); hit=[]
         H=[p for p in P if p[0]==v and p[1]<li]
+        if BOTRESET and TRIGBOT==0: H=[p for p in H if v*(p[2]-lo)>=PROM*a4]   # 出入口 = the nearest fixed high before the bottom that stands PROM above it
         if at(lo,li) and H:
             L=H[-1][2]
             if v*(L-lo)>=PROM*a4 and not (v*(Mc[li+1:i]-L)>mg).any() and v*(Mc[i]-L)>mg: hit.append(('dow',H[-1],lo,li,None))
@@ -435,7 +438,7 @@ M15TL=int(os.environ.get('M15TL','1')); NECKH=int(os.environ.get('NECKH','0')); 
 ZZ=float(os.environ.get('ZZ','0.3')); BAND=float(os.environ.get('BAND','0')); HZX=int(os.environ.get('HZX','0')); RUNW=float(os.environ.get('RUNW','0')); DBPOS=float(os.environ.get('DBPOS','0')); LH=int(os.environ.get('LH','0')); OPP=float(os.environ.get('OPP','0')); CTR=float(os.environ.get('CTR','0')); LHRUN=float(os.environ.get('LHRUN','0')); IMPX=float(os.environ.get('IMPX','0')); RUNMAX=float(os.environ.get('RUNMAX','0'))
 H1ONLY=int(os.environ.get('H1ONLY','0')); D1RUN=float(os.environ.get('D1RUN','0')); D1RNG=int(os.environ.get('D1RNG','0')); RMV=float(os.environ.get('RMV','0'))
 if TRIG==7: trig=trig5
-TRIGB=int(os.environ.get('TRIGB','0')); TRIGBOT=int(os.environ.get('TRIGBOT','0')); TRIGLB=float(os.environ.get('TRIGLB','24')); TLS={}; TRIGN=int(os.environ.get('TRIGN','0')); REARM=int(os.environ.get('REARM','0')); TLOG=int(os.environ.get('TLOG','0')); NEXT={}; DBP_=float(os.environ.get('DBP','0'))
+BOTRESET=int(os.environ.get('BOTRESET','0')); TRIGB=int(os.environ.get('TRIGB','0')); TRIGBOT=int(os.environ.get('TRIGBOT','0')); TRIGLB=float(os.environ.get('TRIGLB','24')); TLS={}; TRIGN=int(os.environ.get('TRIGN','0')); REARM=int(os.environ.get('REARM','0')); TLOG=int(os.environ.get('TLOG','0')); NEXT={}; DBP_=float(os.environ.get('DBP','0'))
 if TRIGN: trig=trig8   # 12/28 TRIGN=1: ダウ転換 (main) or ダブルボトム (earlier), whichever breaks first, both at the line
 
 _lv=base
