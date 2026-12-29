@@ -17,7 +17,8 @@ def until(e):   # minute the trade ends at 2R or the stop (whichever first), for
         if (L[k] <= e['sl'] if e['v'] > 0 else H[k] >= e['sl']): return int(MJ[k])
         if (H[k] >= tp if e['v'] > 0 else L[k] <= tp): return int(MJ[k])
     return int(MJ[min(len(MJ) - 1, i + 30 * 96)])
-E.sort(key=lambda e: (e['te'], e['t0'])); seen = collections.Counter(); OPEN = []
+E.sort(key=lambda e: (e['te'], e['t0']));
+CUT1 = lambda e: (e['ma'].get('x') and not e['ma'].get('ok')) or (e['ma'].get('x') and e['ma'].get('ok') and (e['lab'].get('H1', {}).get('own') or {}).get('ph') == '推進' and e['lab']['H1']['own']['n'] >= 7)   # 12/29 1 段目（あなたが決めた）: H1 20・75 クロス済みで 75 が逆か平ら、または クロス済み・75 が向きで H1 7 波以上（表の旧「推進 6 以上」） seen = collections.Counter(); OPEN = []
 for e in E:
     k = (e['te'], e['v']); seen[k] += 1; e['dup'] = seen[k]
     e['nopen'] = sum(1 for v, te, tu in OPEN if v == e['v'] and te < e['te'] < tu)
@@ -35,7 +36,8 @@ def bins(x, cuts, labs):
     for c, l in zip(cuts, labs):
         if x < c: return l
     return labs[-1]
-wv = lambda tf: (lambda e: (lambda s: '数えなし' if not s else f"{s['ph']} {s['n'] if s['n'] <= 5 else '6 以上'}")(e['lab'].get(tf, {}).get('own')))
+wvn = lambda s: '数えなし' if not s else f"{s['n']}波" if s['n'] <= 6 else ('7波以上' if s['n'] % 2 else '8波以上')   # 12/29 user: 「波は 1 波、2 波、3 波、4 波で書いてほしい」 (n is the wave number: odd = push, even = pullback)
+wv = lambda tf: (lambda e: wvn(e['lab'].get(tf, {}).get('own')))
 def area(e):
     d, h, o = e['lab'].get('D1', {}).get('own'), e['lab'].get('H4', {}).get('own'), e['lab'].get('H4', {}).get('opp')
     return ('H4 が自分の向き' + ('・日足も' if d else '・日足は数えなし')) if h else ('H4 は反対だけ' if o else 'H4 は数えなし')
