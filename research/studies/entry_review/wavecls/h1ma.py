@@ -30,11 +30,11 @@ def lab(v, te, px):
     d = v * (M20 - M75); x = bool(d[k] > 0); sl = float(v * (M75[k] - M75[k - 5])); a = A1[k]
     up20, up75 = v * (px - M20[k]) > 0, v * (px - M75[k]) > 0
     pos = '両方より上' if up20 and up75 else '両方より下' if not up20 and not up75 else '間'
-    o = dict(x=x, sl=sl / a, ok=bool(x and sl >= 0), pos=pos, d20=float(v * (px - M20[k]) / a), nb=None, pb=None, npb=None, b75=None)
+    o = dict(x=x, sl10=float(v * (M75[k] - M75[k - 10]) / a), sl=sl / a, ok=bool(x and sl >= 0), pos=pos, d20=float(v * (px - M20[k]) / a), nb=None, pb=None, npb=None, b75=None)
     if not x: return o
     c = k
     while c > 0 and d[c - 1] > 0: c -= 1          # c = first bar on the entry side
-    o['nb'] = int(k - c)
+    o['nb'] = int(k - c); o['cx'] = int(HJ[c])   # 12/28 for the charts: the close time of the first H1 bar after the cross
     ext = lambda i: Hl[i] if v > 0 else Hh[i]
     # 12/28 fix: a new pullback is armed only after a new push = an H1 high (sell: low) past the best since the cross, made after the
     #  last pullback (else price hugging 20 counted a pullback every bar, up to 40)
@@ -70,19 +70,21 @@ def lab(v, te, px):
     pv = [r for r in P1[:PT.searchsorted(te, 'right')] if HJ.searchsorted(r[2], 'right') >= c]
     hp = max((top(i) for i in range(c, k + 1)), key=lambda z: v * z) if False else None
     bi = lambda r: int(HJ.searchsorted(r[2], 'right'))
-    hp = None; last_hi_i = c; dep = []; start = c
+    hp = None; last_hi_i = c; dep = []; start = c; pbx = []   # 12/28 pbx: each counted pullback (low time/price, the H1 bar that closed past the high before it)
     for r in pv:
+        if bi(r) < start: continue   # 12/28 fix (found making the charts): a pivot before the bar that confirmed the last pullback belongs to that push, not a new one (pullbacks were counted twice)
         if r[1] == v:
             if hp is None or v * (r[3] - hp) > 0: hp = r[3]; last_hi_i = bi(r)
         elif hp is not None:
             j = bi(r); later = [i for i in range(j + 1, k + 1) if v * (Hc[i] - hp) > 0]
-            if later: dep.append(depth(last_hi_i, later[0])); start = later[0]; hp = None
+            if later: dep.append(depth(last_hi_i, later[0])); pbx.append(dict(t=r[2], p=float(r[3]), hi=float(hp), tb=int(HJ[later[0]]))); start = later[0]; hp = None
     if hp is None:   # no high pivot yet after the last break: the push high is the best H1 high since then
         hp = max((top(i) for i in range(start, k + 1)), key=lambda z: v * z); last_hi_i = max(range(start, k + 1), key=lambda i: v * top(i))
     i0, i1 = MJ.searchsorted(HJ[k], 'right'), MJ.searchsorted(te, 'right')
     e_now = (Ml[i0:i1].min() if v > 0 else Mh[i0:i1].max()) if i1 > i0 else None
     dep.append(depth(last_hi_i, k, e_now))
-    o.update(pb=0 if armed else n, npb=n, b75=b75, pba=len(dep), dep=dep, b20=sum(d != '届かない' for d in dep[:-1]))
+    seg = range(last_hi_i, k + 1); cur = min(seg, key=lambda i: v * ext(i)) if len(seg) else k
+    o.update(pbx=pbx, cur=dict(i=int(HJ[cur]), p=float(ext(cur)), hi=float(hp)), pb=0 if armed else n, npb=n, b75=b75, pba=len(dep), dep=dep, b20=sum(d != '届かない' for d in dep[:-1]))
     return o
 out = {}
 for e in json.load(open(f'{ER}/results/{W}/wide.json')): out[f"{e['te']},{e['v']}"] = lab(e['v'], e['te'], e['px'])
