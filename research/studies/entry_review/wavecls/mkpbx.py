@@ -89,6 +89,7 @@ for g, L in G:
         it['marks'] += [dict(t=int(px['cx']) - 60, p=round(float(_M20[_H1J.searchsorted(int(px['cx']))]), 5), txt='20・75 クロス', tf='H1', hl=v), dict(t=hb(c['lo'][0]), p=c['lo'][1], txt='数えていない押し', tf='H1', hl=-v), dict(t=hb(c['hi'][0]), p=c['hi'][1], txt='その前の高値' if v > 0 else 'その前の安値', tf='H1', hl=v)]
         for q, b in enumerate(e['ma'].get('pbx') or []): it['marks'].append(dict(t=int(b['t']), p=b['p'], txt=f'数えた押し {q + 1}', tf='H1', hl=-v))
         rows.insert(3, dict(k='押しの数え', c=[dict(t=f"今の数え：クロス後の押し {pbn(e)} 回目。{'①' if 'c1' in px else '②'} の形の押し（{dts(c['lo'][0])} {c['lo'][1]:.5f}）を数えていない。数えれば {pbn(e) + 1} 回目" + (f"（クロスの {c['nb']} 本前）" if 'nb' in c else ''), s='w')]))
-        it['pts'] = rows; it['marks'] += wavesW(int(t0), v); it['ln']['tf'] = 'M15'; it['q'] = it['text'] = it['kind'] = g
+        it['pts'] = rows; it['mtf'] = 1; it['marks'] += wavesW(int(t0), v); it['ln']['tf'] = 'H1'   # 12/30 user: 「デフォルト 1 時間足」
+        it['ln']['_'] = 0; it['q'] = it['text'] = it['kind'] = g
         out.append(it)
 json.dump(out, open(f'{ER}/results/chk_pbx_20261230.json', 'w'), ensure_ascii=False); print('出す', len(out), len(set(x['id'] for x in out)))
