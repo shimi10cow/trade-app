@@ -15,7 +15,7 @@ n, O, W = sys.argv[1:4]; yr = lambda t: datetime.datetime.fromtimestamp(t * 60, 
 E = []
 for f in [g for g in glob.glob(f'{O}/{n}_*.json') if not g.endswith(('_skip.json', '_diag.json'))]:
     X = json.load(open(f)); E += [e for e in X if not f.endswith('_dev.json') or yr(e['te']) == 2003]
-E = sorted({(e['te'], e['v']): e for e in E}.values(), key=lambda e: e['te'])
+E = sorted({(e['t0'], e['te'], e['v']): e for e in E}.values(), key=lambda e: (e['te'], e['t0']))   # 12/29 NOBLOCK: several touches can share an entry bar; keep each
 json.dump(E, open(f'results/{W}/{n}.json', 'w')); print(n, len(E))
 PY
 }
