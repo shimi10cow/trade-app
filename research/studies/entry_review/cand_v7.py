@@ -385,7 +385,7 @@ def trig8(v,t0,tmax,lv,a4):
       neck = that high (between the two lows), DBP above the first low. Usually breaks before the ダウ転換 neck (it is the earlier entry).
     Enter at the first M15 close TMG beyond either neck after the touch; a neck already closed through after its bottom does not count; a neck must be PROM above the bottom.
     The same 失敗 rule (1 ATR4 beyond the line) and M15 correction TL naming as trig5."""
-    i0,i1=MJ.searchsorted(t0,'left' if TRIGSAME else 'right'),MJ.searchsorted(tmax,'right'); a=max(0,MJ.searchsorted(t0-24*60))
+    i0,i1=MJ.searchsorted(t0,'left' if TRIGSAME else 'right'),MJ.searchsorted(tmax,'right'); a=max(0,MJ.searchsorted(t0-TRIGLB*60))   # 12/29 TRIGLB (user: 「24 時間で区切るのが本当にいいのか見た方がいい」): hours before the touch the M15 swings are read from (default 24 = as before)
     C=[r for r in CT['M15'] if (r[5]-r[3])*v<0 and r[2]>=t0-2*1440 and r[7] and t0-4*60<r[7]<=tmax]
     tlb=min((r[7] for r in C),default=None)
     has=[r for r in CT['M15'] if (r[5]-r[3])*v<0 and r[2]>=t0-2*1440 and r[0]<=tmax]
@@ -427,7 +427,7 @@ M15TL=int(os.environ.get('M15TL','1')); NECKH=int(os.environ.get('NECKH','0')); 
 ZZ=float(os.environ.get('ZZ','0.3')); BAND=float(os.environ.get('BAND','0')); HZX=int(os.environ.get('HZX','0')); RUNW=float(os.environ.get('RUNW','0')); DBPOS=float(os.environ.get('DBPOS','0')); LH=int(os.environ.get('LH','0')); OPP=float(os.environ.get('OPP','0')); CTR=float(os.environ.get('CTR','0')); LHRUN=float(os.environ.get('LHRUN','0')); IMPX=float(os.environ.get('IMPX','0')); RUNMAX=float(os.environ.get('RUNMAX','0'))
 H1ONLY=int(os.environ.get('H1ONLY','0')); D1RUN=float(os.environ.get('D1RUN','0')); D1RNG=int(os.environ.get('D1RNG','0')); RMV=float(os.environ.get('RMV','0'))
 if TRIG==7: trig=trig5
-TRIGB=int(os.environ.get('TRIGB','0')); TLS={}; TRIGN=int(os.environ.get('TRIGN','0')); REARM=int(os.environ.get('REARM','0')); TLOG=int(os.environ.get('TLOG','0')); NEXT={}; DBP_=float(os.environ.get('DBP','0'))
+TRIGB=int(os.environ.get('TRIGB','0')); TRIGLB=float(os.environ.get('TRIGLB','24')); TLS={}; TRIGN=int(os.environ.get('TRIGN','0')); REARM=int(os.environ.get('REARM','0')); TLOG=int(os.environ.get('TLOG','0')); NEXT={}; DBP_=float(os.environ.get('DBP','0'))
 if TRIGN: trig=trig8   # 12/28 TRIGN=1: ダウ転換 (main) or ダブルボトム (earlier), whichever breaks first, both at the line
 
 _lv=base
