@@ -390,8 +390,8 @@ def trig8(v,t0,tmax,lv,a4):
     tlb=min((r[7] for r in C),default=None)
     has=[r for r in CT['M15'] if (r[5]-r[3])*v<0 and r[2]>=t0-2*1440 and r[0]<=tmax]
     zz=ZZ*a4; mg=float(os.environ.get('TMG','0'))*a4; X=(Ml if v>0 else Mh)
-    sl_=TLS.get((v,int(t0)),0.0) if TRIGB else 0.0; ln=lambda j: lv+sl_*(float(MJ[j])-t0)   # 12/28 TRIGB=1 (user: 「直す案の 1、2、3、4 年で 1 回やってみよう」): ② a TL is compared at each bar's own time (its price then), not fixed at the touch
-    at=(lambda x,j: -1.0*a4<=v*(x-ln(j))<=TOUCHTOL*a4) if TRIGB else (lambda x,j: -1.0*a4<=v*(x-lv)<=TOUCHTOL*a4)
+    sl_=TLS.get((v,int(t0)),0.0) if (TRIGB or TRIGBOT) else 0.0; ln=lambda j: lv+sl_*(float(MJ[j])-t0)   # 12/28 TRIGB=1 (user: 「直す案の 1、2、3、4 年で 1 回やってみよう」): ② a TL is compared at each bar's own time (its price then), not fixed at the touch
+    at=(lambda x,j: -1.0*a4<=v*(x-ln(j))<=TOUCHTOL*a4) if (TRIGB or TRIGBOT) else (lambda x,j: -1.0*a4<=v*(x-lv)<=TOUCHTOL*a4)
     for i in range(i0,i1):
         t=int(MJ[i])
         if v*(X[i]-ln(i))<-1.0*a4: return (t,'失敗')
@@ -402,7 +402,13 @@ def trig8(v,t0,tmax,lv,a4):
             hb=[p for p in P if p[0]==v and p[1]<i0]
             if hb: s_=hb[-1][1]
         seg=X[s_:i]   # 12/28 ZZM>0 (user: 「0.5ATR4、1.9ATR、この差を見たい」): the highs and lows as the chart's Dow points (ZZM x M15 ATR7)
-        li=s_+int(seg.argmin() if v>0 else seg.argmax()); lo=float(X[li]); hit=[]
+        li=s_+int(seg.argmin() if v>0 else seg.argmax())
+        if TRIGBOT==1:   # 12/29 B (user: 「線から測った底が本来見たいところ」): the low deepest beyond the line (TL at each bar's time); within 0.1 ATR4 of the deepest, the latest
+            rel=v*(X[a:i]-(lv+sl_*(MJ[a:i].astype(float)-t0))); li=a+int(np.nonzero(rel<=rel.min()+0.1*a4)[0][-1])
+        elif TRIGBOT==2:   # 12/29 (user: 「今エントリーしているところから M15 のトレンドを遡って初めて転換したところ」): the latest low = the low after the last fixed high
+            Qf=[p for p in P if p[0]==v]
+            if Qf and Qf[-1][1]+1<i: m_=Qf[-1][1]; sg=X[m_+1:i]; li=m_+1+int(sg.argmin() if v>0 else sg.argmax())
+        lo=float(X[li]); hit=[]
         H=[p for p in P if p[0]==v and p[1]<li]
         if at(lo,li) and H:
             L=H[-1][2]
@@ -427,7 +433,7 @@ M15TL=int(os.environ.get('M15TL','1')); NECKH=int(os.environ.get('NECKH','0')); 
 ZZ=float(os.environ.get('ZZ','0.3')); BAND=float(os.environ.get('BAND','0')); HZX=int(os.environ.get('HZX','0')); RUNW=float(os.environ.get('RUNW','0')); DBPOS=float(os.environ.get('DBPOS','0')); LH=int(os.environ.get('LH','0')); OPP=float(os.environ.get('OPP','0')); CTR=float(os.environ.get('CTR','0')); LHRUN=float(os.environ.get('LHRUN','0')); IMPX=float(os.environ.get('IMPX','0')); RUNMAX=float(os.environ.get('RUNMAX','0'))
 H1ONLY=int(os.environ.get('H1ONLY','0')); D1RUN=float(os.environ.get('D1RUN','0')); D1RNG=int(os.environ.get('D1RNG','0')); RMV=float(os.environ.get('RMV','0'))
 if TRIG==7: trig=trig5
-TRIGB=int(os.environ.get('TRIGB','0')); TRIGLB=float(os.environ.get('TRIGLB','24')); TLS={}; TRIGN=int(os.environ.get('TRIGN','0')); REARM=int(os.environ.get('REARM','0')); TLOG=int(os.environ.get('TLOG','0')); NEXT={}; DBP_=float(os.environ.get('DBP','0'))
+TRIGB=int(os.environ.get('TRIGB','0')); TRIGBOT=int(os.environ.get('TRIGBOT','0')); TRIGLB=float(os.environ.get('TRIGLB','24')); TLS={}; TRIGN=int(os.environ.get('TRIGN','0')); REARM=int(os.environ.get('REARM','0')); TLOG=int(os.environ.get('TLOG','0')); NEXT={}; DBP_=float(os.environ.get('DBP','0'))
 if TRIGN: trig=trig8   # 12/28 TRIGN=1: ダウ転換 (main) or ダブルボトム (earlier), whichever breaks first, both at the line
 
 _lv=base
@@ -541,7 +547,12 @@ def episodes(viewf,name,a,b):
             # only the first M15 turn in a pullback (the same H4 leg) is judged; after it (entered or not) no later turn in that pullback is used
             lv,k=hit[0]
             for p,kk in hit: USED.add((v,leg,kk,round(p/(0.3*a4))))
-            if TRIGB and 'TL' in k:   # ② the touched TL's slope per minute: the same kind's level an hour before, nearest in price
+            if TRIGBOT and 'TL' in k:   # 12/29: the touched TL's slope from its own two points (grounds), nearest in price
+                _x=(Ml if v>0 else Mh)[i-3:i+1]; _x=float(_x.min() if v>0 else _x.max())
+                tg=[g for g in grounds(v,t,_x,a4) if g[0]!='hz' and g[1]==k]
+                if tg:
+                    g_=min(tg,key=lambda g:abs(float(lv_at(g[3],t))-lv)); TLS[(v,int(t))]=(float(lv_at(g_[3],t+60))-float(lv_at(g_[3],t)))/60.0   # the line's own price function
+            elif TRIGB and 'TL' in k:   # ② the touched TL's slope per minute: the same kind's level an hour before, nearest in price
                 pp=[p for p,kk in levels(v,t-60) if kk==k]
                 if pp:
                     p0=min(pp,key=lambda p:abs(p-lv))
