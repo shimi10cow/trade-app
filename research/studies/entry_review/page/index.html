@@ -516,7 +516,7 @@ S.hideOld = (() => { try { return localStorage.getItem('hideOld') === '1'; } cat
 const OLDT = ['t', 'b', 'eb', 'es', 'x'];
 // 2026-12-24 (user): while a line check is open, nothing else is drawn but that line (and your own take-over of it)
 const lnOnly = () => S.rp.on && S.lookSel && S.lookSel.ln;
-const alive = l => (S.alt && l.src === 'dw' && S.lookSel && l.chk === S.lookSel.id) ? false : lnOnly() ? (!l.no && (l.pk === S.lookSel.ln.pk || l.id === S.lookSel.ln.uid || (l.chk && l.chk === S.lookSel.id))) : l.no ? false : (S.hideOld && S.hideBefore && OLDT.includes(l.type) && String(l.at || '') < S.hideBefore) ? false : S.rp.on ? (l.rt != null && l.rt <= S.rp.t && (l.rend == null || l.rend > S.rp.t)) : l.rend == null;
+const alive = l => (l.src === 'dw' && l.mtf && l.tf !== S.tf) ? false : (S.alt && l.src === 'dw' && S.lookSel && l.chk === S.lookSel.id) ? false : lnOnly() ? (!l.no && (l.pk === S.lookSel.ln.pk || l.id === S.lookSel.ln.uid || (l.chk && l.chk === S.lookSel.id))) : l.no ? false : (S.hideOld && S.hideBefore && OLDT.includes(l.type) && String(l.at || '') < S.hideBefore) ? false : S.rp.on ? (l.rt != null && l.rt <= S.rp.t && (l.rend == null || l.rend > S.rp.t)) : l.rend == null;
 const chart = ChartCore.create($('cv'), {
   key: () => S.sym + '|' + S.tf, bars, tf: () => S.tf, lines: objs, hist: () => (S.hist[S.sym] = S.hist[S.sym] || {}),
   onHist: () => {},   // 12/26: undo / redo live above the chart (#undoBtn, #redoBtn), not in the left toolbar
@@ -662,11 +662,11 @@ $('lookList').onclick = e => { const tr = e.target.closest('tr'); if (!tr) retur
 // 2026-12-26 (user): D1 wave check — the automatic wave points become your own points (text marks): drag to move, 🗑 to delete, change the number in the note box,
 // "＋ 点を足す" then tap the chart to add one (it sits on that bar's high or low, whichever is nearer). Saved with your drawings (areas).
 function dwSeed(L) { if (objs().some(o => o.src === 'dw' && o.chk === L.id)) return; const n = ChartCore.nowJ();
-  (L.marks || []).forEach((m, i) => objs().push({type: 'txt', tf: L.ln.tf, t1: m.t, p1: m.p, note: m.txt, at: n, id: Date.now().toString(36) + i + Math.random().toString(36).slice(2, 5), src: 'dw', chk: L.id, pk: 'dw:' + L.id + ':' + i, rt: L.t, rtf: L.ln.tf, vw: m.vw || 1}));
+  (L.marks || []).forEach((m, i) => objs().push({type: 'txt', tf: m.tf || L.ln.tf, mtf: m.tf ? 1 : undefined, t1: m.t, p1: m.p, note: m.txt, at: n, id: Date.now().toString(36) + i + Math.random().toString(36).slice(2, 5), src: 'dw', chk: L.id, pk: 'dw:' + L.id + ':' + i, rt: L.t, rtf: L.ln.tf, vw: m.vw || 1}));
   saveSoon(); }
 function dwTap(t, q) { const L = S.lookSel; if (!S.dwAdd || !L || !L.id.includes('-DW') || !S.lkG) return false; const G = S.lkG, B = bars(); let p = G.toP(q.y);
   if (B) { let i = 0, lo = 0, hi = B.T.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (B.T[m] < t) lo = m + 1; else hi = m; } i = lo; if (B.T[i] === t) p = Math.abs(G.Y(B.H[i]) - q.y) < Math.abs(G.Y(B.L[i]) - q.y) ? B.H[i] : B.L[i]; }
-  objs().push({type: 'txt', tf: L.ln.tf, t1: t, p1: p, note: '?', at: ChartCore.nowJ(), id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), src: 'dw', chk: L.id, pk: 'dw:' + L.id + ':u' + Date.now(), rt: L.t, rtf: L.ln.tf, add: 1, vw: S.dwVw || 1});
+  objs().push({type: 'txt', tf: L.mtf ? S.tf : L.ln.tf, mtf: L.mtf ? 1 : undefined, t1: t, p1: p, note: '?', at: ChartCore.nowJ(), id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), src: 'dw', chk: L.id, pk: 'dw:' + L.id + ':u' + Date.now(), rt: L.t, rtf: L.ln.tf, add: 1, vw: S.dwVw || 1});
   S.dwAdd = 0; saveSoon(); renderList(); chart.select(objs().length - 1); renderSel(); renderLook(); return true; }
 // 12/26 (user): switch to the previous / next item in one tap
 function lookGo(d) { if (!S.lookSel) return; const V = lookVis(), i = V.findIndex(x => x.id === S.lookSel.id), n = V[i + d]; if (!n) return; const tr = document.querySelector('#lookList tr[data-id="' + n.id + '"]'); if (tr) tr.click(); }
@@ -681,7 +681,7 @@ const dwPick = () => { const o = S.pick >= 0 ? objs()[S.pick] : null; return o &
 function dwSync() { const o = dwPick(), f = $('dwNote'); f.disabled = !o; dwVwBtn(); if (document.activeElement !== f) f.value = o ? o.note || '' : ''; }
 $('dwNote').oninput = () => { const o = dwPick(); if (!o) return; o.note = $('dwNote').value; o.at2 = ChartCore.nowJ(); saveSoon(); chart.draw(); };
 $('dwReset').onclick = () => { const L = S.lookSel; if (!L) return; const n = ChartCore.nowJ(); for (const o of objs()) if (o.src === 'dw' && o.chk === L.id && !o.no) o.no = n;
-  (L.marks || []).forEach((m, i) => objs().push({type: 'txt', tf: L.ln.tf, t1: m.t, p1: m.p, note: m.txt, at: n, id: Date.now().toString(36) + i + Math.random().toString(36).slice(2, 5), src: 'dw', chk: L.id, pk: 'dw:' + L.id + ':r' + i, rt: L.t, rtf: L.ln.tf}));
+  (L.marks || []).forEach((m, i) => objs().push({type: 'txt', tf: m.tf || L.ln.tf, mtf: m.tf ? 1 : undefined, t1: m.t, p1: m.p, note: m.txt, at: n, id: Date.now().toString(36) + i + Math.random().toString(36).slice(2, 5), src: 'dw', chk: L.id, pk: 'dw:' + L.id + ':r' + i, rt: L.t, rtf: L.ln.tf}));
   saveSoon(); renderList(); chart.draw(); };
 let wnT = null;
 // 2026-12-24 (user): line check items — one tap answers 効いてる / いらない / 直す (then a word on where)
