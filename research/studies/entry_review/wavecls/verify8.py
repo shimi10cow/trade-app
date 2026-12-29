@@ -42,7 +42,7 @@ for y in YS:
     E = json.load(open(f'{DIR}/wide_{y}.json')); LG = {(r['v'], r['t0']): r for r in json.load(open(f'{DIR}/wide_{y}_diag.json'))['log']}
     for e in E:
         v, t0, a4 = e['v'], e['t0'], e['a4']; nk = e['nk']; lv = nk['lv']; lg = LG.get((v, t0), {})
-        tl = any('TL' in z for z in (lg.get('line') or e['line']).split('・')); res['線の種類（触れた時）と最後の根拠の TL かどうかが同じ'] += tl == any('TL' in z for z in e['line'].split('・'))
+        tl = any('TL' in z for z in (e.get('hk') or lg.get('line') or e['line']).split('・')); res['線の種類（触れた時）と最後の根拠の TL かどうかが同じ'] += tl == any('TL' in z for z in e['line'].split('・'))
         i0 = C.searchsorted(t0, 'left'); ie = C.searchsorted(e['te']); X = L_ if v > 0 else H_
         first = None
         for i in range(i0, ie + 1):

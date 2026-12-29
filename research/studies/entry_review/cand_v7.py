@@ -573,7 +573,7 @@ def episodes(viewf,name,a,b):
             e['hk']='・'.join(sorted(set(k for _,k in hit)))   # 12/29: the lines touched (these set LINESW's size and bottom), kept as they are; e['line'] can be renamed later by the ground check
             e['ft']=None if (v,leg) in ENTLEG else FT[(v,leg)]   # a second entry in the pullback is left as it is (user: 「2 回目の入りは今はそのまま」)
             if CHASE and e['trig'] not in('失敗','時間切れ'): TRL.append((v,te))
-            e['nk']=NK.get((v,int(t),int(te))) if TRIGN else None; e['lv']=float(lv)
+            e['nk']=NK.get((v,int(t),int(te))) if TRIGN else None; e['lv']=float(lv); e['ob']=_ORIG.get((v,int(t),int(te)))   # 12/29 (found by verify8): the turn's bottom for the stop, kept now — a later trig call with the same key could overwrite _ORIG
             if TLOG and e['trig'] in('失敗','時間切れ'): LOG.append(dict(v=v,leg=leg,t0=t,te=int(te) if r else None,trig=e['trig'],line=e['line'],lv=float(lv),a4=float(a4),ok=False,why='入らず'))   # 12/28 TLOG=1: touches that ended with no entry (record)
             if E1DIAG and e['trig'] not in('失敗','時間切れ'):   # 12/27 E1DIAG=1: log every M15 trigger the touches produced, taken or not, with the reason
                 ok_=_accept(e); LOG.append(dict(v=v,leg=leg,t0=t,te=te,trig=e['trig'],line=e['line'],ok=bool(ok_),why=('' if ok_ else (WHY[0] or 'ほかの条件'))))
@@ -641,7 +641,8 @@ def _outcome(e,BUF=0.1,DAYS=30):
     # mfe = the furthest move in R before the stop is hit (a bar that touches both counts as stopped first).
     v=e['v']; ie=MJ.searchsorted(e['te'],'right')-1; a4=A4[HJ.searchsorted(e['t0'],'right')-1]; px=float(Mc[ie])
     i0=MJ.searchsorted(e['t0']-4*60); ex=float(Ml[i0:ie+1].min() if v>0 else Mh[i0:ie+1].max())
-    if os.environ.get('SLM','turn')=='turn' and (v,int(e['t0']),int(e['te'])) in _ORIG: ex=_ORIG[(v,int(e['t0']),int(e['te']))]
+    if os.environ.get('SLM','turn')=='turn' and e.get('ob') is not None: ex=e['ob']
+    elif os.environ.get('SLM','turn')=='turn' and (v,int(e['t0']),int(e['te'])) in _ORIG: ex=_ORIG[(v,int(e['t0']),int(e['te']))]
     sl=ex-v*BUF*a4; R=v*(px-sl)
     end=MJ.searchsorted(e['te']+DAYS*1440,'right'); mfe=0.0; hit=None
     for i in range(ie+1,min(end,len(MJ))):
@@ -688,7 +689,7 @@ if os.environ.get('DUMP') and E1DIAG:
         e['pre']=pre
     json.dump(dict(log=LOG,pre={f"{e['te']}_{e['v']}":e['pre'] for e in ent}),open(os.environ['DUMP'].replace('.json','_diag.json'),'w'),ensure_ascii=False)
 if os.environ.get('DUMP') and E1FIRST: json.dump(SKIP,open(os.environ['DUMP'].replace('.json','_skip.json'),'w'))
-if os.environ.get('DUMP'): json.dump([dict(v=e['v'],t0=e['t0'],te=e['te'],line=e['line'],trig=str(e.get('trig','')),tdx=e.get('tdx'),ldx=e.get('ldx'),gnear=e.get('gnear'),gx=e.get('gx'),nk=e.get('nk'),lv=e.get('lv'),ct4=e.get('ct4'),ct1=e.get('ct1'),**_outcome(e),**_feat(e)) for e in ent],open(os.environ['DUMP'],'w'))
+if os.environ.get('DUMP'): json.dump([dict(v=e['v'],t0=e['t0'],te=e['te'],line=e['line'],trig=str(e.get('trig','')),tdx=e.get('tdx'),ldx=e.get('ldx'),gnear=e.get('gnear'),gx=e.get('gx'),nk=e.get('nk'),hk=e.get('hk'),lv=e.get('lv'),ct4=e.get('ct4'),ct1=e.get('ct1'),**_outcome(e),**_feat(e)) for e in ent],open(os.environ['DUMP'],'w'))
 if os.environ.get('TAB'):
     import collections
     T=collections.Counter(); G=collections.Counter()
