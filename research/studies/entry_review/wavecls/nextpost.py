@@ -32,7 +32,8 @@ CUT1 = lambda e: (e['ma'].get('x') and not e['ma'].get('ok')) or (e['ma'].get('x
 K1 = [e for e in A if e['dup'] == 1 and not CUT1(e)]
 TLk = lambda s: s.startswith('推進TL')
 isT = lambda hk: all(TLk(k) for k in hk.split('・')) and {k.split()[-1] for k in hk.split('・')} == {'H1'}
+GAP = 2.6628476609046245   # 12/29 2 段目の境（d1w5.py が full20 の H1 の TL だけの入りの上 1/3 で出した値、表では 2.66）。回し直しでも同じ値を使う
 gap = lambda e: (HS.get(f"{e['te']},{e['v']}") or {}).get('gap') or 0
-K2 = [e for e in K1 if not (isT(e['hk']) and gap(e) >= 2.66)]; K2o = [e for e in K1 if not (isT(e.get('hk0', e['hk'])) and gap(e) >= 2.66)]
+K2 = [e for e in K1 if not (isT(e['hk']) and gap(e) >= GAP)]; K2o = [e for e in K1 if not (isT(e.get('hk0', e['hk'])) and gap(e) >= GAP)]
 for n, L in (('keep1', K1), ('keep2a', K2), ('keep2a_old', K2o)): json.dump([[e['t0'], e['te'], e['v']] for e in L], open(f'{R}/{n}.json', 'w'))
 print('all', len(A), 'keep1', len(K1), 'keep2a', len(K2), 'keep2a_old', len(K2o))
