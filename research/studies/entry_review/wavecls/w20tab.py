@@ -1,7 +1,7 @@
 # 12/29 the 20-year runs: 3 M15 swing sizes (0.5 ATR4 / 1.9 / 2.2 ATR7) x 2 bottoms (今 = lowest of the 24 h, イメージ = the latest low, TRIGBOT=2), the new rules,
 #  kept years out. Cells: 2R（件数）1 回あたりの R, and 偶/奇 = 2R in even / odd years. → results/w20_tables.md
-import json, datetime, collections
-RUNS = [('0.5・今', 'w20_z05'), ('0.5・イメージ', 'w20_z05i'), ('1.9・今', 'w20_z19'), ('1.9・イメージ', 'w20_z19i'), ('2.2・今', 'w20_z22'), ('2.2・イメージ', 'w20_z22i')]
+import json, datetime, collections, os
+RUNS = [('0.5・今', 'w20_z05'), ('0.5・イメージ', 'w20_z05i'), ('1.9・今', 'w20_z19'), ('1.9・イメージ', 'w20_z19i'), ('2.2・今', 'w20_z22'), ('2.2・イメージ', 'w20_z22i')] + ([('使い分け', os.environ['SW'])] if os.environ.get('SW') else [])
 D = {}
 for n, w in RUNS:
     E = json.load(open(f'results/{w}/wide.json')); F = json.load(open(f'results/{w}/feat.json'))
@@ -40,7 +40,7 @@ CUTS = [('形', kind), ('線の種類', ltype), ('根拠', None),
         ('損切り幅（ATR4）', lambda e: bins(e['Ra4'], (0.8, 1.3, 2), ('0.8 未満', '0.8〜1.3', '1.3〜2', '2 以上'))),
         ('H1 の 20・75', lambda e: '—' if not e['ma'] else 'クロス済み・75 が向きに傾く' if e['ma'].get('ok') else 'クロス済み・75 は逆か平ら' if e['ma'].get('x') else 'クロス前'),
         ('H1 の押しの回数（クロス後）', lambda e: '—' if not e['ma'].get('pba') else bins(e['ma']['pba'], (2, 3, 4), ('1 回目', '2 回目', '3 回目', '4 回目以上'))),
-        ('波（D1、自分の向き）', wv('D1')), ('波（H4、自分の向き）', wv('H4')), ('波（H1、自分の向き）', wv('H1'))]
+        ('波（W1、自分の向き）', wv('W1')), ('波（D1、自分の向き）', wv('D1')), ('波（H4、自分の向き）', wv('H4')), ('波（H1、自分の向き）', wv('H1'))]
 def grp(E, f): 
     G = collections.defaultdict(list)
     for e in E:
@@ -67,4 +67,4 @@ for s in ('0.5', '1.9', '2.2'):
         ga, gb = grp(a, f), grp(b, f)
         for k in sorted(set(ga) | set(gb), key=lambda k: -len(gb.get(k, []))): L.append(f'| {t[:14]}：{k} | {cell(ga.get(k, []))} | {cell(gb.get(k, []))} |')
     L.append('')
-open('results/w20_tables.md', 'w').write('\n'.join(L) + '\n'); print('\n'.join(L[:20]))
+open(os.environ.get('OUT', 'results/w20_tables.md'), 'w').write('\n'.join(L) + '\n'); print('\n'.join(L[:20]))

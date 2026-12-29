@@ -293,7 +293,9 @@ if TRIG in (4,5,6): trig=trig4
 # 12/26 (user: M15 のダウを波の数えと揃えるか): ZZM>0 = the trigger's M15 swing size is ZZM x the M15 ATR7 (Wilder) at each bar, like the
 # wave counts' Dow (1.9 x ATR7 of that TF), instead of ZZ x ATR4. Off by default. The other trigger sizes (PROM, DBP, TMG) stay in ATR4.
 ZZM=float(os.environ.get('ZZM','0'))
-if ZZM:
+# 12/29 LINESW=1 (user: 「TL と両方は 0.5 今で、水平線は 2.2 のイメージ」): per touch, a line with any TL → M15 0.5 ATR4 + 今 (ZZM=0, TRIGBOT=0); horizontal lines only → 2.2 ATR7 + イメージ (ZZM=2.2, TRIGBOT=2). Off by default.
+LINESW=int(os.environ.get('LINESW','0'))
+if ZZM or LINESW:
     _pc=np.r_[Mc[0],Mc[:-1]]; _tr=np.maximum(Mh-Ml,np.maximum(np.abs(Mh-_pc),np.abs(Ml-_pc)))
     AM=np.empty_like(_tr); AM[0]=_tr[0]
     for _k in range(1,len(_tr)): AM[_k]=AM[_k-1]+(_tr[_k]-AM[_k-1])/7
@@ -530,6 +532,7 @@ def _accept(e):
     return True
 def episodes(viewf,name,a,b):
     """as cand_v2, but a candidate the later rules reject does not end the pullback: the next touch in it is still looked at (12/25 #7)"""
+    global ZZM,TRIGBOT
     E=[]; v_end={1:-1e9,-1:-1e9}
     for i in range(MJ.searchsorted(a),MJ.searchsorted(b)):
         t=int(MJ[i])
@@ -546,6 +549,7 @@ def episodes(viewf,name,a,b):
             if E1FIRST and (v,leg) in FIRST: SKIP.append(dict(v=v,t0=t,first_t0=FIRST[(v,leg)][0],first_te=FIRST[(v,leg)][1],first_trig=FIRST[(v,leg)][2],why=(FIRST[(v,leg)][3] if len(FIRST[(v,leg)])>3 else ''))); continue   # 12/27 E1FIRST=1 (user: 「15分転換で入るのは固定。その時に入れないならスルー。後の転換で追撃しない」):
             # only the first M15 turn in a pullback (the same H4 leg) is judged; after it (entered or not) no later turn in that pullback is used
             lv,k=hit[0]
+            if LINESW: _tl=any('TL' in kk for _,kk in hit); ZZM,TRIGBOT=(0.0,0) if _tl else (2.2,2)
             for p,kk in hit: USED.add((v,leg,kk,round(p/(0.3*a4))))
             if TRIGBOT and 'TL' in k:   # 12/29: the touched TL's slope from its own two points (grounds), nearest in price
                 _x=(Ml if v>0 else Mh)[i-3:i+1]; _x=float(_x.min() if v>0 else _x.max())
