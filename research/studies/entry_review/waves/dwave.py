@@ -7,8 +7,9 @@
 import json, sys, os, numpy as np, pandas as pd
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import paths
+SYM = os.environ.get('SYM', 'EURUSD')   # 12/30 通貨（初期 EURUSD、あなた「AUDUSD もユーロドルと全く同じで」）
 SP = paths.OUT
-D = json.load(open(f'{paths.DOW}/dow_EURUSD_D1.json'))
+D = json.load(open(f'{paths.DOW}/dow_{SYM}_D1.json'))
 ROWS = D['piv']
 last = {}
 for r in D['piv']: last[r[0]] = r            # final position of each pivot
@@ -26,7 +27,7 @@ d1 = m.resample('1D').agg({'o': 'first', 'h': 'max', 'l': 'min', 'c': 'last'}).d
 d1t = (((d1.index - pd.Timestamp(0)) // pd.Timedelta('1min')) + 360).to_numpy()
 TF = os.environ.get('TF', 'D1'); BL = 1440
 if TF in ('H4', 'H1'):   # 12/26: H1 the same way as H4 (its own Dow json, its own bars)
-    D = json.load(open(f'{paths.DOW}/dow_EURUSD_{TF}.json')); ROWS = D['piv']; last = {}
+    D = json.load(open(f'{paths.DOW}/dow_{SYM}_{TF}.json')); ROWS = D['piv']; last = {}
     for r in ROWS: last[r[0]] = r
     P = sorted(last.values(), key=lambda r: r[2]); A = []
     for r in P:
@@ -44,7 +45,7 @@ if TF == 'W1':
     sys.path.insert(0, os.path.join(paths.ER, '..', '..', 'env_recognition')); import pivots as PV
     ev = (__import__('pivfix').pivot_events if (os.environ.get('PIVFIX') == '1' and TF in os.environ.get('PFTF', 'W1,D1,H4,H1').split(',')) else PV.pivot_events)(W, start=10); T = W.t.to_numpy()
     rows = [[e['id'], 1 if e['kind'] == 'hi' else -1, int(T[e['idx']]), e['price'], int(T[e['available_idx']])] for e in ev]
-    json.dump({'tf': 'W1', 'piv': rows, 'st': []}, open(f'{paths.OUT}/dow_EURUSD_W1.json', 'w'))
+    json.dump({'tf': 'W1', 'piv': rows, 'st': []}, open(f'{paths.OUT}/dow_{SYM}_W1.json', 'w'))
     last = {}
     for r in rows: last[r[0]] = r
     P = sorted(last.values(), key=lambda r: r[2]); A = []

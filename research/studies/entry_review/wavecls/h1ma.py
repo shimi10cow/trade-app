@@ -14,17 +14,18 @@
 #   pba: which pullback since the cross counting every pullback (H1 Dow pullback lows after the cross, confirmed by the entry) + 1
 #  → results/<WNAME>/h1ma.json  {"te,v": {...}}
 import json, os, sys, numpy as np, pandas as pd
+SYM = os.environ.get('SYM', 'EURUSD')   # 12/30 通貨（初期 EURUSD、あなた「AUDUSD もユーロドルと全く同じで」）
 SP = '/tmp/claude-0/s/784052288241/scratchpad'; sys.path.insert(0, SP)
 from rvlib import server_to_jst_min
 ER = '/home/user/trade-app/research/studies/entry_review'; W = os.environ.get('WNAME', 'wide_std')
-m = pd.read_pickle(f'{SP}/EURUSD_long_server.pkl'); agg = {'o': 'first', 'h': 'max', 'l': 'min', 'c': 'last'}
+m = pd.read_pickle(f'{SP}/{SYM}_long_server.pkl'); agg = {'o': 'first', 'h': 'max', 'l': 'min', 'c': 'last'}
 def bars(rule, mins):
     X = m.resample(rule).agg(agg).dropna(); J = server_to_jst_min(pd.DatetimeIndex(X.index)) + mins
     tr = np.maximum(X.h - X.l, np.maximum(abs(X.h - X.c.shift()), abs(X.l - X.c.shift()))); return np.asarray(J), X.h.values, X.l.values, X.c.values, tr.rolling(14).mean().values
 HJ, Hh, Hl, Hc, A1 = bars('1h', 60); MJ, Mh, Ml, Mc, _ = bars('15min', 15)
 sma = lambda c, n: pd.Series(c).rolling(n).mean().values
 M20, M75 = sma(Hc, 20), sma(Hc, 75)
-P1 = json.load(open(f'{SP}/review/data/dow_EURUSD_H1.json'))['piv']; PT = np.array([r[4] for r in P1])
+P1 = json.load(open(f'{SP}/review/data/dow_{SYM}_H1.json'))['piv']; PT = np.array([r[4] for r in P1])
 def lab(v, te, px):
     k = HJ.searchsorted(te, 'right') - 1
     d = v * (M20 - M75); x = bool(d[k] > 0); sl = float(v * (M75[k] - M75[k - 5])); a = A1[k]

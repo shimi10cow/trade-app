@@ -6,6 +6,7 @@ trend at the time, else ctl. A line is on show from b's known time until the nex
 after a whole body closes beyond it. argv: TOLW out_prefix"""
 import sys,json,numpy as np,pandas as pd
 SP='/tmp/claude-0/-home-user-trade-app/13978ff6-6519-5f05-b953-f01dd0dd89a9/scratchpad'; sys.path.insert(0,SP)
+SYM=__import__('os').environ.get('SYM','EURUSD')   # 12/30 通貨（初期 EURUSD）
 from rvlib import server_to_jst_min
 TOLW,OUT=float(sys.argv[1]),sys.argv[2]
 ONLY=sys.argv[3].split(',') if len(sys.argv)>3 else ['M15','H1','H4','D1']
@@ -27,14 +28,14 @@ CONFDRAW=int(sys.argv[17]) if len(sys.argv)>17 else 0   # 12/27 user (13-05-07: 
 KEEPOLD=int(sys.argv[10]) if len(sys.argv)>10 else 0  # 12/25 round 2 (#7): no redraw while an older line of the same direction (another 1st point) still holds the correction
 FLAT=0.3                                                                                     # 12/25 #10: nearly flat lines are no use (ATR per 10 bars)   # 12/25: 1 = a newer line ends an older one only when it is a redraw from the same 1st point
 P={'M15':('15min',15,2*1440,180,4*1440),'H1':('1h',60,7*1440,720,10*1440),'H4':('4h',240,40*1440,2*1440,40*1440),'D1':('1D',1440,200*1440,7*1440,200*1440)}
-m=pd.read_pickle(f'{SP}/EURUSD_long_server.pkl'); res={'ptl':{},'ctl':{}}
+m=pd.read_pickle(f'{SP}/{SYM}_long_server.pkl'); res={'ptl':{},'ctl':{}}
 for tf,(rule,bar,look,grace,life) in P.items():
     if tf not in ONLY: continue
     Y=m.resample(rule).agg({'o':'first','h':'max','l':'min','c':'last'}).dropna()
     if tf=='D1': Y=Y[Y.index.dayofweek<5]
     J=np.asarray(server_to_jst_min(pd.DatetimeIndex(Y.index))); o,h,l,c=(Y[k].values for k in 'ohlc')
     pc=np.r_[c[0],c[:-1]]; A=pd.Series(np.maximum(h-l,np.maximum(abs(h-pc),abs(l-pc)))).ewm(alpha=1/14).mean().values
-    D=json.load(open(f'{SP}/review/data/dow_EURUSD_{tf}.json')); piv=sorted([r for r in D['piv'] if r[4]],key=lambda r:r[4])
+    D=json.load(open(f'{SP}/review/data/dow_{SYM}_{tf}.json')); piv=sorted([r for r in D['piv'] if r[4]],key=lambda r:r[4])
     ST=np.array([r[0] for r in D['st']]); TR=np.array([r[1] for r in D['st']])
     lines=[]; seen=[]; best=None
     trend=lambda t:(int(TR[np.searchsorted(ST,t,'right')-1]) if np.searchsorted(ST,t,'right')>0 else 0)
@@ -42,7 +43,7 @@ for tf,(rule,bar,look,grace,life) in P.items():
     LOW={'H1':'M15','H4':'H1','D1':'H4'}
     if FAILHI==2 and tf in LOW:                                   # 12/25: the failed high is seen on the timeframe below (a smaller pullback counts)
         for r in piv: EV.append((r,r[4],'n'))
-        lp=sorted([z for z in json.load(open(f'{SP}/review/data/dow_EURUSD_{LOW[tf]}.json'))['piv'] if z[4]],key=lambda z:z[4]); lk={1:None,-1:None}; used=set()
+        lp=sorted([z for z in json.load(open(f'{SP}/review/data/dow_{SYM}_{LOW[tf]}.json'))['piv'] if z[4]],key=lambda z:z[4]); lk={1:None,-1:None}; used=set()
         for r in lp:
             pr=lk[r[1]]
             if pr is not None and (r[3]<pr[3] if r[1]>0 else r[3]>pr[3]):

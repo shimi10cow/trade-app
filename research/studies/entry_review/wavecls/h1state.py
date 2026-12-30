@@ -4,9 +4,10 @@
 #  gap : (20 − 75) in the entry direction / H1 ATR14.  d75: (entry price − 75) in the entry direction / H1 ATR14.  hx: hours since the cross.
 #  → results/<WNAME>/h1state.json {"te,v": {...}}
 import json, os, sys, numpy as np, pandas as pd
+SYM = os.environ.get('SYM', 'EURUSD')   # 12/30 通貨（初期 EURUSD、あなた「AUDUSD もユーロドルと全く同じで」）
 SP = '/tmp/claude-0/s/784052288241/scratchpad'; sys.path.insert(0, SP); from rvlib import server_to_jst_min
 ER = '/home/user/trade-app/research/studies/entry_review'; W = os.environ.get('WNAME', 'full20')
-m = pd.read_pickle(f'{SP}/EURUSD_long_server.pkl'); X = m.resample('1h').agg({'h': 'max', 'l': 'min', 'c': 'last'}).dropna()
+m = pd.read_pickle(f'{SP}/{SYM}_long_server.pkl'); X = m.resample('1h').agg({'h': 'max', 'l': 'min', 'c': 'last'}).dropna()
 HJ = np.asarray(server_to_jst_min(pd.DatetimeIndex(X.index)) + 60); H, L, C = X.h.values, X.l.values, X.c.values
 A1 = pd.Series(np.maximum(H - L, np.maximum(abs(H - np.r_[C[0], C[:-1]]), abs(L - np.r_[C[0], C[:-1]])))).rolling(14).mean().values
 M20, M75 = pd.Series(C).rolling(20).mean().values, pd.Series(C).rolling(75).mean().values

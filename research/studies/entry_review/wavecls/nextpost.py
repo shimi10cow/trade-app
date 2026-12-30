@@ -5,9 +5,10 @@
 #  keep1.json：1 段目（fulltab.py の CUT1）を通った入り（入り足ごとに 1 件）
 #  keep2a.json：keep1 から「H1 の TL だけ × 20 と 75 の開き 2.66 ATR 以上」を外した入り（TL の格上げ後の名前 hk で）。keep2a_old.json は格上げ前の名前 hk0 で。
 import json, os, sys, numpy as np, pandas as pd
+SYM = os.environ.get('SYM', 'EURUSD')   # 12/30 通貨（初期 EURUSD、あなた「AUDUSD もユーロドルと全く同じで」）
 W = os.environ['WNAME']; R = f'results/{W}'; SP = '/tmp/claude-0/s/784052288241/scratchpad'
 sys.path.insert(0, SP); from rvlib import server_to_jst_min
-m = pd.read_pickle(f'{SP}/EURUSD_long_server.pkl')
+m = pd.read_pickle(f'{SP}/{SYM}_long_server.pkl')
 X1 = m.resample('1h').agg({'h': 'max', 'l': 'min'}).dropna(); J1 = np.asarray(server_to_jst_min(pd.DatetimeIndex(X1.index))); H1, L1 = X1.h.values, X1.l.values
 X15 = m.resample('15min').agg({'h': 'max', 'l': 'min'}).dropna(); J15 = np.asarray(server_to_jst_min(pd.DatetimeIndex(X15.index)) + 15); H15, L15 = X15.h.values, X15.l.values
 A = json.load(open(f'{R}/all.json')); HS = json.load(open(f'{R}/h1state.json'))

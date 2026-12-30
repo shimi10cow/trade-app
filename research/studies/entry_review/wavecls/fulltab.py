@@ -3,13 +3,14 @@
 #  Line type = the lines touched (hk: these set the M15 size and bottom), not the renamed e['line']. Records: wide.json + labels.json (W1/D1/H4/H1 waves) + h1ma.json + feat.json.
 #  Added here: dup = order among entries on the same entry bar and side (1 = earliest touch), nopen = earlier same-side entries still open at this entry (not stopped, not at 2R yet).
 import json, os, datetime, collections
+SYM = os.environ.get('SYM', 'EURUSD')   # 12/30 通貨（初期 EURUSD、あなた「AUDUSD もユーロドルと全く同じで」）
 W = os.environ['WNAME']; R = f'results/{W}'
 E = json.load(open(f'{R}/wide.json')); F = json.load(open(f'{R}/feat.json')); MA = json.load(open(f'{R}/h1ma.json'))
 LB = collections.defaultdict(list)
 for x in json.load(open(f'{R}/labels.json')): LB[(x['te'], x['v'])].append(x)
 import sys; sys.path.insert(0, '/tmp/claude-0/s/784052288241/scratchpad'); import numpy as np, pandas as pd
 from rvlib import server_to_jst_min
-m = pd.read_pickle('/tmp/claude-0/s/784052288241/scratchpad/EURUSD_long_server.pkl'); X = m.resample('15min').agg({'h': 'max', 'l': 'min'}).dropna()
+m = pd.read_pickle(f'/tmp/claude-0/s/784052288241/scratchpad/{SYM}_long_server.pkl'); X = m.resample('15min').agg({'h': 'max', 'l': 'min'}).dropna()
 MJ = np.asarray(server_to_jst_min(pd.DatetimeIndex(X.index)) + 15); H, L = X.h.values, X.l.values
 def until(e):   # minute the trade ends at 2R or the stop (whichever first), for nopen
     i = MJ.searchsorted(e['te']) + 1; tp = e['px'] + e['v'] * 2 * e['R']

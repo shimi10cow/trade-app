@@ -3,13 +3,14 @@
 #  2 点目の後に H4 が高値更新（売りなら安値更新：2 点目より前の最後の H4 の高値を H4 の足が越える）した時から「推進TL H4」。H4 の TL → 日足も同じ（日足のダウの点・日足の高値更新）。
 #  入りの時点（触れた t0）でもう格上げ済みかで付け直す。読むだけ（回し直しなし）。
 import json, sys, numpy as np, pandas as pd, collections
+import os; SYM = os.environ.get('SYM', 'EURUSD')   # 12/30 通貨（初期 EURUSD、あなた「AUDUSD もユーロドルと全く同じで」）
 SP = '/tmp/claude-0/s/784052288241/scratchpad'; R = '/home/user/trade-app/research/studies/entry_review/results/full20'
 sys.path.insert(0, SP); from rvlib import server_to_jst_min
-m = pd.read_pickle(f'{SP}/EURUSD_long_server.pkl'); B = {}
+m = pd.read_pickle(f'{SP}/{SYM}_long_server.pkl'); B = {}
 for tf, r in (('H1', '1h'), ('H4', '4h'), ('D1', '1D')):
     Y = m.resample(r).agg({'h': 'max', 'l': 'min'}).dropna(); B[tf] = (np.asarray(server_to_jst_min(pd.DatetimeIndex(Y.index))), Y.h.values, Y.l.values)
-PT = json.load(open(f'{SP}/review/data/ptl_EURUSD.json'))
-DW = {tf: json.load(open(f'{SP}/review/data/dow_EURUSD_{tf}.json'))['piv'] for tf in ('H4', 'D1')}
+PT = json.load(open(f'{SP}/review/data/ptl_{SYM}.json'))
+DW = {tf: json.load(open(f'{SP}/review/data/dow_{SYM}_{tf}.json'))['piv'] for tf in ('H4', 'D1')}
 TFM = {'H1': 60, 'H4': 240, 'D1': 1440}
 def piv_at(tf, t):   # the Dow points known by t (a later row with the same id moves it)
     P = {}

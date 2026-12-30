@@ -3,10 +3,12 @@ piv: [id, kind(1 hi / -1 lo), anchor (JST min, bar open), price, known (JST min,
 st : [known (JST min), trend (1/-1), protected price, protected anchor (JST min)]      -> review/data/dow_EURUSD_<TF>.json"""
 import sys, json, numpy as np, pandas as pd
 SP = '/tmp/claude-0/-home-user-trade-app/13978ff6-6519-5f05-b953-f01dd0dd89a9/scratchpad'; sys.path.insert(0, SP); sys.path.insert(0, '/home/user/trade-app')
+SYM=__import__('os').environ.get('SYM','EURUSD')   # 12/30 通貨（初期 EURUSD）
 from rvlib import server_to_jst_min
 from research.env_recognition import dow_trend as DT
-m = pd.read_pickle(f'{SP}/EURUSD_long_server.pkl'); agg = {'o': 'first', 'h': 'max', 'l': 'min', 'c': 'last'}
-FR = {'M15': (m, 15), 'H1': (m.resample('1h').agg(agg).dropna(), 60), 'H4': (m.resample('4h').agg(agg).dropna(), 240)}
+m = pd.read_pickle(f'{SP}/{SYM}_long_server.pkl'); agg = {'o': 'first', 'h': 'max', 'l': 'min', 'c': 'last'}
+FR = {'M15': (m.resample('15min').agg(agg).dropna(), 15), 'H1': (m.resample('1h').agg(agg).dropna(), 60), 'H4': (m.resample('4h').agg(agg).dropna(), 240)}
+# 12/30: M15 was (m, 15) = the M5 bars themselves; the EURUSD M15 file in use matches 15-minute bars (68086 pivots, 13214 states), so 15-minute bars
 D1 = m.resample('1D').agg(agg).dropna(); FR['D1'] = (D1[D1.index.dayofweek < 5], 1440)
 for tf in sys.argv[1:] or ['D1', 'H4', 'H1', 'M15']:
     df, mins = FR[tf]; n = len(df); chunk = 30000 if n > 40000 else n; warm = 3000
@@ -23,5 +25,5 @@ for tf in sys.argv[1:] or ['D1', 'H4', 'H1', 'M15']:
                 st.append([int(JC[g]), 1 if e['trend'] == 'up' else -1, round(float(e['prot_price']), 5), int(J[e['prot_anchor'] + a])])
         s0 = b; ck += 1
     piv.sort(key=lambda r: r[4]); st.sort(key=lambda r: r[0])
-    s = json.dumps({'tf': tf, 'piv': piv, 'st': st}, separators=(',', ':')); open(f'{SP}/review/data/dow_EURUSD_{tf}.json', 'w').write(s)
+    s = json.dumps({'tf': tf, 'piv': piv, 'st': st}, separators=(',', ':')); open(f'{SP}/review/data/dow_{SYM}_{tf}.json', 'w').write(s)
     print(tf, len(piv), len(st), f'{len(s)/1e6:.2f} MB', flush=True)

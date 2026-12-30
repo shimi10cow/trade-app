@@ -6,11 +6,12 @@
 #   pre24 : deepest beyond the ground line in the 24 h before the touch (+ = it was through the line)   pr : 出入口・ネック above the bottom (the run's nk)
 #   tw    : hours from the touch to the entry
 import json, os, sys, numpy as np, pandas as pd
+SYM = os.environ.get('SYM', 'EURUSD')   # 12/30 通貨（初期 EURUSD、あなた「AUDUSD もユーロドルと全く同じで」）
 SP = '/tmp/claude-0/s/784052288241/scratchpad'; sys.path.insert(0, SP); from rvlib import server_to_jst_min
 W = os.environ['WNAME']; R = f'results/{W}'
-m = pd.read_pickle(f'{SP}/EURUSD_long_server.pkl'); X = m.resample('15min').agg({'h': 'max', 'l': 'min', 'c': 'last'}).dropna()
+m = pd.read_pickle(f'{SP}/{SYM}_long_server.pkl'); X = m.resample('15min').agg({'h': 'max', 'l': 'min', 'c': 'last'}).dropna()
 MJ = np.asarray(server_to_jst_min(pd.DatetimeIndex(X.index)) + 15); H, L, C = X.h.values, X.l.values, X.c.values; PT = MJ - 15
-PV = json.load(open(f'{SP}/review/data/dow_EURUSD_M15.json'))['piv']; PVT = np.array([r[2] for r in PV])
+PV = json.load(open(f'{SP}/review/data/dow_{SYM}_M15.json'))['piv']; PVT = np.array([r[2] for r in PV])
 TFJ = {tf: np.asarray(server_to_jst_min(pd.DatetimeIndex(m.resample(r).agg({'c': 'last'}).dropna().index)) + mn) for tf, r, mn in (('H1', '1h', 60), ('H4', '4h', 240), ('D1', '1D', 1440))}
 BLM = {'H1': 60, 'H4': 240, 'D1': 1440}
 def line(g, t):   # a TL as cand_v7's lv_at (LVFIX=1): linear in that TF's bar count, not in time (weekends skipped); t = M15 close times

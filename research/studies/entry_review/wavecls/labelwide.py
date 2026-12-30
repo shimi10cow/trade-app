@@ -1,6 +1,7 @@
 # 12/26: the wide population (place + M15 trigger only, results/wide/wide.json) with the as-of wave counts (v4) per TF, and for every
 # standard filter whether adding that filter alone drops it (drop = [...]) and whether the full standard keeps it (std).
 import json, os, sys
+SYM = os.environ.get('SYM', 'EURUSD')   # 12/30 通貨（初期 EURUSD、あなた「AUDUSD もユーロドルと全く同じで」）
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, '..', 'waves'))
 import vnow, pagetime
 R = os.path.join(HERE, '..', 'results', os.environ.get('WNAME', 'wide'))
@@ -22,7 +23,7 @@ def state(M, v, te):
 #  b1 = the wave-4 price (confirmed 4, or 4（なら） = its low so far) beyond wave 1 against the view (buy: 4 below 1), b1x = by how much (ATR).
 import numpy as np, pandas as pd
 sys.path.insert(0, '/tmp/claude-0/s/784052288241/scratchpad'); from rvlib import server_to_jst_min
-_m = pd.read_pickle('/tmp/claude-0/s/784052288241/scratchpad/EURUSD_long_server.pkl'); _AT = {}
+_m = pd.read_pickle(f'/tmp/claude-0/s/784052288241/scratchpad/{SYM}_long_server.pkl'); _AT = {}
 for _tf, _r, _mn in (('W1', '1W', 7 * 1440), ('D1', '1D', 1440), ('H4', '4h', 240), ('H1', '1h', 60)):
     _X = _m.resample(_r).agg({'h': 'max', 'l': 'min', 'c': 'last'}).dropna(); _J = np.asarray(server_to_jst_min(pd.DatetimeIndex(_X.index)) + _mn)
     _tr = np.maximum(_X.h - _X.l, np.maximum(abs(_X.h - _X.c.shift()), abs(_X.l - _X.c.shift()))); _AT[_tf] = (_J, _tr.rolling(14).mean().values)
