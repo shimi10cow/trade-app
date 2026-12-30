@@ -45,3 +45,7 @@ cp research/studies/entry_review/cand_v7.py $SP/long20/cand_v7.py
 ## 12/30 USDCAD（旗 SYM=USDCAD）
 - 価格：`git show origin/backup/before-clock-merge-20261227:USDCAD2003.M5.zip`（ForexTester、UTC、2003-08〜）を `SRC=<csv> python3 mk_long_server.py $SP/USDCAD_long_server.pkl`。ダウの点・線は EURJPY と同じ。
 - 回す：`SYM=USDCAD WNAME=uc21 CTDIR=1 YRS="2004 2006 2007 2008 2009 2010 2011 2013 2014 2015 2016 2017 2019 2020 2021 2022 2023 2024 2025 2026" wavecls/run21.sh`（取っておく年 2005・2012・2018）。
+
+## 12/30 AUDJPY（旗 SYM=AUDJPY）
+- 価格：`git show origin/backup/before-clock-merge-20261227:research/data/AUDJPY2003.M5.zip`（ForexTester、UTC、2003-12〜、XM より値段が約 0.013 円高い）を `SRC=<csv> python3 mk_long_server.py $SP/AUDJPY_long_server.pkl`。ダウの点・線は EURJPY と同じ。
+- 回す：`SYM=AUDJPY WNAME=aj21 CTDIR=1 YRS="2005 2006 2007 2008 2010 2011 2012 2013 2014 2015 2016 2017 2018 2019 2020 2021 2022 2023 2025 2026" wavecls/run21.sh`（取っておく年 2004・2009・2024）。
