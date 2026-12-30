@@ -22,3 +22,8 @@ mkdir -p /tmp/claude-0/-home-user-trade-app/13978ff6-6519-5f05-b953-f01dd0dd89a9
 (cd $SP && python3 long20/mk_long_server.py EURUSD_long_server.pkl)
 cp research/studies/entry_review/cand_v7.py $SP/long20/cand_v7.py
 ```
+
+## 12/30 AUDUSD（旗 SYM=AUDUSD）
+- 価格：`git show origin/backup/before-clock-merge-20261227:research/data/AUDUSD2003.M5.zip` を解凍し、`SRC=<csv> python3 mk_long_server.py $SP/AUDUSD_long_server.pkl`（中身は 2009-10〜、UTC）。
+- ダウの点：`SYM=AUDUSD python3 mkdow_review.py D1 H4 H1 M15`。線：`tlre/mklines.sh AUDUSD <出力先>` の `ld_{ptl,ctl}.json` を `review/data/{ptl,ctl}_AUDUSD.json` に。控えは `review/data/*_AUDUSD*.json`。
+- 回す：`SYM=AUDUSD WNAME=aud21 YRS="2010 2012 2013 2014 2015 2016 2018 2019 2020 2021 2022 2024 2025 2026" wavecls/run21.sh`。
