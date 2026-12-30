@@ -460,6 +460,27 @@ if CTM15>=0:   # 12/27 (user: 「推進TL と調整TL の割れの定義を変�
             k=J.searchsorted(BJ[i0:i1],'right')-1; lv=r[3]+(r[5]-r[3])*(k-a)/max(1,b-a) if b>a else r[5]
             if not (v*(BC[i0:i1]-lv)>=CTM15*a4).any(): return False
         return True
+CTDIR=int(os.environ.get('CTDIR','0'))
+if CTDIR:   # 12/30 (あなた「本当は売りの向きを基準に、押しの安値を結んだ上がる線は、H1 の向きに関係なく調整TL として待つべき。そのとおり」「一回もれを治してから考えよう」):
+    # lines are filed by that TF's own Dow, so when H1 (H4) had turned against the trade, the pullback's line sits in PT as an opposite propulsion TL and the
+    # correction-TL rule never saw it (AUDUSD 2015-06-30). CTDIR=1: an opposite H1 / H4 propulsion TL whose 1st point is inside this pullback (BACK, as REC) and that
+    # is showing and not broken also has to be broken first — the same break test as that TF's correction TL (H1: an M15 close CTM15 ATR4 beyond, H4: its own break).
+    _ct_ok1=ct_ok
+    def ct_ok(v,t,tf,t0=None,a4=None):
+        if not (_ct_ok1(v,t,tf,t0,a4) if a4 is not None else _ct_ok1(v,t,tf,t0)): return False
+        if tf not in ('H4','H1') or t0 is None: return True
+        J=_TFJ['H1']
+        for r in PT[tf]:
+            if not (r[6]==-v and r[0]<=t<r[1] and (not r[7] or r[7]>t) and r[2]>=t0-BACK[tf]): continue
+            if tf=='H4' or a4 is None: return False
+            BJ,BC=(J,H1c) if CTH1C else (MJ,Mc)
+            i0,i1=BJ.searchsorted(r[4]+60,'right'),BJ.searchsorted(t,'right')
+            if i1<=i0: return False
+            if LVFIX: a,b=J.searchsorted(r[2]+_BLM['H1']),J.searchsorted(r[4]+_BLM['H1'])
+            else: a,b=J.searchsorted(r[2],'right')-1,J.searchsorted(r[4],'right')-1
+            k=J.searchsorted(BJ[i0:i1],'right')-1; lv=r[3]+(r[5]-r[3])*(k-a)/max(1,b-a) if b>a else r[5]
+            if not (v*(BC[i0:i1]-lv)>=CTM15*a4).any(): return False
+        return True
 def _accept(e):
     """all the rules that come after the trigger (12/25): the pullback's correction TLs, the stage rules, grounds still holding at the entry"""
     WHY[0]=''   # 12/27 E1: why the first M15 turn was not taken (shown on the review page)
