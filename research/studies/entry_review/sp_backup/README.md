@@ -41,3 +41,7 @@ cp research/studies/entry_review/cand_v7.py $SP/long20/cand_v7.py
 ## 12/30 CADJPY（旗 SYM=CADJPY）
 - 価格：`git show origin/backup/before-clock-merge-20261227:CADJPY2003.M5.zip`（ForexTester、UTC、中身は 2005-07〜）を `SRC=<csv> python3 mk_long_server.py $SP/CADJPY_long_server.pkl`。ダウの点・線は EURJPY と同じ。
 - 回す：`SYM=CADJPY WNAME=cj21 CTDIR=1 YRS="2006 2007 2008 2009 2011 2012 2013 2014 2015 2017 2018 2019 2020 2021 2023 2024 2025 2026" wavecls/run21.sh`（取っておく年 2010・2016・2022）。
+
+## 12/30 USDCAD（旗 SYM=USDCAD）
+- 価格：`git show origin/backup/before-clock-merge-20261227:USDCAD2003.M5.zip`（ForexTester、UTC、2003-08〜）を `SRC=<csv> python3 mk_long_server.py $SP/USDCAD_long_server.pkl`。ダウの点・線は EURJPY と同じ。
+- 回す：`SYM=USDCAD WNAME=uc21 CTDIR=1 YRS="2004 2006 2007 2008 2009 2010 2011 2013 2014 2015 2016 2017 2019 2020 2021 2022 2023 2024 2025 2026" wavecls/run21.sh`（取っておく年 2005・2012・2018）。
