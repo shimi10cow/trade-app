@@ -6,6 +6,7 @@ trend at the time, else ctl. A line is on show from b's known time until the nex
 after a whole body closes beyond it. argv: TOLW out_prefix"""
 import sys,json,numpy as np,pandas as pd
 SP='/tmp/claude-0/-home-user-trade-app/13978ff6-6519-5f05-b953-f01dd0dd89a9/scratchpad'; sys.path.insert(0,SP)
+SYM=__import__('os').environ.get('SYM','EURUSD')   # 12/30 通貨（初期 EURUSD）
 from rvlib import server_to_jst_min
 TOLW,OUT=float(sys.argv[1]),sys.argv[2]
 ONLY=sys.argv[3].split(',') if len(sys.argv)>3 else ['M15','H1','H4','D1']
@@ -21,17 +22,20 @@ SPANK=float(sys.argv[13]) if len(sys.argv)>13 else 0   # 12/25 spot check #6: a 
 PT2=float(sys.argv[14]) if len(sys.argv)>14 else 0   # 12/25 point check: the 2nd point = the outermost bar of that pullback seen from the 1st point (bars from 3 before the Dow point until the line is drawn), at most PT2 x ATR outside the Dow point's line
 NOSAMEA=int(sys.argv[15]) if len(sys.argv)>15 else 0   # 12/25 point check: once a line broke, no new line from the same 1st point until the trend makes a new high beyond that leg (then the outward redraw takes over)
 FAILHI=int(sys.argv[16]) if len(sys.argv)>16 else 0   # 12/25 user: a line with the trend is not needed while the trend runs. It is drawn when the trend fails to make a new high (low): then from the lows (highs) up to the low (high) before the failed high — the lower (upper) side of a triangle
+CONFDRAW=int(sys.argv[17]) if len(sys.argv)>17 else 0   # 12/27 user (13-05-07: 「急な線の引き方が悪い。しっかり安値更新してからじゃないと引かない形に」→「それを反映させて、もう一回全部見直そう」):
+# a line is drawn only once a close of this TF goes beyond the highest high (buy line; sell: lowest low) between its two points. Until then it does not exist
+# (it does not end the older line from the same 1st point, it is not a 'newer line', a new pivot cannot 'touch' it). Never confirmed before its body break or its life: not drawn.
 KEEPOLD=int(sys.argv[10]) if len(sys.argv)>10 else 0  # 12/25 round 2 (#7): no redraw while an older line of the same direction (another 1st point) still holds the correction
 FLAT=0.3                                                                                     # 12/25 #10: nearly flat lines are no use (ATR per 10 bars)   # 12/25: 1 = a newer line ends an older one only when it is a redraw from the same 1st point
 P={'M15':('15min',15,2*1440,180,4*1440),'H1':('1h',60,7*1440,720,10*1440),'H4':('4h',240,40*1440,2*1440,40*1440),'D1':('1D',1440,200*1440,7*1440,200*1440)}
-m=pd.read_pickle(f'{SP}/EURUSD_long_server.pkl'); res={'ptl':{},'ctl':{}}
+m=pd.read_pickle(f'{SP}/{SYM}_long_server.pkl'); res={'ptl':{},'ctl':{}}
 for tf,(rule,bar,look,grace,life) in P.items():
     if tf not in ONLY: continue
     Y=m.resample(rule).agg({'o':'first','h':'max','l':'min','c':'last'}).dropna()
     if tf=='D1': Y=Y[Y.index.dayofweek<5]
     J=np.asarray(server_to_jst_min(pd.DatetimeIndex(Y.index))); o,h,l,c=(Y[k].values for k in 'ohlc')
     pc=np.r_[c[0],c[:-1]]; A=pd.Series(np.maximum(h-l,np.maximum(abs(h-pc),abs(l-pc)))).ewm(alpha=1/14).mean().values
-    D=json.load(open(f'{SP}/review/data/dow_EURUSD_{tf}.json')); piv=sorted([r for r in D['piv'] if r[4]],key=lambda r:r[4])
+    D=json.load(open(f'{SP}/review/data/dow_{SYM}_{tf}.json')); piv=sorted([r for r in D['piv'] if r[4]],key=lambda r:r[4])
     ST=np.array([r[0] for r in D['st']]); TR=np.array([r[1] for r in D['st']])
     lines=[]; seen=[]; best=None
     trend=lambda t:(int(TR[np.searchsorted(ST,t,'right')-1]) if np.searchsorted(ST,t,'right')>0 else 0)
@@ -39,7 +43,7 @@ for tf,(rule,bar,look,grace,life) in P.items():
     LOW={'H1':'M15','H4':'H1','D1':'H4'}
     if FAILHI==2 and tf in LOW:                                   # 12/25: the failed high is seen on the timeframe below (a smaller pullback counts)
         for r in piv: EV.append((r,r[4],'n'))
-        lp=sorted([z for z in json.load(open(f'{SP}/review/data/dow_EURUSD_{LOW[tf]}.json'))['piv'] if z[4]],key=lambda z:z[4]); lk={1:None,-1:None}; used=set()
+        lp=sorted([z for z in json.load(open(f'{SP}/review/data/dow_{SYM}_{LOW[tf]}.json'))['piv'] if z[4]],key=lambda z:z[4]); lk={1:None,-1:None}; used=set()
         for r in lp:
             pr=lk[r[1]]
             if pr is not None and (r[3]<pr[3] if r[1]>0 else r[3]>pr[3]):
@@ -57,6 +61,41 @@ for tf,(rule,bar,look,grace,life) in P.items():
                 opp=[z for z in piv if z[1]==-r[1] and z[4]<=r[4] and (pr[2]<z[2]<r[2])]
                 if opp: EV.append((max(opp,key=lambda z:z[2]),r[4],'f'))
         lastk[r[1]]=r
+    OUTMAX=float(__import__('os').environ.get('CDOUT','2.0'))   # 12/27: 1 ATR missed 4 of the user's redraws (a sideways pullback after a steep 2nd point), 2 ATR gets them
+    def confirm2(L):   # 12/27 CONFDRAW=2 (user's 15 redraws: same 1st point, 2nd point = the outer low that broke the line before it was drawn):
+        # walk bar by bar from the 2nd point; a bar whose low (buy) goes beyond the line moves the 2nd point out to it (bodies between must stay inside,
+        # at most CDOUT x ATR beyond the first line); the line is drawn at the first close beyond the high between the 1st and the current 2nd point
+        s_=L[6]; a,b0=L[9],L[10]; b=b0; y=l if s_>0 else -h; yb=np.minimum(o,c) if s_>0 else -np.maximum(o,c); hy=h if s_>0 else -l; cy=c if s_>0 else -c
+        sl0=(y[b0]-y[a])/(b0-a); hi=hy[a:b+1].max(); jend=min(len(J),J.searchsorted(L[0]+life,'left'))
+        DBG=str(int(J[a])) in __import__('os').environ.get('CDDBG','').split(',')
+        for j in range(b+1,jend):
+            sl=(y[b]-y[a])/(b-a); ln_=y[a]+sl*(j-a)
+            if yb[j]<ln_-0.02*A[j]:                                  # a body beyond the line: move the 2nd point out
+                ii=np.arange(b0,j+1); idx=np.arange(a,j+1); k2=None; why='none'
+                for c2 in ii[np.argsort((y[ii]-y[a])/(ii-a),kind='stable')]:   # outermost first; the first one every candle up to now agrees with
+                    sl2=(y[c2]-y[a])/(c2-a); vv=y[a]+sl2*(idx-a)
+                    if (vv-y[idx]).max()<=TOLW*A[j] and (yb[idx]>=vv-0.02*A[j]).all(): k2=int(c2); break
+                if k2 is not None:
+                    why=('first' if y[k2]<=y[a] else 'far' if (y[a]+sl0*(k2-a))-y[k2]>OUTMAX*A[j] else 'flat' if abs(sl2)*10<FLAT*A[j] else '')
+                if DBG: print('CDDBG',J[j],'move to',J[k2] if k2 is not None else 0,why or 'ok')
+                if why: return False
+                b=k2; hi=hy[a:k2+1].max()
+            elif cy[j]>hi and J[j]+bar>=L[0]:
+                if DBG: print('CDDBG',J[j],'drawn, 2nd',J[b])
+                L[0]=int(J[j])+bar; L[10]=b; L[4]=int(J[b]); L[5]=float(l[b] if s_>0 else h[b]); L[7]=0; L[1]=L[0]+life
+                vv=lambda jj: L[3]+(L[5]-L[3])*(jj-a)/(b-a)
+                for jj in range(j+1,min(J.searchsorted(L[0]+life),len(J))):
+                    if (max(o[jj],c[jj])<vv(jj)) if s_>0 else (min(o[jj],c[jj])>vv(jj)): L[7]=int(J[jj])+bar; L[1]=L[7]+grace; break
+                return True
+            else: hi=max(hi,hy[j])
+        return False
+    def confirm(L):   # 12/27 CONFDRAW: move the line's start to the first close beyond the high between its points; False if that never comes in time
+        if CONFDRAW>=2: return confirm2(L)
+        s_=L[6]; a,b=L[9],L[10]; hi=(h[a:b+1].max() if s_>0 else -l[a:b+1].min()); cy=c if s_>0 else -c
+        j1=min(len(J),J.searchsorted(L[7]-bar,'left') if L[7] else J.searchsorted(L[0]+life,'left'))
+        w=np.nonzero(cy[b+1:j1]>hi)[0]
+        if not len(w): return False
+        L[0]=max(L[0],int(J[b+1+w[0]])+bar); return L[0]<L[1] or not L[7]
     for r,kn,mode in EV:
         kind,tb,pb=r[1],r[2],r[3]; b=J.searchsorted(tb,'right')-1
         s=1 if kind<0 else -1                                   # +1 rising support from lows, -1 falling resistance from highs
@@ -112,6 +151,7 @@ for tf,(rule,bar,look,grace,life) in P.items():
         for j in range(jb,min(J.searchsorted(kn+life),len(J))):
             v=pa+(pb-pa)*(j-a)/(b-a)
             if (max(o[j],c[j])<v) if s>0 else (min(o[j],c[j])>v): L[7]=int(J[j])+bar; L[1]=L[7]+grace; break
+        if CONFDRAW and nm=='ptl' and not confirm(L): continue   # 推進TL only (the correction lines are left as they are)
         lines.append(L)
     if OUTW>=0:
         add=[]
@@ -140,8 +180,10 @@ for tf,(rule,bar,look,grace,life) in P.items():
                     for jj in range(k+1,min(J.searchsorted(kn2+life),len(J))):
                         vv=L[3]+(pm-L[3])*(jj-a)/(mm-a)
                         if (max(o[jj],c[jj])<vv) if s>0 else (min(o[jj],c[jj])>vv): N[7]=int(J[jj])+bar; N[1]=N[7]+grace; break
+                    if CONFDRAW and N[8]=='ptl' and not confirm(N): break
                     add.append(N); break
         print(tf,'外側への引き直し',len(add)); lines=sorted(lines+add,key=lambda L:L[0])
+    if CONFDRAW: lines.sort(key=lambda L:L[0])
     for i,L in enumerate(lines):                                 # life: until the next line of the same direction, at most LIFE
         nx=[q[0] for q in lines[i+1:i+400] if q[6]==L[6] and q[0]>L[0] and (not SAMEA or q[2]==L[2])]
         end=min([L[0]+(min(life,int(SPANK*(L[10]-L[9])*bar)) if SPANK else life)]+nx[:1]); a,b=L[9],L[10]; s=L[6]

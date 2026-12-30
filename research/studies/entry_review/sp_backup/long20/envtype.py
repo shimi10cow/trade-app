@@ -2,14 +2,15 @@
 then show results per class. Levels are bands of +-BAND*ATR4 around Dow pivots."""
 import json,glob,sys,numpy as np,pandas as pd
 SP='/tmp/claude-0/-home-user-trade-app/13978ff6-6519-5f05-b953-f01dd0dd89a9/scratchpad'; sys.path.insert(0,SP)
+SYM=__import__('os').environ.get('SYM','EURUSD')   # 12/30 通貨（初期 EURUSD）
 from rvlib import server_to_jst_min
 BAND=0.3
-m=pd.read_pickle(f'{SP}/EURUSD_long_server.pkl'); agg={'o':'first','h':'max','l':'min','c':'last'}
+m=pd.read_pickle(f'{SP}/{SYM}_long_server.pkl'); agg={'o':'first','h':'max','l':'min','c':'last'}
 def bars(rule,mins):
     X=m.resample(rule).agg(agg).dropna(); J=server_to_jst_min(pd.DatetimeIndex(X.index))+mins
     tr=np.maximum(X.h-X.l,np.maximum(abs(X.h-X.c.shift()),abs(X.l-X.c.shift()))); return J,X.h.values,X.l.values,X.c.values,tr.rolling(14).mean().values
 MJ,Mh,Ml,Mc,_=bars('15min',15); HJ,Hh,Hl,Hc,A4=bars('4h',240); DJ,Dh,Dl,Dc,AD=bars('1D',1440)
-DW={tf:json.load(open(f'{SP}/review/data/dow_EURUSD_{tf}.json')) for tf in ('M15','H1','H4','D1')}
+DW={tf:json.load(open(f'{SP}/review/data/dow_{SYM}_{tf}.json')) for tf in ('M15','H1','H4','D1')}
 PK={tf:np.array([r[4] for r in DW[tf]['piv']]) for tf in DW}; SK={tf:np.array([r[0] for r in DW[tf]['st']]) for tf in DW}
 def st(tf,t): i=SK[tf].searchsorted(t,'right')-1; return DW[tf]['st'][i] if i>=0 else [0,0,None,None]
 def piv(tf,t,since): P=DW[tf]['piv'][:PK[tf].searchsorted(t,'right')]; return [r for r in P if r[2]>=since]

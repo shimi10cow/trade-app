@@ -4,10 +4,10 @@ import json,sys,datetime,numpy as np,pandas as pd
 SP='/tmp/claude-0/-home-user-trade-app/13978ff6-6519-5f05-b953-f01dd0dd89a9/scratchpad'
 exec(open(f'{SP}/long20/envtype.py').read().split("TFM={")[0])
 f=lambda t:datetime.datetime.fromtimestamp(t*60,datetime.UTC).strftime('%y-%m-%d %H:%M')
-O=[o for o in json.load(open(f'{SP}/db10/all.json'))['objs'] if not o.get('del')]
+O=[o for o in (json.load(open(f'{SP}/db10/all.json'))['objs'] if SYM=='EURUSD' else []) if not o.get('del')]
 EV=sorted([(o['t1']+{'H4':240,'H1':60}.get(o.get('tf'),240),{'tu':1,'td':-1,'tn':0}[o['type']],o.get('tf')) for o in O if o['type'] in('tu','td','tn')])
 WIN=[('2003-04',17660000,17990000),('2010',21030000,21440000),('2018',25220000,25445000)]
-PT=json.load(open(f'{SP}/review/data/ptl_EURUSD.json'))
+PT=json.load(open(f'{SP}/review/data/ptl_{SYM}.json'))
 P4=DW['H4']['piv']
 def dbl(v,t,back=3*1440):
     """agreed definition: two H4 lows within 2 ATR, 6..60 H4 bars apart, neck >= 1 ATR above the higher low, first H4 close beyond the neck
