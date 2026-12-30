@@ -32,3 +32,8 @@ cp research/studies/entry_review/cand_v7.py $SP/long20/cand_v7.py
 - 価格：`git show origin/backup/before-clock-merge-20261227:EURJPY2003.M5.zip` を解凍し、`SRC=<csv> python3 mk_long_server.py $SP/EURJPY_long_server.pkl`（中身は 2003-08〜2026-10、UTC）。
 - ダウの点：`SYM=EURJPY python3 mkdow_review.py D1 H4 H1 M15`。線：`tlre/mklines.sh EURJPY <出力先>`（ダウの点を作り終えてから）の `ld_{ptl,ctl}.json` を `review/data/{ptl,ctl}_EURJPY.json` に。控えは `review/data/*_EURJPY*.json`。
 - 回す：`SYM=EURJPY WNAME=ej21 CTDIR=1 YRS="2004 2005 2007 2008 2009 2010 2011 2012 2014 2015 2016 2017 2018 2020 2021 2022 2023 2024 2025 2026" wavecls/run21.sh`（取っておく年 2006・2013・2019）。
+
+## 12/30 USDJPY（旗 SYM=USDJPY）
+- 価格：`git show origin/backup/before-clock-merge-20261227:USDJPY_m1_M5.csv.gz`（ユーロドルと同じ形式、UTC、2003-05〜2026-10）を `SRC=<gz> python3 mk_long_server.py $SP/USDJPY_long_server.pkl`。
+- ダウの点・線：EURJPY と同じ（ダウの点を作り終えてから線）。
+- 回す：`SYM=USDJPY WNAME=uj21 CTDIR=1 YRS="2004 2005 2006 2008 2009 2010 2011 2012 2013 2015 2016 2017 2018 2019 2020 2022 2023 2024 2025 2026" wavecls/run21.sh`（取っておく年 2007・2014・2021）。
