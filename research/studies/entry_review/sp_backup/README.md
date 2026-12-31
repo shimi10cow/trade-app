@@ -61,3 +61,6 @@ cp research/studies/entry_review/cand_v7.py $SP/long20/cand_v7.py
 ## 12/31 USDCHF（旗 SYM=USDCHF）
 - 価格：`git show origin/backup/before-clock-merge-20261227:USDCHF2003.M5.zip`（ForexTester、UTC、2003-05〜2026-10）を解凍し、`SRC=<csv> python3 mk_long_server.py $SP/USDCHF_long_server.pkl`（entry_review 直下の mk_long_server.py。long20/ の方はユーロドル専用なので使わない）。
 - ダウの点：`SYM=USDCHF python3 mkdow_review.py D1 H4 H1 M15`。線：`sp_backup/tlre/mklines.sh USDCHF $SP/uchf` の `ld_{ptl,ctl}.json` を `review/data/{ptl,ctl}_USDCHF.json` に。
+
+## 12/31 CHFJPY（旗 SYM=CHFJPY）
+- 価格：`git show origin/backup/before-clock-merge-20261227:CHFJPY2003.M5.zip`（ForexTester、UTC、2003-08〜2026-10）を解凍し、`SRC=<csv> python3 mk_long_server.py $SP/CHFJPY_long_server.pkl`。ダウの点・線は USDCHF と同じ（出力先 $SP/cjpy）。
