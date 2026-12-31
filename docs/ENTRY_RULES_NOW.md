@@ -287,3 +287,4 @@ RUNMAX=3.5 IMPX=3 HZX=10 RUNW=9 OPP=1 LH=2 LHRUN=3 CTR=5 TWICE=4 TWX=0.3 VIEW=an
 - 12/31：US500 の取ってある年 2019・2023、JP225 2020・2024（どちらも 2016 は準備だけ）。BTCUSD は旗 WKND=1 で日足に土日を入れる。
 - 12/31：GOLD・BTCUSD・US500・JP225 は、この EA の研究から外す（枝で上がらない＝系統が違う）。研究は 10 通貨。回しは残す。原油も足さない。
 - 12/31：CHFJPY・USDCAD を捨てた（確定）。研究は 8 通貨。
+- 12/31：USDJPY・GBPUSD も消した。研究は 6 通貨（AUDJPY・GBPJPY・ユーロドル・CADJPY・EURJPY・USDCHF）。
