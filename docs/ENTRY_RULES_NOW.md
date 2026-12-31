@@ -275,3 +275,7 @@ RUNMAX=3.5 IMPX=3 HZX=10 RUNW=9 OPP=1 LH=2 LHRUN=3 CTR=5 TWICE=4 TWX=0.3 VIEW=an
 - 1 番：根拠が H1 の TL だけ × H1 の 20 と 75 の開き 3 ATR 以上 → 入らない（決まり、まだコードに入れていない。入れる時は旗で）。
 - 1 段目（1a・1b）と前の 2 段目（開き 2.66）は使わない。
 - 候補 2〜5 は検討中（results/eu21c/review12.md）。
+
+## 12/31 通貨
+- AUDUSD は捨てる（確定）。研究は 8 通貨（ユーロドル・EURJPY・USDJPY・CADJPY・USDCAD・AUDJPY・GBPUSD・GBPJPY）。
+- 通貨の見方：全部の入り・土台（H4 4波・6波）・枝（土台 × H1 押し 2 回目以上）の 3 つ。◎は使わない。
