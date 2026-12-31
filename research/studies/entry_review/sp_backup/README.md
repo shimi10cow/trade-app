@@ -64,3 +64,7 @@ cp research/studies/entry_review/cand_v7.py $SP/long20/cand_v7.py
 
 ## 12/31 CHFJPY（旗 SYM=CHFJPY）
 - 価格：`git show origin/backup/before-clock-merge-20261227:CHFJPY2003.M5.zip`（ForexTester、UTC、2003-08〜2026-10）を解凍し、`SRC=<csv> python3 mk_long_server.py $SP/CHFJPY_long_server.pkl`。ダウの点・線は USDCHF と同じ（出力先 $SP/cjpy）。
+
+## 12/31 BTCUSD の土日入り（旗 WKND=1）、US500・JP225（XM 15 分足）
+- BTCUSD：`WKND=1 SYM=BTCUSD python3 mkdow_review.py D1 H4 H1 M15`、`WKND=1 bash sp_backup/tlre/mklines.sh BTCUSD $SP/btcw`、回し `SYM=BTCUSD WNAME=bt21w CTDIR=1 YRS="2018 2019 2021 2022 2023 2025 2026" wavecls/run21.sh`。線の 3 本（mkdowtl3・tlretest2・tldedup）の控えは `sp_backup/tlre/`。
+- US500・JP225：`git show origin/data/index-bars:research/data/index_bars/<SYM>_M15.csv.gz` を `python3 mk_xm_m15.py <gz> $SP/<SYM>_long_server.pkl`。点・線は他と同じ。回し `WNAME=us21`（YRS 2017 2018 2020 2021 2022 2024 2025 2026）、`WNAME=jp21`（YRS 2017 2018 2019 2021 2022 2023 2025 2026）。

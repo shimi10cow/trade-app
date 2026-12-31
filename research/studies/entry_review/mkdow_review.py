@@ -9,7 +9,7 @@ from research.env_recognition import dow_trend as DT
 m = pd.read_pickle(f'{SP}/{SYM}_long_server.pkl'); agg = {'o': 'first', 'h': 'max', 'l': 'min', 'c': 'last'}
 FR = {'M15': (m.resample('15min').agg(agg).dropna(), 15), 'H1': (m.resample('1h').agg(agg).dropna(), 60), 'H4': (m.resample('4h').agg(agg).dropna(), 240)}
 # 12/30: M15 was (m, 15) = the M5 bars themselves; the EURUSD M15 file in use matches 15-minute bars (68086 pivots, 13214 states), so 15-minute bars
-D1 = m.resample('1D').agg(agg).dropna(); FR['D1'] = (D1[D1.index.dayofweek < 5], 1440)
+D1 = m.resample('1D').agg(agg).dropna(); FR['D1'] = (D1 if __import__('os').environ.get('WKND') else D1[D1.index.dayofweek < 5], 1440)   # 12/31 WKND=1: keep weekend days (BTCUSD); default drops them
 for tf in sys.argv[1:] or ['D1', 'H4', 'H1', 'M15']:
     df, mins = FR[tf]; n = len(df); chunk = 30000 if n > 40000 else n; warm = 3000
     J = server_to_jst_min(pd.DatetimeIndex(df.index)); JC = server_to_jst_min(pd.DatetimeIndex(df.index + pd.Timedelta(minutes=mins)))
