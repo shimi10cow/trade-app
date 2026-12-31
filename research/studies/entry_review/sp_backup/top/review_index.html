@@ -1,7 +1,7 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}
 /* 12/26 (user): parts not used any more, hidden (the records and the code stay) */
 #selBox,#listBox,#rpEnd,#oldBtn{display:none!important}
-</style></head><body>
+#zBox,#nrBox,#pairBox,#selBox,#listBox,#eaBox,#pairBar{display:none!important}/* 2026-12-31 (user): ペア比較とその下は消していい */</style></head><body>
 <title>エントリーエリアの振り返り</title>
 <meta name="claude:search" content="FX のチャートを過去から 1 本ずつ再生し、入りたかった所に印と線を付けて理由を記録する振り返りページ。自動のダウ表示、根拠のボタン、チェック表、印のない所に「なぜ入らない」を書く欄がある。暗い色のチャート画面。">
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -628,7 +628,7 @@ async function loadChk(sym) { if (sym in S.chk) { renderLook(); return; } S.chk[
   try { const r = await fetch('data/check_' + sym + '.json'); if (r.ok) S.chk[sym] = await r.json(); } catch (e) {}
   if (S.db && !S.wnLoaded) { S.wnLoaded = true; try { const sn = await S.db.collection('whynot').get(); for (const d of sn.docs) S.wn[d.id] = d.data() || {}; } catch (e) {} }
   if (S.db && !S.trLoaded) { S.trLoaded = true; try { const sn = await S.db.collection('turns').get(); for (const d of sn.docs) S.turns[d.id] = d.data() || {}; } catch (e) {} }
-  renderLook(); renderSel(); chart.draw(); }
+  await loadChkAll(); renderLook(); renderSel(); chart.draw(); }
 // 2026-12-22: where the user saw the H4 trend turn (one vertical line per turn), so the auto H4 turn can be matched to theirs
 S.turns = {};
 function drawTurns(x, G) { if (lnOnly()) return; for (const [id, v] of Object.entries(S.turns || {})) { if (v.sym !== S.sym || (S.rp.on && v.t > S.rp.t)) continue; const xx = G.tx(v.t); if (xx < 0 || xx > G.W - G.padR) continue;
@@ -641,7 +641,11 @@ const AV = L => (L && L.alt && S.alt && S.altFor === L.id) ? Object.assign({}, L
 // 12/27 (user: 「チェックつけたりコメント残したやつは、すぐ分かるように」「判定を簡潔にボタンで」): judged rows show a badge, a group filter and a "not yet" filter
 function lookVerdict(n) { if (!n || !n.note) return null; const m = n.note.match(/^【([^】]*)】/); return m && !/^(比べ|気になる)：/.test(m[1]) ? m[1] : '✎'; }
 function lookBadge(n) { const v = lookVerdict(n); if (!v) return '<span class="st">まだ</span>'; const c = v.startsWith('消') ? 'cut' : v.startsWith('残') ? 'keep' : v.startsWith('迷') ? 'hm' : ''; const rest = n.note.replace(/^【[^】]*】\s*/, ''); return `<span class="bdg ${c}">${esc(v === '✎' ? '✎' : c === 'cut' ? '消す' : c === 'keep' ? '残す' : c === 'hm' ? '迷う' : v.slice(0, 6))}</span>` + (rest && v !== '✎' ? ' ✎' : '') + (v === '✎' ? ' ' + esc(n.note.slice(0, 8)) : ''); }
-function lookAll() { const C = S.chk[S.sym]; return C ? C.look : []; }
+// 2026-12-31 (user: 「切り替えがめんどくさいから、確認用を 1 つにまとめて、通貨ごとのフォルダに」): one list for all 6 pairs; picking an item opens its pair
+const CHK6 = ['EURUSD', 'AUDJPY', 'GBPJPY', 'CADJPY', 'EURJPY', 'USDCHF'];
+async function loadChkAll() { if (S.chkAllP) return S.chkAllP; S.chkAllP = (async () => { const R = await Promise.all(CHK6.map(async s => { try { const r = await fetch('data/check_' + s + '.json'); return r.ok ? [s, await r.json()] : [s, null]; } catch (e) { return [s, null]; } }));
+  const A = []; for (const [s, C] of R) { if (!C) continue; if (!S.chk[s]) S.chk[s] = C; for (const x of C.look) { x.sym = s; if (!String(x.kind || '').startsWith(s)) x.kind = s + ' ' + (x.kind || ''); A.push(x); } } S.chkAll = A; renderLook(); })(); return S.chkAllP; }
+function lookAll() { return S.chkAll || []; }
 function lookVis() { const g = $('lookGrp').value, todo = $('lookTodo').checked; return lookAll().filter(x => (!g || x.kind === g) && (!todo || !lookVerdict(S.wn[x.id]) || (S.lookSel && S.lookSel.id === x.id))); }
 function lookRefresh(id) {   // 12/28 (user: 「保存のたびにガチャガチャ動くのが見づらい」): update the row's badge and the counts only, nothing else moves
   const tr = $('lookList').querySelector('tr[data-id="' + id + '"]'), n = S.wn[id]; if (tr) { tr.classList.toggle('done', !!lookVerdict(n)); const td = tr.lastElementChild; if (td) td.innerHTML = lookBadge(n); }
@@ -655,7 +659,7 @@ function renderLook() { const all = lookAll(), gs = [...new Set(all.map(x => x.k
   $('lookTxt').innerHTML = x.pts ? `<div class="pts"><div class="hd">${x.ghostTag ? (x.s > 0 ? '買い目線' : '売り目線') : x.s > 0 ? '買い' : '売り'}　${esc(x.when || tstr(x.t).slice(0, 16))}</div>` + x.pts.map(r => `<div class="row"><div class="k">${esc(r.k)}</div><div class="cs">` + r.c.map(c => `<span class="c ${esc(c.s || '')}">${esc(c.t)}${c.d ? '<small>' + esc(c.d) + '</small>' : ''}</span>`).join('') + '</div></div>').join('') + '</div>'
     : `<b>${x.s > 0 ? '買' : '売'} ${tstr(x.t).slice(0, 16)}</b>　${x.q ? esc(x.q) : '自動の下書き：' + esc(x.text)}`; $('lookChk').innerHTML = chkHtml(x.items);
   $('dwTools').hidden = !(x.id.includes('-DW') || x.id.includes('-H43P'));   /* 12/30 the pullback checks can add points too */ $('dwGhost').hidden = !x.ghost || !!x.ghostTag; if (S.altFor !== x.id) { S.alt = false; S.altFor = x.id; } $('abSw').hidden = !x.ghostTag && !x.alt; $('ab1').textContent = x.alt ? '案1（' + (x.n1 || '今の線') + '）' : '案1（今の数え）'; $('ab1').classList.toggle('on', !S.alt); $('ab2').classList.toggle('on', !!S.alt); $('ab2').textContent = '案2（' + (x.abName || '入れた場合') + '）'; $('dwGhost').textContent = (S.ghostOn === false ? '出す：' : '消す：') + '後の数え'; $('dwAdd').classList.toggle('on', !!S.dwAdd); lookQ(x); if (document.activeElement !== $('lookNote')) $('lookNote').value = (S.wn[x.id] || {}).note || ''; }
-$('lookList').onclick = e => { const tr = e.target.closest('tr'); if (!tr) return; const C = S.chk[S.sym]; S.lookSel = C.look.find(x => x.id === tr.dataset.id); S.lookOld = new Set(objs()); const L = S.lookSel;
+$('lookList').onclick = async e => { const tr = e.target.closest('tr'); if (!tr) return; const L0 = lookAll().find(x => x.id === tr.dataset.id); if (!L0) return; if (L0.sym && L0.sym !== S.sym) await loadSym(L0.sym); S.lookSel = L0; S.lookOld = new Set(objs()); const L = S.lookSel;
   // 2026-12-24 (user): a line check opens in replay at the mark's time, on the line's timeframe, so only what could be seen then is on the chart
   if (L.ln) { const tf = L.ln.tf || (L.kind.includes('日足') ? 'D1' : 'H4'); if (S.tf !== tf) { S.tf = tf; tfBtns(); } S.rpCache = null; rpStart(L.t, L.ln.span); if (L.id.includes('-DW')) dwSeed(L); renderLook(); return; }
   if (S.rp.on) { S.rp.on = false; S.rpCache = null; rpShow(); } goTo(S.lookSel.t); renderLook(); };
