@@ -1,4 +1,4 @@
-# 12/31 h1hold: あなた「MA がクロスしている間は、その向きには数え直さない（逆のクロスで切り替え、その時は今までと同じような数えに）。確定じゃないけど、
+# 12/31 h1hold（MAHF=1 で案 1：H4 の押しの波では数え直す → h1hold2.json）: あなた「MA がクロスしている間は、その向きには数え直さない（逆のクロスで切り替え、その時は今までと同じような数えに）。確定じゃないけど、
 #  一回数え直してデータがどう変わるか、チャートも見たい。1 時間足だけで」→ vcore の MAH=H1 で、入りの時点の H1 の数え（vnow.snapshot、その時に分かっていた点だけ）を付け直す。
 #  対象：dup==1・H4 自分の向き 4・6 波・H1 MA クロス済み。出力 results/<dir>/h1hold.json {"te,v": {own, opp}}。使い方：python3 h1hold.py AUDJPY [check]
 import os, sys, json, time
@@ -24,4 +24,4 @@ for k, e in enumerate(E):
     x = dict(own=state(M, e['v'], te), opp=state(M, -e['v'], te)); out[f"{te},{e['v']}"] = x
     if CHECK and (x['own'] or {}).get('n') != own(e, 'H1'): bad += 1; print('違う', te, e['v'], (x['own'] or {}).get('n'), own(e, 'H1'))
 if CHECK: print(SYM, '確かめ', len(E), '件、違う', bad, f'{time.time() - t0:.0f}s')
-else: json.dump(out, open(f'{R}/h1hold.json', 'w')); print(SYM, len(out), f'{time.time() - t0:.0f}s')
+else: json.dump(out, open(f"{R}/h1hold{'2' if os.environ.get('MAHF') == '1' else ''}.json", 'w')); print(SYM, len(out), f'{time.time() - t0:.0f}s')

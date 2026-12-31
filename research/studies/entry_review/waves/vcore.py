@@ -28,6 +28,7 @@ def params(TF):
     NE = float(os.environ.get('NE', '0')) if TF in os.environ.get('NETF', 'H1').split(',') else 0   # near-equal double top / bottom (ATR)
     NEK = os.environ.get('NEK', '0') == '1'; NEL = os.environ.get('NEL', '0') == '1'
     SB = TF in os.environ.get('SB', '-').split(',')         # a pullback made inside one single bar is not a wave
+    MAHF = os.environ.get('MAHF', '0') == '1'                # 12/31 案 1 (user: 「4 時間が推進 1 波の中を 5 波で数えたい」): with MAH, an H4 even wave still restarts H1
     MAH = TF in os.environ.get('MAH', '-').split(',')       # 12/31 (user: 「MA がクロスした後、トレンドが出てる間はその向きにはカウントし直さない。逆のクロスで切り替え、その時は今までと同じようなカウントに」): off by default
     return {k: v for k, v in locals().items() if k not in ('E',)}
 def views(W, A, hmarks, now=None, B=None):
@@ -64,7 +65,7 @@ def views(W, A, hmarks, now=None, B=None):
                     q = min(held + [p], key=lambda x: d * x[3])
                     if rec is not None: out.append(dict(t=rec[2], p=rec[3], txt=str(n), vw=d))
                     restart(q); continue
-                if p[0] in FORCE[d] and org is not None and p[0] != org[0] and not hold(d, p[2]):
+                if p[0] in FORCE[d] and org is not None and p[0] != org[0] and (MAHF or not hold(d, p[2])):
                     if rec is not None: out.append(dict(t=rec[2], p=rec[3], txt=str(n), vw=d))
                     restart(p); continue
                 if org is None or d * (p[3] - org[3]) < 0:            # beyond the origin: new origin, count again
@@ -151,7 +152,7 @@ def views(W, A, hmarks, now=None, B=None):
         import pagetime
         for m in M: m['t'] = pagetime.page_t(m['t'])
     CFG = dict(TF=TF, pivots=f"{os.environ.get('PK') or 'page Dow files'} ATR7, PIVFIX={os.environ.get('PIVFIX', '0')}", NB=W.NB, MAX=W.MAX, KA=KA, KB=KB, OV=OV, DR=DR, R2=R2, RT=RT, KD=KD, KDN=KDN, W3C=W3C, W3V=W3V,
-               BX=BX, BIG=BIG, MAH=MAH, MB=MB, KR=KR, DRM=DRM, RV=RV, RVD=RVD, SB=SB, NE=NE, NEK=NEK, NEL=NEL, NEST=NEST, NESTAT=NESTAT, HTF=HTF)
+               BX=BX, BIG=BIG, MAH=MAH, MAHF=MAHF, MB=MB, KR=KR, DRM=DRM, RV=RV, RVD=RVD, SB=SB, NE=NE, NEK=NEK, NEL=NEL, NEST=NEST, NESTAT=NESTAT, HTF=HTF)
     return M, CFG
 def known(rows, now, BL):
     # pivots as known at `now`: each pivot's last row confirmed by then (r[4] = the open of the bar whose close makes it known,
