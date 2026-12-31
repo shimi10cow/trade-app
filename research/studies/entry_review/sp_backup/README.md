@@ -57,3 +57,7 @@ cp research/studies/entry_review/cand_v7.py $SP/long20/cand_v7.py
 ## 12/30 GBPJPY（旗 SYM=GBPJPY）
 - 価格：`git show origin/backup/before-clock-merge-20261227:research/datasets/raw/new/GBPJPY2003.M5.zip`（ForexTester、UTC、2003-08〜）を `SRC=<csv> python3 mk_long_server.py $SP/GBPJPY_long_server.pkl`。ダウの点・線は EURJPY と同じ。
 - 回す：`SYM=GBPJPY WNAME=gj21 CTDIR=1 YRS="2004 2006 2007 2008 2009 2010 2011 2013 2014 2015 2016 2017 2019 2020 2021 2022 2023 2024 2025 2026" wavecls/run21.sh`（取っておく年 2005・2012・2018）。
+
+## 12/31 USDCHF（旗 SYM=USDCHF）
+- 価格：`git show origin/backup/before-clock-merge-20261227:USDCHF2003.M5.zip`（ForexTester、UTC、2003-05〜2026-10）を解凍し、`SRC=<csv> python3 mk_long_server.py $SP/USDCHF_long_server.pkl`（entry_review 直下の mk_long_server.py。long20/ の方はユーロドル専用なので使わない）。
+- ダウの点：`SYM=USDCHF python3 mkdow_review.py D1 H4 H1 M15`。線：`sp_backup/tlre/mklines.sh USDCHF $SP/uchf` の `ld_{ptl,ctl}.json` を `review/data/{ptl,ctl}_USDCHF.json` に。
