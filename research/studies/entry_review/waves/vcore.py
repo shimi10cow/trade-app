@@ -28,6 +28,7 @@ def params(TF):
     NE = float(os.environ.get('NE', '0')) if TF in os.environ.get('NETF', 'H1').split(',') else 0   # near-equal double top / bottom (ATR)
     NEK = os.environ.get('NEK', '0') == '1'; NEL = os.environ.get('NEL', '0') == '1'
     SB = TF in os.environ.get('SB', '-').split(',')         # a pullback made inside one single bar is not a wave
+    MAH = TF in os.environ.get('MAH', '-').split(',')       # 12/31 (user: 「MA がクロスした後、トレンドが出てる間はその向きにはカウントし直さない。逆のクロスで切り替え、その時は今までと同じようなカウントに」): off by default
     return {k: v for k, v in locals().items() if k not in ('E',)}
 def views(W, A, hmarks, now=None, B=None):
     TF = W.TF; g = params(TF); globals().update(g); atr = W.atr; di = W.di
@@ -43,18 +44,27 @@ def views(W, A, hmarks, now=None, B=None):
     # as of `now`: only bars already closed (a bar's time is its open, so it is closed once its open + BL <= now)
     BT = [x[2] for x in B] if B else []
     fcb = W.first_close_beyond if now is None else (lambda t0, t1, lvl, side: W.first_close_beyond(t0, min(t1, now - W.BL), lvl, side))
+    if MAH:   # 20・75 SMA on this TF's closes; a view d is held while 20 is beyond 75 in d's direction at the pivot's bar
+        import numpy as _np, pandas as _pd; _c = W.d1.c; _m20 = _c.rolling(20).mean().to_numpy(); _m75 = _c.rolling(75).mean().to_numpy()
+    hold = (lambda d, t: (lambda i: not _np.isnan(_m75[i]) and d * (_m20[i] - _m75[i]) > 0)(di(t))) if MAH else (lambda d, t: False)
     def count(d):
-        out = []; org = None; rec = None; lo = None; corr = None; n = 1; dowref = None; lastopp = None; p1 = None; oddp = []; omark = None; ih = None
+        held = []; out = []; org = None; rec = None; lo = None; corr = None; n = 1; dowref = None; lastopp = None; p1 = None; oddp = []; omark = None; ih = None
         def restart(p):
-            nonlocal org, rec, lo, corr, n, dowref, lastopp, p1, oddp, omark, ih
-            ih = None; org = p; rec = None; lo = None; corr = None; n = 1; dowref = None; lastopp = None; p1 = None; oddp = []
+            nonlocal org, rec, lo, corr, n, dowref, lastopp, p1, oddp, omark, ih, held
+            held = []; ih = None; org = p; rec = None; lo = None; corr = None; n = 1; dowref = None; lastopp = None; p1 = None; oddp = []
             omark = dict(t=p[2], p=p[3], txt='起点', vw=d); out.append(omark)
         for p in A:
             if p[1] == -d:
                 if p[0] in RVF.get(d, {}) and rec is not None and rec[2] <= RVF[d][p[0]] and org is not None and p[0] != org[0] \
                    and d * (p[3] - (dowref or org)[3]) < RVD * atr[di(p[2])]:
                     out.append(dict(t=rec[2], p=rec[3], txt=str(n), vw=d)); restart(p); continue
-                if p[0] in FORCE[d] and org is not None and p[0] != org[0]:
+                if held and not hold(d, p[2]):
+                    # MAH: the hold is over (20・75 no longer in d's direction) and the Dow line was broken during it with no new record since:
+                    # count as the usual rules would have by now — the view ended at the break and restarts from the deepest low since
+                    q = min(held + [p], key=lambda x: d * x[3])
+                    if rec is not None: out.append(dict(t=rec[2], p=rec[3], txt=str(n), vw=d))
+                    restart(q); continue
+                if p[0] in FORCE[d] and org is not None and p[0] != org[0] and not hold(d, p[2]):
                     if rec is not None: out.append(dict(t=rec[2], p=rec[3], txt=str(n), vw=d))
                     restart(p); continue
                 if org is None or d * (p[3] - org[3]) < 0:            # beyond the origin: new origin, count again
@@ -73,6 +83,7 @@ def views(W, A, hmarks, now=None, B=None):
                 ref = (corr or org) if TF == 'W1' else (dowref or org)
                 # 12/26 (user, D1 2005-04-21): a break that is not much beyond the 戻り高値 does not end the view (BX ATR on the close)
                 if d * (p[3] - ref[3]) < 0 and fcb(rec[2], p[2] + W.BL, ref[3] - d * BX * atr[di(p[2])], -d):
+                    if hold(d, p[2]): held.append(p); continue   # MAH: the 押し安値 broke but 20・75 still point d's way: a deep pullback, the count goes on
                     out.append(dict(t=rec[2], p=rec[3], txt=str(n), vw=d))   # the wave in progress ends here; the view is over
                     restart(p)
                 continue
@@ -83,7 +94,7 @@ def views(W, A, hmarks, now=None, B=None):
                 if BIG and n == 1 and lastopp is not None and ih is not None and d * (p[3] - ih[3]) > 0 and d * (rec[3] - org[3]) >= BIG * atr[di(rec[2])]:
                     out.append(dict(t=rec[2], p=rec[3], txt='1', vw=d)); q = lastopp; restart(q); rec = p; ih = None; continue
                 ih = p; continue
-            ih = None
+            ih = None; held = []   # MAH: a new record — the trend went on
             a = atr[di(p[2])]
             if NE and d * (p[3] - rec[3]) < NE * a:
                 # 12/26 (user H1 2005-03-15 「ダブルボトムみたいな形…普通に 4 波」, H1 2011-03-23): a new extreme only just past the record is a
@@ -140,7 +151,7 @@ def views(W, A, hmarks, now=None, B=None):
         import pagetime
         for m in M: m['t'] = pagetime.page_t(m['t'])
     CFG = dict(TF=TF, pivots=f"{os.environ.get('PK') or 'page Dow files'} ATR7, PIVFIX={os.environ.get('PIVFIX', '0')}", NB=W.NB, MAX=W.MAX, KA=KA, KB=KB, OV=OV, DR=DR, R2=R2, RT=RT, KD=KD, KDN=KDN, W3C=W3C, W3V=W3V,
-               BX=BX, BIG=BIG, MB=MB, KR=KR, DRM=DRM, RV=RV, RVD=RVD, SB=SB, NE=NE, NEK=NEK, NEL=NEL, NEST=NEST, NESTAT=NESTAT, HTF=HTF)
+               BX=BX, BIG=BIG, MAH=MAH, MB=MB, KR=KR, DRM=DRM, RV=RV, RVD=RVD, SB=SB, NE=NE, NEK=NEK, NEL=NEL, NEST=NEST, NESTAT=NESTAT, HTF=HTF)
     return M, CFG
 def known(rows, now, BL):
     # pivots as known at `now`: each pivot's last row confirmed by then (r[4] = the open of the bar whose close makes it known,
