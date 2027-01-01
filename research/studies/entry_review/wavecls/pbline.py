@@ -49,3 +49,31 @@ if __name__ == '__main__':
         r = line(DD[S], mn(te), v); g = (d(r[0]), d(r[2])) if r else None; hit = g == (a, b); ok += hit
         print(S, te, '売' if v < 0 else '買', '欲しい', a, '→', b, '| 出た', g, '割', d(r[5]) if r else '', '○' if hit else '×')
     print('合う', ok, '/', len(K))
+
+# 1/1 案2（あなた：直近の 2 つのダウの点を結ぶ／押し目がなくスッと動いた所は H1 の線を引かない、範囲の基準は考えてよい）:
+#  押しの中の点＝入りの前から遡って、押しの向きに並ぶ同じ向きの H1 のダウの点（売りなら、新しいほど高い安値）の続き。
+#  2 つ以上ある時だけ引く。線＝その最後の 2 点。引けなければ（実体が 0.5 ATR より抜ける・ヒゲが 0.6 ATR より抜ける）1 点目を 1 つずつ前へ。
+def line2(D, te, v, WK=0.6, BD=0.5):
+    T, o, h, l, c, A, PV = D; k = -1 if v < 0 else 1; s = 1 if v < 0 else -1
+    P = [p for p in PV if p[1] == k and te - 10 * 1440 <= p[2] and p[4] <= te]
+    j = len(P) - 1
+    while j >= 1 and j >= len(P) and (P[j][3] - P[j - 1][3]) * s <= 0: j -= 1   # (skipping the newest points was tried: 9→7 of 20, so none are skipped)
+    if j < 1: return None
+    ch = [P[j]]
+    for p in reversed(P[:j]):
+        if (ch[0][3] - p[3]) * s > 0: ch.insert(0, p)
+        else: break
+    if len(ch) < 2: return None
+    y = l if s > 0 else -h; yb = np.minimum(o, c) if s > 0 else -np.maximum(o, c)
+    p2 = ch[-1]; b = T.searchsorted(p2[2]); cb = T.searchsorted(p2[4])
+    for p1 in reversed(ch[:-1]):
+        a = T.searchsorted(p1[2])
+        if b - a < 2: continue
+        idx = np.arange(a, b + 1); vv = y[a] + (y[b] - y[a]) * (idx - a) / (b - a); AT = A[b]
+        if (vv - y[idx]).max() > WK * AT or (yb[idx] < vv - BD * AT).any(): continue
+        sl = (y[b] - y[a]) / (b - a); br = 0
+        for q in range(cb + 1, len(T)):
+            if (c[q] if s > 0 else -c[q]) < y[a] + sl * (q - a): br = int(T[q]); break
+            if T[q] > te + 3 * 1440: break
+        return (p1[2], p1[3], p2[2], p2[3], int(T[cb]), br, a, len(ch))
+    return None
