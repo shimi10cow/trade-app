@@ -53,6 +53,7 @@ if __name__ == '__main__':
 # 1/1 案2（あなた：直近の 2 つのダウの点を結ぶ／押し目がなくスッと動いた所は H1 の線を引かない、範囲の基準は考えてよい）:
 #  押しの中の点＝入りの前から遡って、押しの向きに並ぶ同じ向きの H1 のダウの点（売りなら、新しいほど高い安値）の続き。
 #  2 つ以上ある時だけ引く。線＝その最後の 2 点。引けなければ（実体が 0.5 ATR より抜ける・ヒゲが 0.6 ATR より抜ける）1 点目を 1 つずつ前へ。
+SKIP = int(__import__('os').environ.get('SKIP', '0'))
 def line2(D, te, v, WK=0.6, BD=0.5):
     T, o, h, l, c, A, PV = D; k = -1 if v < 0 else 1; s = 1 if v < 0 else -1
     P = [p for p in PV if p[1] == k and te - 10 * 1440 <= p[2] and p[4] <= te]
@@ -60,8 +61,10 @@ def line2(D, te, v, WK=0.6, BD=0.5):
     while j >= 1 and j >= len(P) and (P[j][3] - P[j - 1][3]) * s <= 0: j -= 1   # (skipping the newest points was tried: 9→7 of 20, so none are skipped)
     if j < 1: return None
     ch = [P[j]]
+    sk = 0
     for p in reversed(P[:j]):
-        if (ch[0][3] - p[3]) * s > 0: ch.insert(0, p)
+        if (ch[0][3] - p[3]) * s > 0: ch.insert(0, p); sk = 0
+        elif sk < SKIP: sk += 1                      # 1/1: a small point inside the row is stepped over (SKIP of them in a row)
         else: break
     if len(ch) < 2: return None
     y = l if s > 0 else -h; yb = np.minimum(o, c) if s > 0 else -np.maximum(o, c)
@@ -77,3 +80,28 @@ def line2(D, te, v, WK=0.6, BD=0.5):
             if T[q] > te + 3 * 1440: break
         return (p1[2], p1[3], p2[2], p2[3], int(T[cb]), br, a, len(ch))
     return None
+
+# 1/1 案3（あなた：同じ押しの後の入りでも、割れた押しの線を根拠に見たい（AUDJPY 12-14・12-15）。調整できそうならやってみて）:
+#  入りの時の線（line2）に加え、その前に割れた線（入りの前 10 日で、点ができるたびに line2 を引き、入りまでに割れた一番新しい線）を持っておく。
+#  割れた後、押しが割れる前の高値（売りなら）を越えていない（＝同じ押しの続き）で、入りの向きにも押しの始まり（線の 1 点目）を越えていない時は、割れた線を使う。
+def line3(D, te, v):
+    T, o, h, l, c, A, PV = D; k = -1 if v < 0 else 1; s = 1 if v < 0 else -1
+    cur = line2(D, te, v); held = None
+    for t in sorted({p[4] for p in PV if te - 10 * 1440 < p[4] <= te}, reverse=True):
+        L = line2(D, t, v)
+        if L and L[5] and L[5] <= te: held = L; break
+    if not held and cur is None:   # 1/1 no line now (the newest point broke the row): the last line drawn in the last 10 days, while that pullback is not over
+        for t in sorted({p[4] for p in PV if te - 10 * 1440 < p[4] <= te}, reverse=True):
+            L = line2(D, t, v)
+            if L: held = L; break
+        if held:
+            yy = l if s > 0 else -h; ja = T.searchsorted(held[2]); je = T.searchsorted(te)
+            return None if yy[ja:je + 1].min(initial=1e9) < (held[1] if s > 0 else -held[1]) else held
+    if not held: return cur
+    if cur and cur[5] == held[5] and cur[:4] == held[:4]: return cur
+    hy = h if s > 0 else -l; y = l if s > 0 else -h
+    jb, je, ja = T.searchsorted(held[5]), T.searchsorted(te), held[6]
+    newpb = hy[jb:je + 1].max(initial=-1e9) > hy[ja:jb + 1].max()                        # the pullback went on past its high before the break: a new line
+    gone = (y[jb:je + 1].min(initial=1e9) if True else 0) < (held[1] if s > 0 else -held[1])   # price went past the line's 1st point the other way: that pullback is over
+    if cur and cur[2] <= held[5]: return cur
+    return cur if (newpb or gone) else held
