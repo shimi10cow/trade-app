@@ -798,7 +798,9 @@ def _recx(e):
                 mfe=max(mfe,v*((Mh[i] if v>0 else Ml[i])-px)/R2_)
         out['sl2']=dict(sl=float(sl2),R=float(R2_),Ra4=round(float(R2_/a4),3),mfe=round(float(mfe),3),stop=hit)
     out['age']=[dict(k=g['k'],days=round((t0-g['ev'])/1440,2)) for g in e.get('gx') or [] if 'p' in g and g.get('ev')]
-    out['tlx']=[dict(k=g[1],**d(v*(px-lv_at(g[3],te)))) for g in e.get('g') or [] if g[0]=='tl']
+    def _dw(tf,t):   # 1/1 (user: 「H1・H4 の TL で、その時間足のダウと逆なら入らない、は印だけ。入りは残す」): that TF's Dow at t, in the entry direction (1 same, -1 against, 0 none)
+        k=SK[tf].searchsorted(t,'right')-1; return int(DW[tf]['st'][k][1]*v) if k>=0 else 0
+    out['tlx']=[dict(k=g[1],dow=_dw(g[1].split()[-1],t0),**d(v*(px-lv_at(g[3],te)))) for g in e.get('g') or [] if g[0]=='tl']
     m={}
     if nk.get('pn') is not None: m['nk']=d(v*(px-nk['pn']))
     C=[r for r in CT['M15'] if (r[5]-r[3])*v<0 and r[7] and t0-4*60<r[7]<=te]
