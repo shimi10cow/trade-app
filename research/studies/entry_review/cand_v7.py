@@ -706,6 +706,21 @@ def _outcome(e,BUF=0.1,DAYS=30):
         if v*((Ml[i] if v>0 else Mh[i])-sl)<=0: hit=int(MJ[i]); break
         mfe=max(mfe,v*((Mh[i] if v>0 else Ml[i])-px)/R)
     return dict(px=px,sl=float(sl),R=float(R),Ra4=float(R/a4),mfe=float(mfe),stop=hit,orig=(v,int(e['t0']),int(e['te'])) in _ORIG)
+HZREC=int(os.environ.get('HZREC','0'))
+def _hzrec(e):
+    """1/1 HZREC=1 (あなた「水平線からどれだけ抜けたか、越える前にどれだけ上がってきたか（エネルギーを使いすぎていないか）を記録に付けて」): record only.
+    For an entry whose touched lines include 前の高値 or 出入口 (H4): the H4 bar that made the level (its high = lv, buy), the first H4 close beyond it after that,
+    bx = how far that close is beyond the level, up = that close minus the lowest low between the high and the break (the run-up), nb = H4 bars from that low
+    to the break; bx and up in ATR4 at the break. Sell is the mirror. Same as wavecls/hzx2.py."""
+    ks = [x for x in e['hk'].split('・') if x in ('前の高値', '出入口')]
+    if not ks: return None
+    v = e['v']; lv = e['lv']; j0 = HJ.searchsorted(e['t0'], 'right') - 1; y = Hh if v > 0 else Hl
+    i0 = next((i for i in range(j0 - 1, max(0, j0 - 600), -1) if abs(y[i] - lv) <= 1e-7 + 1e-9 * abs(lv)), None)
+    if i0 is None: return dict(k=ks[0], found=0)
+    kb = next((i for i in range(i0 + 1, j0 + 1) if v * (Hc[i] - lv) > 0), None)
+    if kb is None: return dict(k=ks[0], found=0)
+    z = (Hl if v > 0 else -Hh)[i0:kb + 1]; il = i0 + int(np.argmin(z)); lo = (Hl if v > 0 else Hh)[il]; a = A4[kb]
+    return dict(k=ks[0], found=1, bx=round(float(v * (Hc[kb] - lv) / a), 3), up=round(float(v * (Hc[kb] - lo) / a), 3), nb=int(kb - il), tb=int(HJ[kb]))
 def _feat(e):
     # 12/26: every condition as a value, so filters can be tried afterwards on many years
     v=e['v']; t=e['t0']; te=e['te']; a4=e['a4']; ie=MJ.searchsorted(te,'right')-1; px=float(Mc[ie])
@@ -764,7 +779,7 @@ if os.environ.get('DUMP') and E1DIAG:
         e['pre']=pre
     json.dump(dict(log=LOG,pre={f"{e['te']}_{e['v']}":e['pre'] for e in ent}),open(os.environ['DUMP'].replace('.json','_diag.json'),'w'),ensure_ascii=False)
 if os.environ.get('DUMP') and E1FIRST: json.dump(SKIP,open(os.environ['DUMP'].replace('.json','_skip.json'),'w'))
-if os.environ.get('DUMP'): json.dump([dict(v=e['v'],t0=e['t0'],te=e['te'],line=e['line'],trig=str(e.get('trig','')),tdx=e.get('tdx'),ldx=e.get('ldx'),gnear=e.get('gnear'),gx=e.get('gx'),nk=e.get('nk'),hk=e.get('hk'),lv=e.get('lv'),ct4=e.get('ct4'),ct1=e.get('ct1'),l3=e.get('l3'),**({'hk0':e['hk0'],'line0':e['line0'],'tlup':e['tlup']} if TLUP else {}),**_outcome(e),**_feat(e)) for e in ent],open(os.environ['DUMP'],'w'))
+if os.environ.get('DUMP'): json.dump([dict(v=e['v'],t0=e['t0'],te=e['te'],line=e['line'],trig=str(e.get('trig','')),tdx=e.get('tdx'),ldx=e.get('ldx'),gnear=e.get('gnear'),gx=e.get('gx'),nk=e.get('nk'),hk=e.get('hk'),lv=e.get('lv'),ct4=e.get('ct4'),ct1=e.get('ct1'),l3=e.get('l3'),**({'hzr':_hzrec(e)} if HZREC else {}),**({'hk0':e['hk0'],'line0':e['line0'],'tlup':e['tlup']} if TLUP else {}),**_outcome(e),**_feat(e)) for e in ent],open(os.environ['DUMP'],'w'))
 if os.environ.get('TAB'):
     import collections
     T=collections.Counter(); G=collections.Counter()
