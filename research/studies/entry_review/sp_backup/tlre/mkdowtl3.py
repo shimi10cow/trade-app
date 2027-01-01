@@ -26,6 +26,7 @@ CONFDRAW=int(sys.argv[17]) if len(sys.argv)>17 else 0   # 12/27 user (13-05-07: 
 # a line is drawn only once a close of this TF goes beyond the highest high (buy line; sell: lowest low) between its two points. Until then it does not exist
 # (it does not end the older line from the same 1st point, it is not a 'newer line', a new pivot cannot 'touch' it). Never confirmed before its body break or its life: not drawn.
 KEEPOLD=int(sys.argv[10]) if len(sys.argv)>10 else 0  # 12/25 round 2 (#7): no redraw while an older line of the same direction (another 1st point) still holds the correction
+NEWEST=[t for t in __import__('os').environ.get('NEWEST','').split(',') if t]   # 1/1 A2 (user AUDJPY 2023-12-13・EURUSD 2005-04-07: 「割れても押しが続いたら、戻った所の安値で引いて、そこのブレイクを待つ」): try the newest 1st point first on these TFs
 FLAT=0.3                                                                                     # 12/25 #10: nearly flat lines are no use (ATR per 10 bars)   # 12/25: 1 = a newer line ends an older one only when it is a redraw from the same 1st point
 P={'M15':('15min',15,2*1440,180,4*1440),'H1':('1h',60,7*1440,720,10*1440),'H4':('4h',240,40*1440,2*1440,40*1440),'D1':('1D',1440,200*1440,7*1440,200*1440)}
 m=pd.read_pickle(f'{SP}/{SYM}_long_server.pkl'); res={'ptl':{},'ctl':{}}
@@ -110,7 +111,7 @@ for tf,(rule,bar,look,grace,life) in P.items():
             live=[L for L in lines if L[6]==s and L[0]<=kn and (not L[7] or L[7]>kn) and L[1]>kn]
             if any(abs(L[3]+(L[5]-L[3])*(b-L[9])/(L[10]-L[9])-y[b]*s)<=TCH*AT for L in live): continue
         hy=h if s>0 else -l
-        for q in sorted(prev,key=lambda q:q[2]):
+        for q in sorted(prev,key=lambda q:q[2],reverse=tf in NEWEST):   # 1/1 NEWEST: newest 1st point first (the two newest Dow points that pass)
             a=J.searchsorted(q[2],'right')-1
             if b-a<3: continue
             if NOSAMEA:
