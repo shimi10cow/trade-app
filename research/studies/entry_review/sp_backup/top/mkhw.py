@@ -168,6 +168,6 @@ for g, L in G:
         it['ln']['tf'] = FTF
         it['pts'] = rows; it['mtf'] = 1; it['ln']['_'] = 0; it['q'] = it['text'] = it['kind'] = g
         out.append(it)
-_f = f'review/data/check_{SYM_}.json'; _d = json.load(open(_f)); import shutil; shutil.copy(_f, f'{ER}/results/page_backup_20261231/check_{SYM_}_before_' + FTF.lower() + '.json')
+_f = f'review/data/check_{SYM_}.json'; _d = json.load(open(_f)); import shutil; shutil.copy(_f, f'{ER}/results/page_backup_20261231/check_{SYM_}_before_hw.json')
 _d['look'] = out; json.dump(_d, open(_f, 'w'), ensure_ascii=False)
-json.dump(out, open(f'{ER}/results/chk_{FTF.lower()}_' + SYM_ + '_20261231.json', 'w'), ensure_ascii=False); print('出す', len(out), len(set(x['id'] for x in out)))
+json.dump(out, open(f'{ER}/results/chk_hw_' + SYM_ + '_20270101.json', 'w'), ensure_ascii=False); print('出す', len(out), len(set(x['id'] for x in out)))
