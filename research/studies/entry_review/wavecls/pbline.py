@@ -131,3 +131,27 @@ def line4(D, M, te, v, WK=0.6, BD=0.5, SPAN=6, K=None, NEAR=None):
                 best = (p1[2] // 60 * 60, p1[3], p2[2] // 60 * 60, p2[3], p2[4], 0, a, 0)
         if best: break
     return best
+
+# 1/1 案（あなた「大きく動き出す直前の高値を見ているかは分からないが、それで一回見てみて」）:
+#  H1 で線が引けない時だけ、2 点目の候補に「押しの向きに大きく動き出す直前の足」を使う。
+#  その足＝自分の足か次の足の実体が押しの向きに BIG ATR 以上で、その足の高値（売りなら安値）が前後 1 本より先。1 点目は H1 のダウの点（押しの始まりから）。
+def line5(D, te, v, WK=0.6, BD=0.5, SPAN=4, BIG=1.0, NEAR=48):
+    r = line3(D, te, v)
+    if r is not None: return r
+    T, o, h, l, c, A, PV = D; k = -1 if v < 0 else 1; s = 1 if v < 0 else -1
+    P = [p for p in PV if p[1] == k and te - 10 * 1440 <= p[2] and p[4] <= te]
+    if not P: return None
+    i0 = min(range(len(P)), key=lambda i: P[i][3] * s)
+    y = l if s > 0 else -h; yb = np.minimum(o, c) if s > 0 else -np.maximum(o, c)
+    mv = (o - c) * (-1 if s > 0 else 1)          # body in the pullback's direction (sell: the pullback goes up → c - o)
+    ie = T.searchsorted(te)
+    for p1 in P[i0:]:
+        a = T.searchsorted(p1[2]); best = None
+        for b in range(a + SPAN, ie - 1):
+            if te - T[b] > NEAR * 60: continue
+            if max(mv[b], mv[b + 1]) < BIG * A[b] or not (y[b] <= y[b - 1] and y[b] <= y[b + 1]) or (y[b] - y[a]) <= 0: continue
+            idx = np.arange(a, b + 1); vv = y[a] + (y[b] - y[a]) * (idx - a) / (b - a); AT = A[b]
+            if (vv - y[idx]).max() > WK * AT or (yb[idx] < vv - BD * AT).any(): continue
+            best = (p1[2], p1[3], int(T[b]), float(y[b] * (1 if s > 0 else -1)), int(T[b + 1]), 0, a, 0)
+        if best: return best
+    return None
