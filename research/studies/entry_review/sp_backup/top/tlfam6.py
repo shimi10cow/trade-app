@@ -1,4 +1,4 @@
-# 1/1 tlfam6: あなた「3 に進む」（③：線の足がもう転換してきている時、最初にできた角度のない 1 点目・2 点目の線は使わない）。
+# 1/1 tlfam6（急な線も記録）: あなた「3 に進む」（③：線の足がもう転換してきている時、最初にできた角度のない 1 点目・2 点目の線は使わない）。
 #  12/27 tlfam の「立場」と「転換の段階」を、今の 6 通貨の枝の入り（dup==1・H4 自分の向き 4・6 波・H1 MA クロス済み）の根拠の H1 TL（触れた時＋後で届いた）に付ける。
 #   立場：1本だけ／一番新しい（古い線も生きている）／緩い方・急な線は割れた（後から引いた急な同じ向きの線が入りの前に割れた）／緩い方・急な線は生きている
 #   段階：線の 2 点目（緩い方は急な線の 2 点目）の後に始まった逆の動き。A 転換なし・B 下の足だけ転換・C 線の足で 1 波・D 1・2・3 波・E それ以上
@@ -30,10 +30,11 @@ for e in E:
         r = rr[0]; t = g.get('at', t0); fam = [s for s in PT['H1'] if s is not r and s[6] == v and s[0] <= t]
         newer = [s for s in fam if s[0] > r[0] and v * slope(s) > v * slope(r)]
         nb = [s for s in newer if s[7] and s[7] <= t]
-        if nb: pos = '緩い方・急な線は割れた'; w0 = max(nb, key=lambda s: s[7])[4]
+        sp = None
+        if nb: pos = '緩い方・急な線は割れた'; sp = max(nb, key=lambda s: s[7]); w0 = sp[4]
         elif newer: pos = '緩い方・急な線は生きている'; w0 = r[4]
         elif any(s[0] < r[0] and s[1] > t and not (s[7] and s[7] <= t) for s in fam): pos = '一番新しい'; w0 = r[4]
         else: pos = '1本だけ'; w0 = r[4]
-        R_.append(dict(t1=int(r[2]), t2=int(r[4]), pos=pos, stage=cstage('H1', v, w0, t)[0]))
+        R_.append(dict(t1=int(r[2]), t2=int(r[4]), pos=pos, stage=cstage('H1', v, w0, t)[0], steep=[int(sp[2]), float(sp[3]), int(sp[4]), float(sp[5]), int(sp[7])] if sp else None))
     out[f"{e['te']},{e['v']}"] = R_
 json.dump(out, open(f'{ER}/results/{D}/tlfam6.json', 'w'), ensure_ascii=False); print(SYM_, len(out), '線', tot, '見つからない', miss)
