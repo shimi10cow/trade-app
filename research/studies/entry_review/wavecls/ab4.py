@@ -12,7 +12,7 @@ TX = {G[0]: '案1＝今の線（推進 TL の待ちあり）・案2＝外側の�
       G[2]: '案1＝案④だけ（実体は抜けない）・案2＝実体が ATR の 0.5 倍まで抜けても引く',
       G[3]: '案1＝入りの時に出ている線を全部・案2＝1 点目が今回の押しの始まり（売りなら戻りが始まった安値）より後の線だけ'}
 def rows(L, e, lab, d0=8):
-    return [[r[2], r[3], r[4], r[5], 0, r[7], lab] for r in L if e['v'] * (r[5] - r[3]) < 0 and e['te'] - d0 * 1440 <= r[2] and r[0] <= e['te'] < r[1]]
+    return [[r[2], r[3], r[4], r[5], 0, r[7], lab] for r in L if e['v'] * (r[5] - r[3]) < 0 and e['te'] - d0 * 1440 <= r[2] and r[0] <= e['te'] and ((r[7] and r[7] >= e['t0'] - 2 * 1440) or (not r[7] and e['te'] < r[1]))]   # 1/1 fix (user: 案2 に線がない): also the lines that broke between the touch (H1 2 days before) and the entry
 out = {}
 for S, (d, a, b) in D.items():
     A = [e for e in json.load(open(f'{ER}/results/{d}/all.json')) if e['dup'] == 1 and mn(a) <= e['t0'] < mn(b)]
