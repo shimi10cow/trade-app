@@ -18,6 +18,7 @@ def params(TF):
     MB = int(os.environ.get('MB', '2')) if TF in os.environ.get('MBTF', 'H4,H1').split(',') else 0
     NBR = TF in os.environ.get('NBR', '-').split(',')   # 1/1 (user: 「週末はまずダメ、絶対修正」): pullback length in real bars (weekend not counted), off by default
     WK = float(os.environ.get('WK', '0')) if TF in os.environ.get('WKTF', 'H1').split(',') else 0   # 1/1 (user: 「ヒゲだけの押し…谷になってない」): off by default
+    WKV = os.environ.get('WKV', '1')   # 1/1 (user EURUSD 2024-09-10 「案 1 がいい」): '2' = the wick's own bar ATR, and the wick ≥ half the pullback
     DBG = os.environ.get('DBG') == TF   # 1/1: print why a pullback was not a wave (debug only)
     MB4 = int(os.environ.get('MB4', '0')) if TF in os.environ.get('MB4TF', 'H1').split(',') else 0   # 1/1 (user: 「3 波が長めに来る」): the pullback after wave 3 or later needs MB4 bars, else the wave goes on (off by default)
     KD = float(os.environ.get('KD', '2')) if TF in os.environ.get('KDTF', 'W1,H4,H1').split(',') else 0
@@ -126,7 +127,8 @@ def views(W, A, hmarks, now=None, B=None):
                     top = [max(_o[i], _c[i]) for i in range(i0, i1 + 1)]; bot = [min(_o[i], _c[i]) for i in range(i0, i1 + 1)]
                     if d > 0: tail = bot[-1] - lo[3]; body = top[0] - min(bot[1:])
                     else: tail = lo[3] - top[-1]; body = max(top[1:]) - bot[0]
-                    short = tail >= WK * a and body < abs(rec[3] - lo[3]) / 3
+                    if WKV == '2': short = tail >= WK * atr[i1] and tail >= abs(rec[3] - lo[3]) / 2 and body < abs(rec[3] - lo[3]) / 3
+                    else: short = tail >= WK * a and body < abs(rec[3] - lo[3]) / 3
             short = short or (SB and lo is not None and lo[2] == rec[2])   # 12/26 (user H1 2011-03-23 17:00: 「一本で高値安値はやりすぎ」)
             deep = lo is not None and KD and (n == 1 or KDN) and d * (rec[3] - lo[3]) >= KD * a       # 12/26 (W1 2018 / 2023): a deep pullback counts even if the next push is small
             w3 = W3C and n == 3 and oddp and d * (rec[3] - oddp[-1]) < W3V * a  # agreed: wave 3 must go ≥1 ATR past wave 1, else it goes on
@@ -170,7 +172,7 @@ def views(W, A, hmarks, now=None, B=None):
         import pagetime
         for m in M: m['t'] = pagetime.page_t(m['t'])
     CFG = dict(NESTP=NESTP, TF=TF, pivots=f"{os.environ.get('PK') or 'page Dow files'} ATR7, PIVFIX={os.environ.get('PIVFIX', '0')}", NB=W.NB, MAX=W.MAX, KA=KA, KB=KB, OV=OV, DR=DR, R2=R2, RT=RT, KD=KD, KDN=KDN, W3C=W3C, W3V=W3V,
-               BX=BX, BIG=BIG, MAH=MAH, MAHF=MAHF, MB=MB, MB4=MB4, NBR=NBR, WK=WK, DBG=DBG, KR=KR, DRM=DRM, RV=RV, RVD=RVD, SB=SB, NE=NE, NEK=NEK, NEL=NEL, NEST=NEST, NESTAT=NESTAT, HTF=HTF)
+               BX=BX, BIG=BIG, MAH=MAH, MAHF=MAHF, MB=MB, MB4=MB4, NBR=NBR, WK=WK, WKV=WKV, DBG=DBG, KR=KR, DRM=DRM, RV=RV, RVD=RVD, SB=SB, NE=NE, NEK=NEK, NEL=NEL, NEST=NEST, NESTAT=NESTAT, HTF=HTF)
     return M, CFG
 def known(rows, now, BL):
     # pivots as known at `now`: each pivot's last row confirmed by then (r[4] = the open of the bar whose close makes it known,
