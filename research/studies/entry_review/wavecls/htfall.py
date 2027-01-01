@@ -21,10 +21,12 @@ print(NEW)
 def env(d):
     for k in set(OLD) | set(NEW): os.environ.pop(k, None)
     os.environ.update(d)
-D = {'EURUSD': 'eu21c', 'AUDJPY': 'aj21', 'GBPJPY': 'gj21', 'CADJPY': 'cj21', 'EURJPY': 'ej21', 'USDCHF': 'uf21'}[SYM]
+D = {'EURUSD': 'eu21c', 'AUDJPY': 'aj21', 'GBPJPY': 'gj21', 'CADJPY': 'cj21', 'EURJPY': 'ej21', 'USDCHF': 'uf21', 'AUDUSD': 'au21c', 'USDJPY': 'uj21', 'USDCAD': 'uc21', 'GBPUSD': 'gu21', 'CHFJPY': 'cf21'}[SYM]
 R = os.path.join(HERE, '..', 'results', D); A = json.load(open(f'{R}/all.json'))
 own = lambda e, tf: ((e['lab'].get(tf) or {}).get('own') or {}).get('n')
 E = [e for e in A if e['dup'] == 1 and own(e, 'H4') in (4, 6) and e['ma'].get('x')]
+ALLE = os.environ.get('ALLE') == '1'   # 1/1: every entry (dup 1), not only the old base
+if ALLE: E = [e for e in A if e['dup'] == 1]; OUTF = OUTF.replace('.json', '_all.json')
 if len(sys.argv) > 2: E = E[:int(sys.argv[2])]
 out = {}; t0 = time.time()
 for e in E:
