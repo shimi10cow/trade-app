@@ -35,6 +35,7 @@ def params(TF):
     SB = TF in os.environ.get('SB', '-').split(',')         # a pullback made inside one single bar is not a wave
     MAHF = os.environ.get('MAHF', '0') == '1'                # 12/31 案 1 (user: 「4 時間が推進 1 波の中を 5 波で数えたい」): with MAH, an H4 even wave still restarts H1
     NESTP = TF in os.environ.get('NESTP', '-').split(',')   # 1/1 (user EURUSD 2026-07-13: 「4 時間の点ができると、仕切り直して数えるのは入れてもいい」): the higher TF's pending pullback end 「n（なら）」 (even n) also restarts this TF
+    PEND = TF in os.environ.get('PEND', '-').split(',')   # 1/1 (user AUDJPY 2026-04-28: 「3 波の途中で入ってるのに 4 波扱い」「押し 7 本に届くまで」): a pullback after wave n>=3 is shown as 「n+1（なら）」 only once it has MB4 bars (as the count does, deep or not); before that the wave n goes on
     MAH = TF in os.environ.get('MAH', '-').split(',')       # 12/31 (user: 「MA がクロスした後、トレンドが出てる間はその向きにはカウントし直さない。逆のクロスで切り替え、その時は今までと同じようなカウントに」): off by default
     return {k: v for k, v in locals().items() if k not in ('E',)}
 def views(W, A, hmarks, now=None, B=None):
@@ -148,7 +149,8 @@ def views(W, A, hmarks, now=None, B=None):
             out.append(dict(t=rec[2], p=rec[3], txt=str(n), vw=d)); out.append(dict(t=lo[2], p=lo[3], txt=str(n + 1), vw=d))
             oddp.append(rec[3]); corr = lo; n += 2; rec = p; lo = None; lastopp = None; p1 = None
         if rec is not None: out.append(dict(t=rec[2], p=rec[3], txt=str(n) + '（途中）', vw=d))
-        if now is not None and lo is not None: out.append(dict(t=lo[2], p=lo[3], txt=str(n + 1) + '（なら）', vw=d, **({'prov': 1} if lo[0] == -1 and os.environ.get('NESTP') else {})))   # 1/1 prov: the leg still running (not a Dow point yet), only marked when NESTP is set
+        pq = now is None or not (PEND and MB4 and n >= 3 and lo is not None and rec is not None) or (di(now) - di(rec[2])) >= MB4   # the count itself keeps a pullback under MB4 bars in wave n even when deep
+        if now is not None and lo is not None and pq: out.append(dict(t=lo[2], p=lo[3], txt=str(n + 1) + '（なら）', vw=d, **({'prov': 1} if lo[0] == -1 and os.environ.get('NESTP') else {})))   # 1/1 prov: the leg still running (not a Dow point yet), only marked when NESTP is set
         return out
     def kari(o):
         # 12/26 (user, D1 2005): a 1 is only sure once 3 is made (double bottom / top) — a 1・2 with no 3 is 仮

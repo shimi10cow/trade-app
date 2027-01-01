@@ -16,10 +16,12 @@ J = lambda *x: ','.join(t for t in ('W1', 'D1', 'H4', 'H1') if t in set(x))
 NEW = dict(NESTP=J('H1', *[t for t in NT if t != 'W1']), MBTF=J('H4', 'H1', *NT), MB4='7', MB4TF=J('H1', *NT), NBR=J('H1', *NT), KDN=J('H4', 'H1', *NT), KDTF=ALL, WK='2', WKTF=J('H1', *NT), WKV='2')
 BT = [t for t in os.environ.get('BASETF', '').split(',') if t]   # 1/1: TFs already decided (new rules in both 案 1 and 案 2)
 if BT: OLD = dict(OLD, NESTP=J('H1', *BT), MBTF=J('H4', 'H1', *BT), MB4TF=J('H1', *BT), NBR=J('H1', *BT), KDN=J('H4', 'H1', *BT), KDTF=ALL, WKTF=J('H1', *BT))
+NX = dict(kv.split('=', 1) for kv in os.environ.get('NEWX', '').split(';') if kv)   # 1/1: extra flags for 案 2 only, e.g. NEWX='PEND=D1,H4,H1'
+NEW = dict(NEW, **NX)
 OUTF = 'htfall.json' if NT == ['W1', 'D1', 'H4'] else 'htf_' + '_'.join(NT) + '.json'
 print(NEW)
 def env(d):
-    for k in set(OLD) | set(NEW): os.environ.pop(k, None)
+    for k in set(OLD) | set(NEW) | {'PEND'}: os.environ.pop(k, None)
     os.environ.update(d)
 D = {'EURUSD': 'eu21c', 'AUDJPY': 'aj21', 'GBPJPY': 'gj21', 'CADJPY': 'cj21', 'EURJPY': 'ej21', 'USDCHF': 'uf21', 'AUDUSD': 'au21c', 'USDJPY': 'uj21', 'USDCAD': 'uc21', 'GBPUSD': 'gu21', 'CHFJPY': 'cf21'}[SYM]
 R = os.path.join(HERE, '..', 'results', D); A = json.load(open(f'{R}/all.json'))
@@ -27,6 +29,7 @@ own = lambda e, tf: ((e['lab'].get(tf) or {}).get('own') or {}).get('n')
 E = [e for e in A if e['dup'] == 1 and own(e, 'H4') in (4, 6) and e['ma'].get('x')]
 ALLE = os.environ.get('ALLE') == '1'   # 1/1: every entry (dup 1), not only the old base
 if ALLE: E = [e for e in A if e['dup'] == 1]; OUTF = OUTF.replace('.json', '_all.json')
+if NX: OUTF = OUTF.replace('.json', '_' + os.environ.get('NEWXN', 'x') + '.json')
 if len(sys.argv) > 2: E = E[:int(sys.argv[2])]
 out = {}; t0 = time.time()
 for e in E:
