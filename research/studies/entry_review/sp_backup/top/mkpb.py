@@ -1,6 +1,27 @@
+# 1/1 mkctn: あなた「今回の引き方で変わった所（こういう調整 TL を引くようになる）だけ何個か出して」。選び results/sel_ctnew_20270101.json（wavecls/ctnew.py）。線は「今の線・新しい線・同じ線」。
+# (from mkct) 1/1 mkct: あなた「調整 TL が引けたものと引けなかったものを H1・H4・日足それぞれ出して。エントリー前の調整 TL と転換確認の調整 TL。40〜50 件」。選び results/sel_ctnew_20270101.json（wavecls/ctsel.py）。
+#  見せる時間足は組の時間足。見つけた線を描く（引けていない組は線なし）。ボタンは線が合っているか（-CT-）。入りは変わらない。
+# (from mkhw) 1/1 mkw1（FTF で時間足を選ぶ）: あなた「1 チャートにつき 1 つの時間足。上から、週足から」「切り替えで波の変わった所以外は全部同じに」。案 1＝今の数え、案 2＝FTF の波の点だけ新しい決まり（他の時間足の点と、押し・クロス・入るなどの印は案 1 と同じ）。
+# 1/1 mkhtf: あなた「週足・日足・4 時間も同時に振り直して確認する。H1 と同じ考え方で、ビフォーアフターが見られる所で」。案 1＝今（H1 だけ新しい数え）、案 2＝週足・日足・H4 にも同じ決まり。選び results/sel_htf_20270101.json（wavecls/htfall.py）。
+# 1/1 mkwk2: あなた「その直しで出す」（ヒゲの決まり：その足の ATR・ヒゲが押しの半分以上）。案 1＝前の直し後（WK=2）、案 2＝ヒゲの決まりだけ直したもの（WKV=2）。選び results/sel_htf_20270101.json。
+# 1/1 mkmb7: あなた「1 番（週末）は絶対修正、2 番（7 本）はやってみる、3 番はやらない、4 番（長い押しの抜け）は調べて、5 番（ヒゲだけの押し）は避けたい」。
+#  案 1＝6 本の条件（NESTP=H1・MB4=6）、案 2＝直し後（MB4=7・NBR=H1・KDN=H4,H1・WK=2）。選び results/sel_htf_20270101.json（wavecls/h1mb7.py）。入りは変わらない。
+# 1/1 mkmb4: あなた「6 本以上で出す」。案 1＝新しい数え（NESTP=H1）、案 2＝それに 4 波以上の押しは H1 6 本以上（MB4=6）。選び results/sel_htf_20270101.json（wavecls/h1mb4.py）。入りは変わらない。
+# (from mknestp)
 import os, json, re, sys
+FTF = os.environ.get('FTF', 'W1'); FTN = {'W1': '週足', 'D1': '日足', 'H4': 'H4', 'H1': 'H1'}[FTF]
+_NT = os.environ.get('NEWTF', FTF).split(','); _J = lambda *x: ','.join(t for t in ('W1', 'D1', 'H4', 'H1') if t in set(x))   # 1/1: which TFs get the new rules (the TFs above FTF keep theirs unless listed)
+NEWENV = dict(NESTP=_J('H1', *[t for t in _NT if t != 'W1']), MBTF=_J('H4', 'H1', *_NT), MB4TF=_J('H1', *_NT), NBR=_J('H1', *_NT), KDN=_J('H4', 'H1', *_NT), KDTF='W1,D1,H4,H1', WKTF=_J('H1', *_NT))
+_BT = [t for t in os.environ.get('BASETF', '').split(',') if t]   # 1/1: TFs already decided (new rules in both 案 1 and 案 2)
+BASEENV = dict(NESTP=_J('H1', *_BT), MBTF=_J('H4', 'H1', *_BT), MB4TF=_J('H1', *_BT), NBR=_J('H1', *_BT), KDN=_J('H4', 'H1', *_BT), KDTF='W1,D1,H4,H1', WKTF=_J('H1', *_BT)) if _BT else {}
+SAMETF = [t for t in os.environ.get('SAMETF', '').split(',') if t]   # 1/1: TFs drawn from the new count in both 案 1 and 案 2 (H1 check: H4 is decided)
+GRP0 = tuple(g.replace('週足', FTN) for g in ('F1 週足の番号が減った', 'F2 週足の番号が増えた', 'F3 今は数えなし → 新しく数えた', 'F4 番号は同じで起点が変わった'))
 SYM_ = sys.argv[1]
-# 1/1 mkpb: あなた「ボタンを押していくだけなので、気になる所を 50 件ぐらい上げて」（波の数え：短い押しが 2 波・4 波になった所）。選び results/sel_pb_20270101.json（wavecls/h1pb.py）。
+# 1/1 mknestp v2: あなた「どこを見てほしいか分からないので、切り替えボタンで両方見られるように。その時点の見方で（振り直しはいいが、トレードに影響しないように）」。
+#  案 1＝今の数え（印）、案 2＝新しい数え（ghost、NESTP=H1：H4 の押しの先がダウの点になったら H1 を数え直す。動いている途中の点では数え直さない）。入りは変わらない。
+# (v1) 1/1 mknestp: あなた「その定義（H4 の押しの先ができたら H1 を数え直す）でチャートを出して。4 時間と 1 時間を照らし合わせて見る」。H1 の印は新しい数え（vcore の NESTP=H1）。
+#  選び results/sel_htf_20270101.json（wavecls/h1nestp.py の結果）。ボタンは数えの組（-DW-）。
+# (from mkpb) 1/1 mkpb: あなた「ボタンを押していくだけなので、気になる所を 50 件ぐらい上げて」（波の数え：短い押しが 2 波・4 波になった所）。選び results/sel_htf_20270101.json（wavecls/h1pb.py）。
 #  H1 の印は今の数え。見てほしい押しに「ここ」の印。ボタンは数えの組（-DW-）。
 # (from mkstage) 1/1 mkstage: あなた「26 件をチャートで見る」（review66 ②：根拠の H1 TL の 2 点目の後に H1 で逆の 1・2・3 波以上まで来ていた入り）。選び results/sel_pb_20270101.json。
 # (from mkgentle) 1/1 mkgentle: あなた「良かった 24 件（急な線が割れた後の古い緩い線 × H1 が逆に転換）のチャートを見て、それでいいなら消すのは難しい。まず見たい」。選び results/sel_pb_20270101.json（review65、tlfam6）。
@@ -23,7 +44,7 @@ SYM_ = sys.argv[1]
 # (from mkg3) 12/31 mkg3: H1 の TL だけ × 開き 3 以上
 #  ページで出せるユーロドル（eu21c）・AUDUSD（au21c）の全部の入り（dup==1）から、H1 の TL だけ × 20 と 75 の開き 3 以上。各通貨 届いた 5・届かず 5（年に散らす）。
 #  作りは mkaud.py と同じ。使い方：python3 mkg3.py EURUSD|AUDUSD
-os.environ['SYM'] = SYM_; pass   # 12/30 AUDUSD（あなた「強いところと弱いところ、ちゃんとカウントできているか見たい」）
+os.environ['SYM'] = SYM_; os.environ.pop('NESTP', None)   # 12/30 AUDUSD（あなた「強いところと弱いところ、ちゃんとカウントできているか見たい」）
 WIDE = [l for l in open('/home/user/trade-app/research/studies/entry_review/wavecls/runwide.sh') if l.startswith('WIDE=')][0].split('"')[1].replace(' $WEXTRA', '')
 for kv in (WIDE + ' M15TL=0 TOUCHH=24 DOORDAYS=10 PHDAYS=10 DBN=3 DBSHAPE=1 TRIGN=1 REARM=1 LINESW=1 BOTRESET=1 NOBLOCK=1').split():
     k, v = kv.split('='); os.environ[k] = v
@@ -58,7 +79,7 @@ def lt2(e):
     return len(tl) == len(ks) and {k.split()[-1] for k in tl} == {'H1'}
 gp = lambda e: (HS.get(f"{e['te']},{e['v']}") or {}).get('gap') or 0
 import numpy as np; _m = pd.read_pickle(f'/tmp/claude-0/s/784052288241/scratchpad/{SYM_}_long_server.pkl'); sys.path.insert(0, '/tmp/claude-0/s/784052288241/scratchpad'); from rvlib import server_to_jst_min
-BR = json.load(open(f'{ER}/results/br6_20261231.json'))[{'EURUSD': 'ユーロドル'}.get(SYM_, SYM_)]
+BR = json.load(open(f'{ER}/results/br6_20261231.json')).get({'EURUSD': 'ユーロドル'}.get(SYM_, SYM_), {})
 SEL = json.load(open(f'{ER}/results/sel_pb_20270101.json'))[SYM_]; GL = json.load(open(f'{R_}/grlate.json'))
 E = [e for e in A if e['dup'] == 1 and f"{e['te']},{e['v']}" in SEL]
 for e in E:
@@ -66,7 +87,8 @@ for e in E:
 for e in E: e['_c'] = (BR.get(f"{e['te']},{e['v']}") or {}).get('c') or []; e['_r2'] = (BR.get(f"{e['te']},{e['v']}") or {}).get('r2')
 print('枝（カット 1・2 の後）', len(E), '2R', sum(e['mfe'] >= 2 for e in E))
 ok = lambda e: e['_r2'] is not None and e['_r2'] > 0; ng = lambda e: e['_r2'] is not None and e['_r2'] <= 0
-G = [(g, [e for e in E if SEL[f"{e['te']},{e['v']}"][0] == g]) for g in ('W1 2 波・押し 2〜3 本', 'W2 4 波・押し 2〜3 本', 'W3 6 波以上・押し 2〜3 本', 'W4 比べる用 2 波・押し 4〜6 本', 'W5 比べる用 4 波・押し 4〜6 本')]
+GRP = ('あなたの線と同じ', 'あなたの線と違う', '線が入りの前に割れた', '線が入りの時まだ割れていない', '線が引けない')
+G = [(g, [e for e in E if SEL[f"{e['te']},{e['v']}"][0] == g]) for g in GRP]
 NPG = {'N1': 3, 'N2': 3, 'N3': 2}
 def pick(L, n):
     L = sorted(L, key=lambda e: e['te']); return L if len(L) <= n else [L[round(i * (len(L) - 1) / (n - 1))] for i in range(n)]
@@ -116,10 +138,12 @@ for g, L in G:
     for e in P:
         n += 1; v, t0 = e['v'], e['t0']; side = '買い' if v > 0 else '売り'; bt = '底' if v > 0 else '山'
         tend = int(e['te'] + 6 * 60); it = item3(n, e); it['t'] = tend; it['lns'] = glns(e.get('gx'), t0, tend)
-        PB = SEL[f"{e['te']},{e['v']}"][1]
+        PB = SEL[f"{e['te']},{e['v']}"]
         nk = e['nk']; nmk = 'ネック' if nk['k'] == 'db' else '出入口'; res = '2R 届いた' if e['mfe'] >= 2 else f"2R 届かず（最大 {e['mfe']:.1f}R）"
-        it['marks'] = wavesW(e['te'], v)
-        it['marks'].append(dict(t=PB['te_'], p=PB['pe'], txt=f"ここ（{PB['n']} 波の押し）", tf='H1', hl=-v))
+        os.environ['NESTP'] = 'H1'
+        os.environ.update(MB4='7', NBR='H1', KDN='H4,H1', WK='2', WKV='2'); os.environ.update(**BASEENV); it['marks'] = wavesW(e['te'], v); _nw = len(it['marks']); os.environ.update(**NEWENV); _all = wavesW(e['te'], v); _new = [m for m in _all if m.get('tf') == FTF]; it['marks'] = [m for m in it['marks'] if m.get('tf') not in SAMETF] + [m for m in _all if m.get('tf') in SAMETF]; _nw = len(it['marks']); [os.environ.pop(x, None) for x in ('MB4', 'NBR', 'KDN', 'WK', 'WKV', 'NESTP', 'MBTF', 'MB4TF', 'KDTF', 'WKTF')]
+        it['n1'] = '新しい数え'
+        for j_, r_ in enumerate(PB[7]): it['lns'].append(dict(n=len(it['lns']) + 1, k='old', lab=(r_[6] if len(r_) > 6 else f"{g.split('・')[0]} {j_ + 1}") + (f"（割れ {dts(r_[5])}）" if r_[5] else ''), tf=PB[6], ta=r_[0], pa=r_[1], tb=r_[2], pb=r_[3], t0=r_[0], t1=int(r_[5] or tend), br=0))
         it['marks'] += [dict(t=int(t0) - 15, p=round(e['lv'], 5), txt='触れた', tf='M15', hl=-v), dict(t=int(e['te']) - 15, p=round(e['px'], 5), txt='入る', tf='M15', hl=v), dict(t=nk['tb'] - 15, p=round(nk['pb'], 5), txt=bt, tf='M15', hl=-v)]
         if nk.get('t1'): it['marks'].append(dict(t=nk['t1'] - 15, p=round(nk['p1'], 5), txt=f'1 つ目の{bt}', tf='M15', hl=-v))
         it['marks'].append(dict(t=nk['tn'] - 15, p=round(nk['pn'], 5), txt=('ネックの' if nk['k'] == 'db' else '出入口の') + ('山' if v > 0 else '谷'), tf='M15', hl=v))
@@ -130,13 +154,12 @@ for g, L in G:
         dn = lambda x: '自分の向き' if x == 1 else '逆向き'
         rows = [dict(k='組', c=[dict(t=g, s='w')]),
                 dict(k='入り', c=[dict(t=f"{SYM_} {dts(e['te'])} {side}（{re.sub('^M15 ', '', e['trig'])}）、{nmk}で入る、損切り {e['Ra4']:.2f} ATR4 → {res}", s='g')]),
-                dict(k='見てほしい押し', c=[dict(t=f"H1 {PB['n']} 波：{dts(PB['to'])}（{PB['n'] - 1} 波の先）→ {dts(PB['te_'])}（{PB['n']} 波）、{PB['bars']} 本・深さ {PB['depth']} ATR・その後の伸び " + (f"{PB['push']} ATR" if PB['push'] is not None else 'まだ') + '（ATR は H1）。この押しを 1 つの波と数えていいか', s='w')]),
-                dict(k='波', c=[dict(t=f"W1 {w(e, 'W1')}・D1 {w(e, 'D1')}・H4 {w(e, 'H4')}・H1 {w(e, 'H1')}{x4}", s='g')]),
+                dict(k='線', c=[dict(t=PB[8], s='w')]),
+                dict(k='波', c=[dict(t=f"新しい数え：H4 {PB[4]} 波・日足 {PB[1]} 波・H1 {PB[2]} 波（週足は前のまま）。A2 {PB[3]:+.1f}R", s='g')]),
                 dict(k='ダウ', c=[dict(t=f"日足 {dn(e['d1'])}・H4 {dn(e['h4'])}・1時間 {dn(e['h1'])}", s='g')]),
                 dict(k='H1 の MA', c=[dict(t=f"20・75 {ma}、クロス後の押し {pbn(e)} 回目（案 D）" if e['ma'].get('x') else '20・75 クロス前', s='g')]),
-                dict(k='根拠', c=[dict(t='・'.join(LN[(e['te'], e['v'])]) + f'、20 と 75 の開き {gp(e):.2f} ATR、H1 の押し {pbn(e)} 回目', s='g')]),
-                dict(k='候補', c=[dict(t=('・'.join(e['_c']) if e['_c'] else 'どれにも当たらない') + (f"（A2 {e['_r2']:+.1f}R）" if e['_r2'] is not None else ''), s='w')])]
-        it["id"] = f"{SYM_}-DW{g[1]}-PB-{pd.Timestamp(int(PB['te_']) * 60, unit='s').strftime('%Y-%m-%d-%H%M')}"; it['when'] = dts(t0)
+                dict(k='根拠', c=[dict(t='・'.join(LN[(e['te'], e['v'])]) + f'、20 と 75 の開き {gp(e):.2f} ATR、H1 の押し {pbn(e)} 回目', s='g')])]
+        it["id"] = f"{SYM_}-PB1-{pd.Timestamp(int(t0) * 60, unit='s').strftime('%Y-%m-%d-%H%M')}"; it['when'] = dts(t0)
         if e['ma'].get('x') and kx(e) in PX and kx(e) in P2X:
             px = PX[kx(e)]; c = px.get('c1') or px.get('c2'); q = P2X[kx(e)]
             L2 = [(int(b['t']), b['p']) for b in (e['ma'].get('pbx') or [])]
@@ -147,8 +170,9 @@ for g, L in G:
             for n_, g_ in enumerate(grp_):
                 for (t_, p_) in g_: it['marks'].append(dict(t=t_, p=p_, txt=f'押し {n_ + 1}', tf='H1', hl=-v))
             cu = e['ma']['cur']; it['marks'].append(dict(t=int(cu['i']) - 60, p=cu['p'], txt=f"押し {q['pba2']}（入り）", tf='H1', hl=-v))
+        it['ln']['tf'] = PB[6]
         it['pts'] = rows; it['mtf'] = 1; it['ln']['_'] = 0; it['q'] = it['text'] = it['kind'] = g
         out.append(it)
 _f = f'review/data/check_{SYM_}.json'; _d = json.load(open(_f)); import shutil; shutil.copy(_f, f'{ER}/results/page_backup_20261231/check_{SYM_}_before_pb.json')
 _d['look'] = out; json.dump(_d, open(_f, 'w'), ensure_ascii=False)
-json.dump(out, open(f'{ER}/results/chk_pb_' + SYM_ + '_20261231.json', 'w'), ensure_ascii=False); print('出す', len(out), len(set(x['id'] for x in out)))
+json.dump(out, open(f'{ER}/results/chk_pb_' + SYM_ + '_20270101.json', 'w'), ensure_ascii=False); print('出す', len(out), len(set(x['id'] for x in out)))
