@@ -776,6 +776,49 @@ if TLUP:   # 12/30 TLUP=1 (user: 「H4 で高値更新が起きたら、その H
             if bl: e['tlup'][k]=['推進TL '+big,int(min(x[2] for x in bl)),'b']
         ren=lambda s_: '・'.join(sorted(set(e['tlup'][k][0] if k in e['tlup'] else k for k in s_.split('・'))))
         e['hk'],e['line']=ren(e['hk']),ren(e['line'])
+RECX=int(os.environ.get('RECX','0'))
+def _recx(e):
+    """1/1 RECX=1 (あなた「作っていない記録を作って」): records only, the entry does not change. Distances in ATR4 (a4x) and in R (Rx, the main stop).
+    sl2: ダブルボトム（トップ）の左の底（山）の 0.1 ATR4 外の損切り（あなた「左は記録して計算できるように」）と、その損切りでの R・mfe・損切りにかかった時刻。
+    age: 水平線の根拠ごとに、できてから（砦・前の高値・出入口は抜けた H4 の足、2回止まったは 2 回目）触れるまでの日数（B5 砦の古さ）。
+    tlx: 推進 TL の根拠ごとに、入りの時に線から入りの向きにどれだけ離れていたか（あなた「推進 TL をブレイクしすぎ」）。
+    m15: 入りの時に M15 の線をどれだけ越えていたか（あなた「M15 のライン割れが甘い」）：ネック・出入口から（nk）、触れた後に割れた M15 の調整 TL から（ct、一番浅いもの・割れた足の終値での越え幅も）。
+    res: 入りの先の抵抗（A2b とその H4 版、水平線）：入りの向きの先にある、まだ割れていない逆向きの日足・H4 の推進 TL、逆向きの水平線（砦・前の高値・出入口・2回止まった）、
+         まだ抜けていない H4 のダウの高値（売りなら安値）の今のものと 1 つ前。それぞれ一番近いものまで。"""
+    v=e['v']; te=int(e['te']); t0=int(e['t0']); o=_outcome(e); px,R=o['px'],o['R']; a4=A4[HJ.searchsorted(t0,'right')-1]; ie=MJ.searchsorted(te,'right')-1
+    d=lambda x:dict(a4x=round(x/a4,3),Rx=round(x/R,3)) if R>0 else dict(a4x=round(x/a4,3),Rx=None)
+    out={}
+    nk=e.get('nk') or {}
+    if nk.get('k')=='db' and nk.get('p1') is not None:
+        sl2=nk['p1']-v*0.1*a4; R2_=v*(px-sl2); mfe=0.0; hit=None
+        if R2_>0:
+            end=MJ.searchsorted(te+30*1440,'right')
+            for i in range(ie+1,min(end,len(MJ))):
+                if v*((Ml[i] if v>0 else Mh[i])-sl2)<=0: hit=int(MJ[i]); break
+                mfe=max(mfe,v*((Mh[i] if v>0 else Ml[i])-px)/R2_)
+        out['sl2']=dict(sl=float(sl2),R=float(R2_),Ra4=round(float(R2_/a4),3),mfe=round(float(mfe),3),stop=hit)
+    out['age']=[dict(k=g['k'],days=round((t0-g['ev'])/1440,2)) for g in e.get('gx') or [] if 'p' in g and g.get('ev')]
+    out['tlx']=[dict(k=g[1],**d(v*(px-lv_at(g[3],te)))) for g in e.get('g') or [] if g[0]=='tl']
+    m={}
+    if nk.get('pn') is not None: m['nk']=d(v*(px-nk['pn']))
+    C=[r for r in CT['M15'] if (r[5]-r[3])*v<0 and r[7] and t0-4*60<r[7]<=te]
+    if C:
+        xs=[(v*(px-lv_at(r,te)),r) for r in C]; x,r=min(xs,key=lambda z:z[0]); k=MJ.searchsorted(r[7],'right')-1
+        m['ct']=dict(n=len(C),**d(x),brk=d(v*(float(Mc[k])-lv_at(r,int(MJ[k]))))['a4x'])
+    out['m15']=m
+    res={}
+    for tf in ('D1','H4'):
+        L=[v*(lv_at(r,te)-px) for r in PT[tf] if r[6]==-v and r[0]<=te<r[1] and (not r[7] or r[7]>te)]
+        L=[x for x in L if x>0]
+        if L: res['tl'+tf]=d(min(L))
+    H=[(p,k) for p,k in hz_new(-v,te)+door(-v,te)+twice(-v,te) if v*(p-px)>0]
+    if H: p,k=min(H,key=lambda z:v*(z[0]-px)); res['hz']=dict(k=k,**d(v*(p-px)))
+    j=HJ.searchsorted(te,'right')-1
+    hi=[r for r in P4[:PK['H4'].searchsorted(te,'right')] if r[1]==v and r[2]>=te-120*1440]
+    hi=[r for r in hi if not (v*(Hc[HJ.searchsorted(r[2],'right'):j+1]-r[3])>0).any() and v*(r[3]-px)>0][-2:]   # not yet closed beyond: the current H4 high and the one before
+    if hi: res['h4hi']=[dict(t=int(r[2]),**d(v*(r[3]-px))) for r in hi[::-1]]
+    out['res']=res
+    return out
 if os.environ.get('DUMP') and CTREC: json.dump([dict(v=c['v'],t0=c['t0'],te=c['te'],line=c['line'],hk=c.get('hk'),lv=c.get('lv'),ctwhy=c['ctwhy'],**_outcome(c)) for c in CTX],open(os.environ['DUMP'].replace('.json','_ctx.json'),'w'),ensure_ascii=False)
 if os.environ.get('DUMP') and E1DIAG:
     # 12/27 E1 (user: 「俺が遅いと言った所は、もっと早く入れる M15 がある。その差分がなぜか見たい」):
@@ -790,7 +833,7 @@ if os.environ.get('DUMP') and E1DIAG:
         e['pre']=pre
     json.dump(dict(log=LOG,pre={f"{e['te']}_{e['v']}":e['pre'] for e in ent}),open(os.environ['DUMP'].replace('.json','_diag.json'),'w'),ensure_ascii=False)
 if os.environ.get('DUMP') and E1FIRST: json.dump(SKIP,open(os.environ['DUMP'].replace('.json','_skip.json'),'w'))
-if os.environ.get('DUMP'): json.dump([dict(v=e['v'],t0=e['t0'],te=e['te'],line=e['line'],trig=str(e.get('trig','')),tdx=e.get('tdx'),ldx=e.get('ldx'),gnear=e.get('gnear'),gx=e.get('gx'),nk=e.get('nk'),hk=e.get('hk'),lv=e.get('lv'),ct4=e.get('ct4'),ct1=e.get('ct1'),l3=e.get('l3'),**({'hzr':_hzrec(e)} if HZREC else {}),**({'hk0':e['hk0'],'line0':e['line0'],'tlup':e['tlup']} if TLUP else {}),**_outcome(e),**_feat(e)) for e in ent],open(os.environ['DUMP'],'w'))
+if os.environ.get('DUMP'): json.dump([dict(v=e['v'],t0=e['t0'],te=e['te'],line=e['line'],trig=str(e.get('trig','')),tdx=e.get('tdx'),ldx=e.get('ldx'),gnear=e.get('gnear'),gx=e.get('gx'),nk=e.get('nk'),hk=e.get('hk'),lv=e.get('lv'),ct4=e.get('ct4'),ct1=e.get('ct1'),l3=e.get('l3'),**({'hzr':_hzrec(e)} if HZREC else {}),**({'rx':_recx(e)} if RECX else {}),**({'hk0':e['hk0'],'line0':e['line0'],'tlup':e['tlup']} if TLUP else {}),**_outcome(e),**_feat(e)) for e in ent],open(os.environ['DUMP'],'w'))
 if os.environ.get('TAB'):
     import collections
     T=collections.Counter(); G=collections.Counter()
