@@ -29,6 +29,7 @@ def params(TF):
     NEK = os.environ.get('NEK', '0') == '1'; NEL = os.environ.get('NEL', '0') == '1'
     SB = TF in os.environ.get('SB', '-').split(',')         # a pullback made inside one single bar is not a wave
     MAHF = os.environ.get('MAHF', '0') == '1'                # 12/31 案 1 (user: 「4 時間が推進 1 波の中を 5 波で数えたい」): with MAH, an H4 even wave still restarts H1
+    NESTP = TF in os.environ.get('NESTP', '-').split(',')   # 1/1 (user EURUSD 2026-07-13: 「4 時間の点ができると、仕切り直して数えるのは入れてもいい」): the higher TF's pending pullback end 「n（なら）」 (even n) also restarts this TF
     MAH = TF in os.environ.get('MAH', '-').split(',')       # 12/31 (user: 「MA がクロスした後、トレンドが出てる間はその向きにはカウントし直さない。逆のクロスで切り替え、その時は今までと同じようなカウントに」): off by default
     return {k: v for k, v in locals().items() if k not in ('E',)}
 def views(W, A, hmarks, now=None, B=None):
@@ -39,6 +40,7 @@ def views(W, A, hmarks, now=None, B=None):
         HB = {'W1': 10080, 'D1': 1440, 'H4': 240}[HTF]; AT = [x[2] for x in A]
         for m in hmarks:
             tx = m['txt']
+            if NESTP and tx.endswith('（なら）') and tx[:-4].isdigit(): tx = tx[:-4]
             if not (tx == '起点' and '起点' in NESTAT or (tx.isdigit() and int(tx) % 2 == 0 and (NESTAT == ['even'] or tx in NESTAT))): continue
             v = m['vw']; c = [x for x in A[bisect.bisect_left(AT, m['t'] - HB):bisect.bisect_right(AT, m['t'] + HB)] if x[1] == -v]
             if c: FORCE[v].add(min(c, key=lambda x: v * x[3])[0])
@@ -151,7 +153,7 @@ def views(W, A, hmarks, now=None, B=None):
     if getattr(W, 'CONV', False):
         import pagetime
         for m in M: m['t'] = pagetime.page_t(m['t'])
-    CFG = dict(TF=TF, pivots=f"{os.environ.get('PK') or 'page Dow files'} ATR7, PIVFIX={os.environ.get('PIVFIX', '0')}", NB=W.NB, MAX=W.MAX, KA=KA, KB=KB, OV=OV, DR=DR, R2=R2, RT=RT, KD=KD, KDN=KDN, W3C=W3C, W3V=W3V,
+    CFG = dict(NESTP=NESTP, TF=TF, pivots=f"{os.environ.get('PK') or 'page Dow files'} ATR7, PIVFIX={os.environ.get('PIVFIX', '0')}", NB=W.NB, MAX=W.MAX, KA=KA, KB=KB, OV=OV, DR=DR, R2=R2, RT=RT, KD=KD, KDN=KDN, W3C=W3C, W3V=W3V,
                BX=BX, BIG=BIG, MAH=MAH, MAHF=MAHF, MB=MB, KR=KR, DRM=DRM, RV=RV, RVD=RVD, SB=SB, NE=NE, NEK=NEK, NEL=NEL, NEST=NEST, NESTAT=NESTAT, HTF=HTF)
     return M, CFG
 def known(rows, now, BL):
