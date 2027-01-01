@@ -105,3 +105,29 @@ def line3(D, te, v):
     gone = (y[jb:je + 1].min(initial=1e9) if True else 0) < (held[1] if s > 0 else -held[1])   # price went past the line's 1st point the other way: that pullback is over
     if cur and cur[2] <= held[5]: return cur
     return cur if (newpb or gone) else held
+
+# 1/1 案（あなた「H1 のダウになっていない所で引いている所がある。どうやったら引けるか。引きすぎるなら意味がない。確認して」）:
+#  H1 で線が引けない時だけ、M15 のダウの点で引く。1 点目＝押しの始まり（入りの前 10 日で入りの向きに一番先の H1 か M15 の点）から新しい方へ、
+#  2 点目＝その後の M15 の点（入りまでに確定、1 点目より押しの向きに先）。2 点の間は H1 の足で SPAN 本以上。引ける線のうち、2 点目が一番新しいもの。
+def line4(D, M, te, v, WK=0.6, BD=0.5, SPAN=6, K=None, NEAR=None):
+    r = line3(D, te, v)
+    if r is not None: return r
+    T, o, h, l, c, A, PV = D; k = -1 if v < 0 else 1; s = 1 if v < 0 else -1
+    P = sorted([p for p in PV + M if p[1] == k and te - 10 * 1440 <= p[2] and p[4] <= te], key=lambda p: p[2])
+    if len(P) < 2: return None
+    i0 = min(range(len(P)), key=lambda i: P[i][3] * s)
+    y = l if s > 0 else -h; yb = np.minimum(o, c) if s > 0 else -np.maximum(o, c)
+    best = None
+    for p1 in P[i0:i0 + (K or len(P))]:
+        a = T.searchsorted(p1[2] // 60 * 60)
+        for p2 in P:
+            if p2[2] <= p1[2] or p2 in PV: continue
+            b = T.searchsorted(p2[2] // 60 * 60)
+            if b - a < SPAN or (y[b] - y[a]) * 1 <= 0 if s > 0 else b - a < SPAN or (y[b] - y[a]) <= 0: continue
+            idx = np.arange(a, b + 1); vv = y[a] + (y[b] - y[a]) * (idx - a) / (b - a); AT = A[b]
+            if (vv - y[idx]).max() > WK * AT or (yb[idx] < vv - BD * AT).any(): continue
+            if NEAR and (te - p2[2] > NEAR * 60 or not any(((c[q] if s > 0 else -c[q]) < y[a] + (y[b] - y[a]) * (q - a) / (b - a)) for q in range(T.searchsorted(p2[4]) + 1, T.searchsorted(te) + 1))): continue   # 2nd point near the entry and the line broke before it
+            if best is None or p2[2] > best[2] or (p2[2] == best[2] and p1[2] < best[0]):
+                best = (p1[2] // 60 * 60, p1[3], p2[2] // 60 * 60, p2[3], p2[4], 0, a, 0)
+        if best: break
+    return best
