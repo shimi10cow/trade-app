@@ -44,11 +44,13 @@ go() {
   [ "$MODE" = dry ] && { echo "$s → $w 年: $*"; return; }
   [ -f results/$w/h1pbx3.json ] && { echo "skip $s (done)"; return; }
   echo "$(date +%H:%M) start $s"; [ "$Q" = B ] && { prep $s || { echo "prep failed $s"; return; }; }
-  SYM=$s WNAME=$w YRS="$*" ./wavecls/run22.sh > /tmp/all22_$w.log 2>&1 && save $w $s || echo "run failed $s (log /tmp/all22_$w.log)"
-  echo "$(date +%H:%M) end $s"
+  # 入り（4 つ並べて）を前の銘柄の後処理（1 つ）と重ねる
+  PHASE=1 SYM=$s WNAME=$w YRS="$*" ./wavecls/run22.sh > /tmp/all22_$w.log 2>&1 || { echo "run failed $s (log /tmp/all22_$w.log)"; return; }
+  wait
+  ( PHASE=2 SYM=$s WNAME=$w ./wavecls/run22.sh >> /tmp/all22_$w.log 2>&1 && save $w $s && echo "$(date +%H:%M) end $s" || echo "post failed $s (log /tmp/all22_$w.log)" ) &
 }
 Q=$1; MODE=$1
 if [ "$1" = dry ]; then echo "== A"; for x in "${A[@]}"; do go "$x"; done; echo "== B"; for x in "${B[@]}"; do go "$x"; done; exit; fi
-[ "$1" = A ] && for x in "${A[@]}"; do go "$x"; done
-[ "$1" = B ] && for x in "${B[@]}"; do go "$x"; done
+[ "$1" = A ] && { for x in "${A[@]}"; do go "$x"; done; wait; }
+[ "$1" = B ] && { for x in "${B[@]}"; do go "$x"; done; wait; }
 echo "all done $1"
