@@ -1942,3 +1942,7 @@
 - **1/1 あなた「11 通貨より増やしたい。AUDCAD・AUDCHF・AUDNZD、足すなら EURAUD・EURCAD・EURNZD・GBPAUD・GBPNZD・NZDCAD・NZDCHF・NZDJPY・NZDUSD・シルバー・オイル。候補を挙げて」** → 手元のデータを数えた（何も回していない）：
   - クロス（コミット 78eaf03 の research/data/index_bars、KIWAMI の MT5 から）：ファイルは 2007 年からあるが、15 分足がそろう（1 年 2 万本以上）のは **2019 年から**（それより前は 1 年 150〜300 本＝日足だけ）。AUDCHF・AUDNZD・EURAUD・EURNZD・GBPAUD・GBPNZD・NZDCAD・NZDCHF・NZDJPY・NZDUSD（＋GBPCAD・GBPCHF・CADCHF）。AUDCAD は 2020 年から、EURCAD は 2025 年から（短すぎ）。
   - シルバー：XAGUSD2003.M15.zip（ForexTester、2003〜2026 の 15 分足）＝ 20 年そろう。オイル：OIL の 15 分足がそろうのは 2018 年から。
+- **1/1 あなた「EURCAD はやらない。それ以外は取り直さず、今ある期間で。シルバーは 20 年・3 年取っておく。他の（新しい）通貨は全部の期間を使っていい。これまでの通貨と全部回しておいて」＋答え：シルバーの取っておく年 2008・2014・2021、GOLD・BTCUSD・US500・JP225 も入れる、GBPCAD・GBPCHF・CADCHF も入れる、オイルも回す（2018〜）** → 31 銘柄。準備した（まだ回していない）：
+  - 確かめ：クロス（78eaf03、KIWAMI）の時刻は今の通貨と同じサーバー時間（ずらし 0 で EURUSD 90%・USDCHF 89% 一致）。シルバー（ForexTester XAGUSD2003.M15、UTC → サーバー時間）はずらし 0 で 88% 一致、2003〜2026 そろう。オイル（XM）は 2017-06 から 15 分足。
+  - 台本：`wavecls/run22.sh`（入り＝run21 の標準＋CT1NEW・HZREC・RECX・TLDIR、数え＝決めた数え＋PEND＋HEND）、`wavecls/all22.sh`（列 A＝これまでの 15、列 B＝新しい 16：データ → ダウの点 → 線 → 回し。1 銘柄ごとに commit・push）。出力 results/<sym>22 など（前の *21 は残す）。
+  - 20 年の通貨の取っておく年は前と同じ。クロスは 2019〜2026（AUDCAD 2020〜）、取っておく年なし。オイル 2018〜2026（2017-06〜を助走）。
