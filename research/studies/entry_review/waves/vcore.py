@@ -40,7 +40,7 @@ def views(W, A, hmarks, now=None, B=None):
         HB = {'W1': 10080, 'D1': 1440, 'H4': 240}[HTF]; AT = [x[2] for x in A]
         for m in hmarks:
             tx = m['txt']
-            if NESTP and tx.endswith('（なら）') and tx[:-4].isdigit(): tx = tx[:-4]
+            if NESTP and tx.endswith('（なら）') and tx[:-4].isdigit() and not m.get('prov'): tx = tx[:-4]   # only once that H4 point is a Dow point (user: 「4 時間の点ができると」)
             if not (tx == '起点' and '起点' in NESTAT or (tx.isdigit() and int(tx) % 2 == 0 and (NESTAT == ['even'] or tx in NESTAT))): continue
             v = m['vw']; c = [x for x in A[bisect.bisect_left(AT, m['t'] - HB):bisect.bisect_right(AT, m['t'] + HB)] if x[1] == -v]
             if c: FORCE[v].add(min(c, key=lambda x: v * x[3])[0])
@@ -130,7 +130,7 @@ def views(W, A, hmarks, now=None, B=None):
             out.append(dict(t=rec[2], p=rec[3], txt=str(n), vw=d)); out.append(dict(t=lo[2], p=lo[3], txt=str(n + 1), vw=d))
             oddp.append(rec[3]); corr = lo; n += 2; rec = p; lo = None; lastopp = None; p1 = None
         if rec is not None: out.append(dict(t=rec[2], p=rec[3], txt=str(n) + '（途中）', vw=d))
-        if now is not None and lo is not None: out.append(dict(t=lo[2], p=lo[3], txt=str(n + 1) + '（なら）', vw=d))
+        if now is not None and lo is not None: out.append(dict(t=lo[2], p=lo[3], txt=str(n + 1) + '（なら）', vw=d, **({'prov': 1} if lo[0] == -1 and os.environ.get('NESTP') else {})))   # 1/1 prov: the leg still running (not a Dow point yet), only marked when NESTP is set
         return out
     def kari(o):
         # 12/26 (user, D1 2005): a 1 is only sure once 3 is made (double bottom / top) — a 1・2 with no 3 is 仮

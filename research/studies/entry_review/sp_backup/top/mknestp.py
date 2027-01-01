@@ -1,6 +1,8 @@
 import os, json, re, sys
 SYM_ = sys.argv[1]
-# 1/1 mknestp: あなた「その定義（H4 の押しの先ができたら H1 を数え直す）でチャートを出して。4 時間と 1 時間を照らし合わせて見る」。H1 の印は新しい数え（vcore の NESTP=H1）。
+# 1/1 mknestp v2: あなた「どこを見てほしいか分からないので、切り替えボタンで両方見られるように。その時点の見方で（振り直しはいいが、トレードに影響しないように）」。
+#  案 1＝今の数え（印）、案 2＝新しい数え（ghost、NESTP=H1：H4 の押しの先がダウの点になったら H1 を数え直す。動いている途中の点では数え直さない）。入りは変わらない。
+# (v1) 1/1 mknestp: あなた「その定義（H4 の押しの先ができたら H1 を数え直す）でチャートを出して。4 時間と 1 時間を照らし合わせて見る」。H1 の印は新しい数え（vcore の NESTP=H1）。
 #  選び results/sel_nestp_20270101.json（wavecls/h1nestp.py の結果）。ボタンは数えの組（-DW-）。
 # (from mkpb) 1/1 mkpb: あなた「ボタンを押していくだけなので、気になる所を 50 件ぐらい上げて」（波の数え：短い押しが 2 波・4 波になった所）。選び results/sel_nestp_20270101.json（wavecls/h1pb.py）。
 #  H1 の印は今の数え。見てほしい押しに「ここ」の印。ボタンは数えの組（-DW-）。
@@ -25,7 +27,7 @@ SYM_ = sys.argv[1]
 # (from mkg3) 12/31 mkg3: H1 の TL だけ × 開き 3 以上
 #  ページで出せるユーロドル（eu21c）・AUDUSD（au21c）の全部の入り（dup==1）から、H1 の TL だけ × 20 と 75 の開き 3 以上。各通貨 届いた 5・届かず 5（年に散らす）。
 #  作りは mkaud.py と同じ。使い方：python3 mkg3.py EURUSD|AUDUSD
-os.environ['SYM'] = SYM_; os.environ['NESTP'] = 'H1'   # 12/30 AUDUSD（あなた「強いところと弱いところ、ちゃんとカウントできているか見たい」）
+os.environ['SYM'] = SYM_; os.environ.pop('NESTP', None)   # 12/30 AUDUSD（あなた「強いところと弱いところ、ちゃんとカウントできているか見たい」）
 WIDE = [l for l in open('/home/user/trade-app/research/studies/entry_review/wavecls/runwide.sh') if l.startswith('WIDE=')][0].split('"')[1].replace(' $WEXTRA', '')
 for kv in (WIDE + ' M15TL=0 TOUCHH=24 DOORDAYS=10 PHDAYS=10 DBN=3 DBSHAPE=1 TRIGN=1 REARM=1 LINESW=1 BOTRESET=1 NOBLOCK=1').split():
     k, v = kv.split('='); os.environ[k] = v
@@ -68,7 +70,7 @@ for e in E:
 for e in E: e['_c'] = (BR.get(f"{e['te']},{e['v']}") or {}).get('c') or []; e['_r2'] = (BR.get(f"{e['te']},{e['v']}") or {}).get('r2')
 print('枝（カット 1・2 の後）', len(E), '2R', sum(e['mfe'] >= 2 for e in E))
 ok = lambda e: e['_r2'] is not None and e['_r2'] > 0; ng = lambda e: e['_r2'] is not None and e['_r2'] <= 0
-G = [(g, [e for e in E if SEL[f"{e['te']},{e['v']}"][0] == g]) for g in ('N0 あなたが挙げた EURUSD 2026-07-13（番号は同じ 4、起点が変わった）', 'N1 今 4 波以上 → 新しい数えで 0・1 波', 'N2 今 2 波 → 新しい数えで 0・1 波', 'N3 今より波が増えた', 'N4 今 4 波以上 → 新しい数えで 2・3 波')]
+G = [(g, [e for e in E if SEL[f"{e['te']},{e['v']}"][0] == g]) for g in ('M0 あなたが挙げた EURUSD 2026-07-13', 'M1 新しい数えで番号が減った', 'M2 新しい数えで番号が増えた', 'M3 番号は同じで起点が変わった')]
 NPG = {'N1': 3, 'N2': 3, 'N3': 2}
 def pick(L, n):
     L = sorted(L, key=lambda e: e['te']); return L if len(L) <= n else [L[round(i * (len(L) - 1) / (n - 1))] for i in range(n)]
@@ -121,6 +123,8 @@ for g, L in G:
         PB = SEL[f"{e['te']},{e['v']}"]
         nk = e['nk']; nmk = 'ネック' if nk['k'] == 'db' else '出入口'; res = '2R 届いた' if e['mfe'] >= 2 else f"2R 届かず（最大 {e['mfe']:.1f}R）"
         it['marks'] = wavesW(e['te'], v)
+        os.environ['NESTP'] = 'H1'; it['ghost'] = [m for m in wavesW(e['te'], v) if m.get('tf') in ('W1', 'D1', 'H4', 'H1')]; os.environ.pop('NESTP', None)
+        it['ghostTag'] = '新'; it['abName'] = 'H4 の点で H1 を数え直す'
         it['marks'] += [dict(t=int(t0) - 15, p=round(e['lv'], 5), txt='触れた', tf='M15', hl=-v), dict(t=int(e['te']) - 15, p=round(e['px'], 5), txt='入る', tf='M15', hl=v), dict(t=nk['tb'] - 15, p=round(nk['pb'], 5), txt=bt, tf='M15', hl=-v)]
         if nk.get('t1'): it['marks'].append(dict(t=nk['t1'] - 15, p=round(nk['p1'], 5), txt=f'1 つ目の{bt}', tf='M15', hl=-v))
         it['marks'].append(dict(t=nk['tn'] - 15, p=round(nk['pn'], 5), txt=('ネックの' if nk['k'] == 'db' else '出入口の') + ('山' if v > 0 else '谷'), tf='M15', hl=v))
@@ -131,7 +135,7 @@ for g, L in G:
         dn = lambda x: '自分の向き' if x == 1 else '逆向き'
         rows = [dict(k='組', c=[dict(t=g, s='w')]),
                 dict(k='入り', c=[dict(t=f"{SYM_} {dts(e['te'])} {side}（{re.sub('^M15 ', '', e['trig'])}）、{nmk}で入る、損切り {e['Ra4']:.2f} ATR4 → {res}", s='g')]),
-                dict(k='H1 の数え', c=[dict(t=f"新しい数え {PB[2] or 0} 波（今の数え {PB[1] or 0} 波）。チャートの H1 の印は新しい数え：H4 の押しの先（買いなら押し安値、売りなら戻り高値）が H4 のダウの点になったら、H4 の押しの波が決まる前でも、H1 をそこから数え直す。H4 の印はそのまま", s='w')]),
+                dict(k='H1 の数え', c=[dict(t=f"案 1（今の数え）H1 {PB[1] or 0} 波・案 2（新しい数え）H1 {PB[2] or 0} 波。上のボタンで切り替え。案 2：H4 の押しの先（買いなら押し安値、売りなら戻り高値）が H4 のダウの点として決まったら、H4 の押しの波が決まる前でも H1 をそこから数え直す（その時に見えていた点だけ。入りは変わらない）", s='w')]),
                 dict(k='波', c=[dict(t=f"W1 {w(e, 'W1')}・D1 {w(e, 'D1')}・H4 {w(e, 'H4')}・H1 {w(e, 'H1')}{x4}", s='g')]),
                 dict(k='ダウ', c=[dict(t=f"日足 {dn(e['d1'])}・H4 {dn(e['h4'])}・1時間 {dn(e['h1'])}", s='g')]),
                 dict(k='H1 の MA', c=[dict(t=f"20・75 {ma}、クロス後の押し {pbn(e)} 回目（案 D）" if e['ma'].get('x') else '20・75 クロス前', s='g')]),
