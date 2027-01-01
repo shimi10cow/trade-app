@@ -1,4 +1,5 @@
 """12/25 user: a line drawn on H4 Dow points is an H4 line. Lines are built straight from each TF's own Dow pivots.
+# 1/1 YR=2023-10:2024-01 env: only this window (quick checks; unset = all, as before)
 When a pivot b is confirmed (known), pair it with an earlier pivot a of the same kind (lows: a lower, rising line; highs: a higher,
 falling line). Take the earliest a in the look window whose line a-b keeps every candle between: wicks may poke out up to TOLW x ATR,
 bodies never (the user's way: 1st and 3rd point; if the 2nd breaks a lot, 2nd and 3rd). Kind: ptl if the line runs with that TF's Dow
@@ -29,14 +30,14 @@ KEEPOLD=int(sys.argv[10]) if len(sys.argv)>10 else 0  # 12/25 round 2 (#7): no r
 NEWEST=[t for t in __import__('os').environ.get('NEWEST','').split(',') if t]   # 1/1 A2 (user AUDJPY 2023-12-13・EURUSD 2005-04-07: 「割れても押しが続いたら、戻った所の安値で引いて、そこのブレイクを待つ」): try the newest 1st point first on these TFs
 FLAT=0.3                                                                                     # 12/25 #10: nearly flat lines are no use (ATR per 10 bars)   # 12/25: 1 = a newer line ends an older one only when it is a redraw from the same 1st point
 P={'M15':('15min',15,2*1440,180,4*1440),'H1':('1h',60,7*1440,720,10*1440),'H4':('4h',240,40*1440,2*1440,40*1440),'D1':('1D',1440,200*1440,7*1440,200*1440)}
-m=pd.read_pickle(f'{SP}/{SYM}_long_server.pkl'); res={'ptl':{},'ctl':{}}
+m=pd.read_pickle(f'{SP}/{SYM}_long_server.pkl'); _YR=__import__('os').environ.get('YR'); m=m[_YR.split(':')[0]:_YR.split(':')[1]] if _YR else m; res={'ptl':{},'ctl':{}}
 for tf,(rule,bar,look,grace,life) in P.items():
     if tf not in ONLY: continue
     Y=m.resample(rule).agg({'o':'first','h':'max','l':'min','c':'last'}).dropna()
     if tf=='D1' and not __import__('os').environ.get('WKND'): Y=Y[Y.index.dayofweek<5]   # 12/31 WKND=1 keeps weekend days
     J=np.asarray(server_to_jst_min(pd.DatetimeIndex(Y.index))); o,h,l,c=(Y[k].values for k in 'ohlc')
     pc=np.r_[c[0],c[:-1]]; A=pd.Series(np.maximum(h-l,np.maximum(abs(h-pc),abs(l-pc)))).ewm(alpha=1/14).mean().values
-    D=json.load(open(f'{SP}/review/data/dow_{SYM}_{tf}.json')); piv=sorted([r for r in D['piv'] if r[4]],key=lambda r:r[4])
+    D=json.load(open(f'{SP}/review/data/dow_{SYM}_{tf}.json')); piv=sorted([r for r in D['piv'] if r[4] and (not _YR or r[2]>=J[0]+3*bar)],key=lambda r:r[4])
     ST=np.array([r[0] for r in D['st']]); TR=np.array([r[1] for r in D['st']])
     lines=[]; seen=[]; best=None
     trend=lambda t:(int(TR[np.searchsorted(ST,t,'right')-1]) if np.searchsorted(ST,t,'right')>0 else 0)

@@ -1,11 +1,12 @@
 """12/24 user: a broken line stays only while it is still in play: if price comes back to it (within TT x ATR, from the broken side) within
+# 1/1 YR=2023-10:2024-01 env: only this window (quick checks; unset = all, as before)
 WIN days, it stays until GR after that return (again and again); otherwise it ends as before. argv: in_prefix out_prefix TT WIN"""
 import sys,json,numpy as np,pandas as pd
 SP='/tmp/claude-0/-home-user-trade-app/13978ff6-6519-5f05-b953-f01dd0dd89a9/scratchpad'; sys.path.insert(0,SP)
 SYM=__import__('os').environ.get('SYM','EURUSD')   # 12/30 通貨（初期 EURUSD）
 from rvlib import server_to_jst_min
 IN,OUT,TT,WIN=sys.argv[1],sys.argv[2],float(sys.argv[3]),float(sys.argv[4])
-GR={'M15':180,'H1':720,'H4':2*1440,'D1':7*1440}; m=pd.read_pickle(f'{SP}/{SYM}_long_server.pkl'); FR={}
+GR={'M15':180,'H1':720,'H4':2*1440,'D1':7*1440}; m=pd.read_pickle(f'{SP}/{SYM}_long_server.pkl'); _YR=__import__('os').environ.get('YR'); m=m[_YR.split(':')[0]:_YR.split(':')[1]] if _YR else m; FR={}
 for tf,rule in (('M15','15min'),('H1','1h'),('H4','4h'),('D1','1D')):
     Y=m.resample(rule).agg({'h':'max','l':'min','c':'last'}).dropna()
     if tf=='D1' and not __import__('os').environ.get('WKND'): Y=Y[Y.index.dayofweek<5]   # 12/31 WKND=1 keeps weekend days
