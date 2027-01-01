@@ -173,13 +173,23 @@ for k, x in sorted(SH.items()):
         env(DEC); it['marks'] = wavesW(e['te'], v); env(dict(DEC, HEND=T3)); vcore.HENDLOG.clear(); g_ = wavesW(e['te'], v); ends = list(vcore.HENDLOG); env({})
         it['ghost'] = [m for m in g_ if m.get('tf') in ('W1', 'D1', 'H4', 'H1')]; it['ghostTag'] = '新'; it['abName'] = '上の時間足を実体で抜けたら数え終わり'; it['n1'] = '今の数え'
         win = {'H1': 20, 'H4': 60, 'D1': 400}[tf] * 1440
-        for z in [z for z in ends if z['tf'] == tf and e['te'] - win <= z['tb'] <= e['te']][-3:]:   # only the ends on the chart near the entry (latest 3)
-            it['ghost'] += [dict(t=pt(z['qt']), p=round(z['qp'], 5), txt=f"{TFN[z['htf']] if z['htf'] in TFN else '週足'}の{'高値' if z['vw'] < 0 else '安値'}", tf=z['htf'] if z['htf'] != 'W1' else 'D1', hl=-z['vw']),
-                            dict(t=pt(z['tb']), p=round(z['qp'], 5), txt='実体で抜けた → 数え終わり', tf=z['htf'] if z['htf'] != 'W1' else 'D1', hl=-z['vw'])]
+        EZ = [z for z in ends if z['tf'] == tf and e['te'] - win <= z['tb'] <= e['te']][-3:]   # only the ends on the chart near the entry (latest 3)
+        ex = []
+        for z in EZ:
+            ht = z['htf'] if z['htf'] != 'W1' else 'D1'; hn = TFN.get(z['htf'], '週足'); vn = '買い' if z['vw'] > 0 else '売り'; hl_ = '安値' if z['vw'] > 0 else '高値'; dr = '下' if z['vw'] > 0 else '上'
+            # 1/1 (user: 「どこで切り替わってるのか分からへん」): keep the ended count's own numbers in 案 2 (the page shows only marks after the last 起点), a line at the level, and words
+            k0 = max([m['t'] for m in it['marks'] if m.get('tf') == tf and m.get('vw') == z['vw'] and m['txt'] == '起点' and m['t'] <= pt(z['rt'])] or [0])
+            it['ghost'] += [dict(m, txt=m['txt'] + '（終わった数え）') for m in it['marks'] if m.get('tf') == tf and m.get('vw') == z['vw'] and k0 <= m['t'] <= pt(z['rt']) and not any(g['t'] == m['t'] and g.get('vw') == m['vw'] and g['txt'] == m['txt'] for g in it['ghost'])]
+            it['ghost'] += [dict(t=pt(z['qt']), p=round(z['qp'], 5), txt=f"{hn}の{hl_}", tf=ht, hl=-z['vw']),
+                            dict(t=pt(z['tb']), p=round(z['qp'], 5), txt=f"{hn}の実体で{dr}に抜けた → {TFN[tf]}の{vn}の数えは終わり", tf=ht, hl=-z['vw'])]
+            it['lns'].append(dict(k='hz', lab=f"{hn}の{hl_}（{TFN[tf]}の{vn}の数えを終わらせる線）", tf=ht, ta=pt(z['qt']), pa=z['qp'], tb=pt(z['tb']) + 240, pb=z['qp'], t0=pt(z['qt']), t1=pt(z['tb']) + 240, br=0))
+            ex.append(f"{TFN[tf]}の{vn}の数えが {z['n']} 波まで来た後（{z['n']} 波の{'高値' if z['vw'] > 0 else '安値'} {dts(pt(z['rt']))}）、{hn}の{hl_} {z['qp']:.5f}（{dts(pt(z['qt']))}）ができた。{dts(pt(z['tb']))} の{hn}の足の終値がそれを{dr}に抜けたので、{TFN[tf]}の{vn}の数えはここで終わり。{vn}の数えは、{z['n']} 波の後で一番{'安い' if z['vw'] > 0 else '高い'}所から数え直し（入りの時点の所。その後もっと{'下がる' if z['vw'] > 0 else '上がる'}と起点は動く）。逆の数えは {z['n']} 波の先から数え直し")
+        it['_ex'] = '／'.join(ex) or 'この入りの近くでは終わった所がない（もっと前で終わった数えの続き）'
         it['marks'] += emarks(e); it['lns'] += elns(e, tend)
         ow = lambda s, tf: wn((s[tf] or {}).get('own')); op = lambda s, tf: wn((s[tf] or {}).get('opp'))
         side = '買い' if v > 0 else '売り'
-        rows = [dict(k='見てほしい所', c=[dict(t=f"{TFN[tf]} の数え。案 1＝今の数え、案 2＝上の時間足の高値（売りの数えなら。買いの数えなら安値）を上の時間足の実体で抜けたら、{TFN[tf]} の数えを終わり → 3 波の後で一番高い所から数え直し。切り替えて、案 2 の数え直しが合っているか", s='w')]),
+        rows = [dict(k='見てほしい所', c=[dict(t=f"{TFN[tf]} の数え。案 1＝今の数え、案 2＝上の時間足で数えを終わらせた数え。切り替えて、案 2 の終わり方と数え直しが合っているか", s='w')]),
+                dict(k='切り替わった所', c=[dict(t=it['_ex'], s='w')]),
                 dict(k='入り', c=[dict(t=f"{SYM_} {dts(e['te'])} {side}（{re.sub('^M15 ', '', e['trig'])}）→ {res(e)}", s='g')]),
                 dict(k='数え（入りの時）', c=[dict(t=f"{TFN[tf]} 自分の向き：案 1 {ow(x['old'], tf)} → 案 2 {ow(x['new'], tf)}。逆向き：案 1 {op(x['old'], tf)} → 案 2 {op(x['new'], tf)}", s='g')]),
                 dict(k='ダウ', c=[dict(t=f"日足 {dn(e['d1'])}・H4 {dn(e['h4'])}・H1 {dn(e['h1'])}", s='g')])]
