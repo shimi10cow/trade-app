@@ -1939,3 +1939,6 @@
 - **1/1 あなた「H1 の TL で H1 のダウと逆なら入らない、は旗（印）にするだけで、入りは入れて大丈夫。H1 だけでなく H4 も。全部入りは残して、ダウと逆のものを消すかは今後データを見て決める」「A5 の切り替えはそれで大丈夫」** → H1DOW（入りを止める旗）は 20 年では使わない。RECX の tlx に dow（根拠の TL の時間足のダウ：入りの向き 1・逆 -1・なし 0、H1・H4・日足）を足した。A5（HEND=D1,H4,H1）は決まり。
   - 確かめ（EURUSD 2005、TLDIR＋RECX）：入りは TLDIR だけの時と全く同じ 255。根拠の TL ごとの 2R（1 年だけ、参考）：H1 ダウ向き 7/70・逆 16/28、H4 ダウ向き 3/45・逆 7/28、日足 向き 0/15。
 - **1/1 あなた「A3 のチャートはざっと見て OK。A3 は大丈夫」** → A3（TLDIR=1）は決まり。ページから A3-2（H1 のダウが逆で入らない所、もう使わない）を外した。
+- **1/1 あなた「11 通貨より増やしたい。AUDCAD・AUDCHF・AUDNZD、足すなら EURAUD・EURCAD・EURNZD・GBPAUD・GBPNZD・NZDCAD・NZDCHF・NZDJPY・NZDUSD・シルバー・オイル。候補を挙げて」** → 手元のデータを数えた（何も回していない）：
+  - クロス（コミット 78eaf03 の research/data/index_bars、KIWAMI の MT5 から）：ファイルは 2007 年からあるが、15 分足がそろう（1 年 2 万本以上）のは **2019 年から**（それより前は 1 年 150〜300 本＝日足だけ）。AUDCHF・AUDNZD・EURAUD・EURNZD・GBPAUD・GBPNZD・NZDCAD・NZDCHF・NZDJPY・NZDUSD（＋GBPCAD・GBPCHF・CADCHF）。AUDCAD は 2020 年から、EURCAD は 2025 年から（短すぎ）。
+  - シルバー：XAGUSD2003.M15.zip（ForexTester、2003〜2026 の 15 分足）＝ 20 年そろう。オイル：OIL の 15 分足がそろうのは 2018 年から。
