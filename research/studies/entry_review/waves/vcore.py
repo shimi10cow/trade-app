@@ -36,8 +36,11 @@ def params(TF):
     MAHF = os.environ.get('MAHF', '0') == '1'                # 12/31 案 1 (user: 「4 時間が推進 1 波の中を 5 波で数えたい」): with MAH, an H4 even wave still restarts H1
     NESTP = TF in os.environ.get('NESTP', '-').split(',')   # 1/1 (user EURUSD 2026-07-13: 「4 時間の点ができると、仕切り直して数えるのは入れてもいい」): the higher TF's pending pullback end 「n（なら）」 (even n) also restarts this TF
     PEND = TF in os.environ.get('PEND', '-').split(',')   # 1/1 (user AUDJPY 2026-04-28: 「3 波の途中で入ってるのに 4 波扱い」「押し 7 本に届くまで」): a pullback after wave n>=3 is shown as 「n+1（なら）」 only once it has MB4 bars (as the count does, deep or not); before that the wave n goes on
-    MAH = TF in os.environ.get('MAH', '-').split(',')       # 12/31 (user: 「MA がクロスした後、トレンドが出てる間はその向きにはカウントし直さない。逆のクロスで切り替え、その時は今までと同じようなカウントに」): off by default
+    MAH = TF in os.environ.get('MAH', '-').split(',')
+    HEND = TF in os.environ.get('HEND', '-').split(',')   # 1/1 A5 (user: 「上の時間足の高値ができて、安値を更新できずに、上の時間足の実体でその高値を抜けたら、下の時間足の数えを終わり。新しい起点は 3 波の後で一番高い高値（更新したら動かす）。逆向きの数えは 3 波の先から数え直す」): off by default       # 12/31 (user: 「MA がクロスした後、トレンドが出てる間はその向きにはカウントし直さない。逆のクロスで切り替え、その時は今までと同じようなカウントに」): off by default
     return {k: v for k, v in locals().items() if k not in ('E',)}
+HENDLOG = []   # 1/1 HEND: where counts ended (for the page)
+HTFW = {}   # 1/1 HEND: the higher TF's module and its pivots known at `now`, set by the caller (vnow.snapshot): {TF: (HW, HA)}
 def views(W, A, hmarks, now=None, B=None):
     TF = W.TF; g = params(TF); globals().update(g); atr = W.atr; di = W.di
     HTF = {'D1': 'W1', 'H4': 'D1', 'H1': 'H4'}.get(TF) if NEST else None
@@ -56,13 +59,27 @@ def views(W, A, hmarks, now=None, B=None):
     if MAH:   # 20・75 SMA on this TF's closes; a view d is held while 20 is beyond 75 in d's direction at the pivot's bar
         import numpy as _np, pandas as _pd; _c = W.d1.c; _m20 = _c.rolling(20).mean().to_numpy(); _m75 = _c.rolling(75).mean().to_numpy()
     hold = (lambda d, t: (lambda i: not _np.isnan(_m75[i]) and d * (_m20[i] - _m75[i]) > 0)(di(t))) if MAH else (lambda d, t: False)
+    HW_ = HTFW.get(TF) if HEND else None; HAT = [x[2] for x in HW_[1]] if HW_ else []; ENDX = {1: set(), -1: set()}; ENDF = {}
     def count(d):
         held = []; out = []; org = None; rec = None; lo = None; corr = None; n = 1; dowref = None; lastopp = None; p1 = None; oddp = []; omark = None; ih = None
         def restart(p):
             nonlocal org, rec, lo, corr, n, dowref, lastopp, p1, oddp, omark, ih, held
             held = []; ih = None; org = p; rec = None; lo = None; corr = None; n = 1; dowref = None; lastopp = None; p1 = None; oddp = []
             omark = dict(t=p[2], p=p[3], txt='起点', vw=d); out.append(omark)
+        def hend(t):
+            # A5: wave n>=3 made its extreme rec; a higher-TF high (sell) made after rec, then a higher-TF close beyond that high by time t
+            # (rec not updated since) ends this count: mark wave n, restart from the most extreme opposite pivot since rec
+            if not (HEND and HW_ and n >= 3 and rec is not None and lo is not None): return False
+            HWm, HA = HW_
+            for q in HA[bisect.bisect_right(HAT, rec[2]):bisect.bisect_left(HAT, t)]:
+                if q[1] != -d: continue
+                tb = HWm.first_close_beyond(q[2] + HWm.BL, (t if now is None else min(t, now)) - HWm.BL, q[3], -d)
+                if tb is not None and tb + HWm.BL <= t:
+                    ENDX[-d].add(rec[0]); HENDLOG.append(dict(tf=TF, vw=d, n=n, rt=rec[2], rp=rec[3], qt=q[2], qp=q[3], tb=int(tb), htf=HWm.TF)); out.append(dict(t=rec[2], p=rec[3], txt=str(n), vw=d))
+                    restart(lo); return True
+            return False
         for p in A:
+            hend(p[2])   # A5 (a higher high after this, sell, moves the new origin: the usual 'beyond the origin' rule below)
             if p[1] == -d:
                 if p[0] in RVF.get(d, {}) and rec is not None and rec[2] <= RVF[d][p[0]] and org is not None and p[0] != org[0] \
                    and d * (p[3] - (dowref or org)[3]) < RVD * atr[di(p[2])]:
@@ -73,7 +90,7 @@ def views(W, A, hmarks, now=None, B=None):
                     q = min(held + [p], key=lambda x: d * x[3])
                     if rec is not None: out.append(dict(t=rec[2], p=rec[3], txt=str(n), vw=d))
                     restart(q); continue
-                if p[0] in FORCE[d] and org is not None and p[0] != org[0] and (MAHF or not hold(d, p[2])):
+                if (p[0] in FORCE[d] or p[0] in ENDF.get(d, ())) and org is not None and p[0] != org[0] and (MAHF or not hold(d, p[2])):
                     if rec is not None: out.append(dict(t=rec[2], p=rec[3], txt=str(n), vw=d))
                     restart(p); continue
                 if org is None or d * (p[3] - org[3]) < 0:            # beyond the origin: new origin, count again
@@ -148,6 +165,7 @@ def views(W, A, hmarks, now=None, B=None):
                 corr = lo; rec = p; lo = None; lastopp = None; p1 = None; continue
             out.append(dict(t=rec[2], p=rec[3], txt=str(n), vw=d)); out.append(dict(t=lo[2], p=lo[3], txt=str(n + 1), vw=d))
             oddp.append(rec[3]); corr = lo; n += 2; rec = p; lo = None; lastopp = None; p1 = None
+        if now is not None: hend(now + 1)
         if rec is not None: out.append(dict(t=rec[2], p=rec[3], txt=str(n) + '（途中）', vw=d))
         pq = now is None or not (PEND and MB4 and n >= 3 and lo is not None and rec is not None) or (di(now) - di(rec[2])) >= MB4   # the count itself keeps a pullback under MB4 bars in wave n even when deep
         if now is not None and lo is not None and pq: out.append(dict(t=lo[2], p=lo[3], txt=str(n + 1) + '（なら）', vw=d, **({'prov': 1} if lo[0] == -1 and os.environ.get('NESTP') else {})))   # 1/1 prov: the leg still running (not a Dow point yet), only marked when NESTP is set
@@ -169,12 +187,15 @@ def views(W, A, hmarks, now=None, B=None):
             for m in count(v):
                 if m['txt'] == '起点': o = m['t']
                 elif m['txt'] == '3' and o is not None and (m['t'], v) in AID: RVF[-v][AID[(m['t'], v)]] = o
+    if HW_:   # pre-pass: where each count ended by A5, so the opposite count restarts from that wave-3 extreme
+        count(1); count(-1); ENDF = {k: set(v) for k, v in ENDX.items()}; ENDX = {1: set(), -1: set()}
+    HENDLOG[:] = [x for x in HENDLOG if x['tf'] != TF]   # keep only the final pass's ends for this TF
     M = sorted(count(1) + count(-1), key=lambda m: m['t'])
     if getattr(W, 'CONV', False):
         import pagetime
         for m in M: m['t'] = pagetime.page_t(m['t'])
     CFG = dict(NESTP=NESTP, TF=TF, pivots=f"{os.environ.get('PK') or 'page Dow files'} ATR7, PIVFIX={os.environ.get('PIVFIX', '0')}", NB=W.NB, MAX=W.MAX, KA=KA, KB=KB, OV=OV, DR=DR, R2=R2, RT=RT, KD=KD, KDN=KDN, W3C=W3C, W3V=W3V,
-               BX=BX, BIG=BIG, MAH=MAH, MAHF=MAHF, MB=MB, MB4=MB4, NBR=NBR, WK=WK, WKV=WKV, DBG=DBG, KR=KR, DRM=DRM, RV=RV, RVD=RVD, SB=SB, NE=NE, NEK=NEK, NEL=NEL, NEST=NEST, NESTAT=NESTAT, HTF=HTF)
+               BX=BX, BIG=BIG, MAH=MAH, MAHF=MAHF, HEND=HEND, MB=MB, MB4=MB4, NBR=NBR, WK=WK, WKV=WKV, DBG=DBG, KR=KR, DRM=DRM, RV=RV, RVD=RVD, SB=SB, NE=NE, NEK=NEK, NEL=NEL, NEST=NEST, NESTAT=NESTAT, HTF=HTF)
     return M, CFG
 def known(rows, now, BL):
     # pivots as known at `now`: each pivot's last row confirmed by then (r[4] = the open of the bar whose close makes it known,

@@ -29,6 +29,9 @@ def snapshot(now, upto='H1'):
                 px = float(seg.h.values[j] if s > 0 else seg.l.values[j])
                 if s * (px - A[-1][3]) > 0: A = A + [[-1, s, int(T[i0 + j]), px, now - W.BL]]
         B = vcore.known(W.ROWSF, now, W.BL) if W.ROWSF else None
+        HT = {'D1': 'W1', 'H4': 'D1', 'H1': 'H4'}.get(tf)
+        if HT and tf in os.environ.get('HEND', '-').split(','):   # 1/1 A5: the higher TF's pivots as known at `now`
+            HWm = load(HT); vcore.HTFW[tf] = (HWm, vcore.known(HWm.ROWS, now, HWm.BL) if now is not None else HWm.A)
         M, _ = vcore.views(W, A, hm, now, B); out[tf] = M; hm = M
         if tf == upto: break
     return out

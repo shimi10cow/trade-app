@@ -9,6 +9,16 @@ H1J,H1h,H1l,H1c,_=bars('1h',60); _H4J,H4h,H4l,_,_=bars('4h',240); _DJ2,Dh,Dl,Dc,
 if os.environ.get('WINS'):   # 12/25: other periods, e.g. WINS=2006:2007,2012:2013 (years, Jan 1 to Jan 1 UTC)
     import calendar as _cal
     WIN=[(w,_cal.timegm((int(w.split(':')[0]),1,1,0,0,0))//60,_cal.timegm((int(w.split(':')[1]),1,1,0,0,0))//60) for w in os.environ['WINS'].split(',')]
+# 1/1 A3 TLDIR (user: 「推進か調整かは、その時間足のダウの向きではなく入りの向きで分ける。根本の考え方。旗ではなくルール」「上昇の TL が引けても、売りで入りたいなら推進の扱いではない」):
+#  a line is filed by its slope, not by the Dow direction it was drawn in: PT (r[6]==v) = every line sloping v's way (the old PT of v, and the old CT of the
+#  opposite Dow: e.g. the rising line under the lows of a rally inside a downtrend is a buy 推進 TL), CT (r[6]==v) = every line sloping against v. Off by default.
+TLDIR=int(os.environ.get('TLDIR','0'))
+if TLDIR:
+    for _tf in list(PT):
+        _p,_c=PT[_tf],CT.get(_tf,[])
+        PT[_tf]=_p+[r[:6]+[-r[6]]+r[7:] for r in _c]; CT[_tf]=_c+[r[:6]+[-r[6]]+r[7:] for r in _p]
+        for _L in (PT[_tf],CT[_tf]): _L.sort(key=lambda r:r[0])
+H1DOW=int(os.environ.get('H1DOW','0'))   # 1/1 (user: 「H1 の入りはダウの向きにしよう（H1 のダウが入りの向きの時だけ H1 の線で入る）。H4 はどっちでもいい」): off by default
 # 12/25 fix: a line is straight in the bars of its own timeframe (H1 lines were valued on H4 bars)
 _TFJ={'M15':MJ,'H1':H1J,'H4':HJ,'D1':DJ}
 _TFOF={}
@@ -197,6 +207,7 @@ def grounds(v,t,x,a4):
     sg=stage(v,t) if BR else None
     for tf in AREA:
         if tf=='H1' and BR and H1S and sg!='初め': continue
+        if tf=='H1' and H1DOW and h1tr(t)!=v: continue
         for r in PT[tf]:
             if r[6]==v and r[0]<=t<r[1] and (not r[7] or r[7]>t) and -0.3*a4<=v*(x-lv_at(r,t))<=0.3*a4:
                 if R2 and nbreaks(r,t,tf,v)>=2: continue
