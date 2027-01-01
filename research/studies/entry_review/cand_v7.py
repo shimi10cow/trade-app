@@ -481,7 +481,35 @@ if CTDIR:   # 12/30 (あなた「本当は売りの向きを基準に、押し�
             k=J.searchsorted(BJ[i0:i1],'right')-1; lv=r[3]+(r[5]-r[3])*(k-a)/max(1,b-a) if b>a else r[5]
             if not (v*(BC[i0:i1]-lv)>=CTM15*a4).any(): return False
         return True
+CT1NEW=int(os.environ.get('CT1NEW','0'))
+if CT1NEW:   # 1/1 (あなた「調整 TL はフィックスしたところを今後回していきたい」「割れていなければそこでスルー」「何 ATR 越えたらありかは今後確かめる要素として記録して」):
+    # the H1 correction TL is no longer tested with the old lines (ctl_ H1); instead each entry gets a record of the H1 line drawn by wavecls/pbline.line3:
+    # l3 = line or not, its 2 points, when an H1 close broke it, whether that was before the entry, and how far the M15 close at the entry is beyond it (in H1 ATR).
+    # The entries do not change by this record; making it a must = dropping entries with l3 'まだ' afterwards (a touch that fails is skipped, not waited on).
+    sys.path.insert(0, '/home/user/trade-app/research/studies/entry_review/wavecls'); import pbline as _PL, pandas as _pd
+    _w0 = min(w[1] for w in WIN); _w1 = max(w[2] for w in WIN)
+    _PLD = _PL.load(SYM, str(_pd.Timestamp(_w0 * 60, unit='s').date()), str(_pd.Timestamp(_w1 * 60, unit='s').date()))
+    _ct_ok2 = ct_ok
+    def ct_ok(v, t, tf, t0=None, a4=None):
+        if tf == 'H1': return True
+        return _ct_ok2(v, t, tf, t0, a4) if a4 is not None else _ct_ok2(v, t, tf, t0)
+    _L3C = {}
+    def _l3(e):
+        k_ = (e['v'], int(e['te']))
+        if k_ in _L3C: return _L3C[k_]
+        T, o, h, l, c, A, PV = _PLD; v = e['v']; te = int(e['te'])
+        r = _PL.line3(_PLD, te, v)
+        if not r: out = dict(has=0)
+        else:
+            s = 1 if v < 0 else -1; y = l if s > 0 else -h
+            a, b = T.searchsorted(r[0]), T.searchsorted(r[2]); k = T.searchsorted(te, 'right') - 1
+            lv = y[a] + (y[b] - y[a]) * (k - a) / max(1, b - a); lv = lv if s > 0 else -lv
+            j = MJ.searchsorted(te, 'right') - 1; cl = float(Mc[j]) if j >= 0 else float('nan')
+            out = dict(has=1, t1=int(r[0]), t2=int(r[2]), br=int(r[5]) if r[5] else None, brok=int(bool(r[5] and r[5] <= te)),
+                       x=round(float(v * (cl - lv) / A[k]), 3) if A[k] > 0 else None)
+        _L3C[k_] = out; return out
 def _accept(e):
+    if CT1NEW: e['l3'] = _l3(e)
     """all the rules that come after the trigger (12/25): the pullback's correction TLs, the stage rules, grounds still holding at the entry"""
     WHY[0]=''   # 12/27 E1: why the first M15 turn was not taken (shown on the review page)
     if CTOFF:   # 12/27 段 C（あなた「エリアによって、この条件で入っていいかは変わる」）: the correction-TL test only recorded (ct4 / ct1), not required
@@ -736,7 +764,7 @@ if os.environ.get('DUMP') and E1DIAG:
         e['pre']=pre
     json.dump(dict(log=LOG,pre={f"{e['te']}_{e['v']}":e['pre'] for e in ent}),open(os.environ['DUMP'].replace('.json','_diag.json'),'w'),ensure_ascii=False)
 if os.environ.get('DUMP') and E1FIRST: json.dump(SKIP,open(os.environ['DUMP'].replace('.json','_skip.json'),'w'))
-if os.environ.get('DUMP'): json.dump([dict(v=e['v'],t0=e['t0'],te=e['te'],line=e['line'],trig=str(e.get('trig','')),tdx=e.get('tdx'),ldx=e.get('ldx'),gnear=e.get('gnear'),gx=e.get('gx'),nk=e.get('nk'),hk=e.get('hk'),lv=e.get('lv'),ct4=e.get('ct4'),ct1=e.get('ct1'),**({'hk0':e['hk0'],'line0':e['line0'],'tlup':e['tlup']} if TLUP else {}),**_outcome(e),**_feat(e)) for e in ent],open(os.environ['DUMP'],'w'))
+if os.environ.get('DUMP'): json.dump([dict(v=e['v'],t0=e['t0'],te=e['te'],line=e['line'],trig=str(e.get('trig','')),tdx=e.get('tdx'),ldx=e.get('ldx'),gnear=e.get('gnear'),gx=e.get('gx'),nk=e.get('nk'),hk=e.get('hk'),lv=e.get('lv'),ct4=e.get('ct4'),ct1=e.get('ct1'),l3=e.get('l3'),**({'hk0':e['hk0'],'line0':e['line0'],'tlup':e['tlup']} if TLUP else {}),**_outcome(e),**_feat(e)) for e in ent],open(os.environ['DUMP'],'w'))
 if os.environ.get('TAB'):
     import collections
     T=collections.Counter(); G=collections.Counter()
