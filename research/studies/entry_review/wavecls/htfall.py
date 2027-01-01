@@ -1,4 +1,4 @@
-# 1/1 htfall: あなた「週足・日足・4 時間も同時に振り直して確認する。H1 と同じ考え方で。差分があったら入力する。ビフォーアフターが見られる所で」
+# 1/1 htfall（NEWTF で新しい決まりを入れる時間足を選ぶ。既定は W1,D1,H4 → htfall.json、他は htf_<tfs>.json）: あなた「週足・日足・4 時間も同時に振り直して確認する。H1 と同じ考え方で。差分があったら入力する。ビフォーアフターが見られる所で」
 #  案 1＝今（H1 だけ新しい数え）、案 2＝週足・日足・H4 にも同じ決まり（NESTP・MB 2 本・NBR・MB4 7 本・KDN・WK 2／WKV 2）。入りの時点の数え（vnow.snapshot）。
 #  出力 results/<dir>/htfall.json {"te,v": {"old": {W1, D1, H4, H1}, "new": {...}}}（各 own の状態）。入りは変わらない。
 import os, sys, json, time
@@ -11,7 +11,11 @@ exec('def state' + open(os.path.join(HERE, 'label.py')).read().split('def state'
 num = lambda s: int(re.match(r'\d+', unicodedata.normalize('NFKC', s)).group()) if re.match(r'\d+', unicodedata.normalize('NFKC', s)) else None
 OLD = dict(NESTP='H1', MB4='7', NBR='H1', KDN='H4,H1', WK='2', WKV='2')
 ALL = 'W1,D1,H4,H1'
-NEW = dict(NESTP='D1,H4,H1', MBTF=ALL, MB4='7', MB4TF=ALL, NBR=ALL, KDN=ALL, KDTF=ALL, WK='2', WKTF=ALL, WKV='2')
+NT = os.environ.get('NEWTF', 'W1,D1,H4').split(',')
+J = lambda *x: ','.join(t for t in ('W1', 'D1', 'H4', 'H1') if t in set(x))
+NEW = dict(NESTP=J('H1', *[t for t in NT if t != 'W1']), MBTF=J('H4', 'H1', *NT), MB4='7', MB4TF=J('H1', *NT), NBR=J('H1', *NT), KDN=J('H4', 'H1', *NT), KDTF=ALL, WK='2', WKTF=J('H1', *NT), WKV='2')
+OUTF = 'htfall.json' if NT == ['W1', 'D1', 'H4'] else 'htf_' + '_'.join(NT) + '.json'
+print(NEW)
 def env(d):
     for k in set(OLD) | set(NEW): os.environ.pop(k, None)
     os.environ.update(d)
@@ -27,4 +31,4 @@ for e in E:
         env(d); M = vnow.snapshot(now); x[nm] = {tf: state(M[tf], e['v'], te) for tf in ('W1', 'D1', 'H4', 'H1')}
     out[f"{te},{e['v']}"] = x
 env({})
-json.dump(out, open(f'{R}/htfall.json', 'w')); print(SYM, len(out), f'{time.time() - t0:.0f}s')
+json.dump(out, open(f'{R}/' + OUTF, 'w')); print(SYM, len(out), f'{time.time() - t0:.0f}s')
