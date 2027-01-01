@@ -16,6 +16,7 @@ def params(TF):
     NESTAT = os.environ.get('NESTAT', 'even').split(',')
     KR = os.environ.get('KR', '0') == '1'
     MB = int(os.environ.get('MB', '2')) if TF in os.environ.get('MBTF', 'H4,H1').split(',') else 0
+    MB4 = int(os.environ.get('MB4', '0')) if TF in os.environ.get('MB4TF', 'H1').split(',') else 0   # 1/1 (user: 「3 波が長めに来る」): the pullback after wave 3 or later needs MB4 bars, else the wave goes on (off by default)
     KD = float(os.environ.get('KD', '2')) if TF in os.environ.get('KDTF', 'W1,H4,H1').split(',') else 0
     W3C = TF in os.environ.get('W3C', 'W1,D1,H4,H1').split(',')
     W3V = float(os.environ.get('W3V', '0.9' if TF == 'D1' else '1.0'))
@@ -113,6 +114,7 @@ def views(W, A, hmarks, now=None, B=None):
             # 12/26 (user H4 2005-02-16: 「ローソク足 1 本で高値安値を見ているのは外したい」): a pullback made inside one bar (high → low
             # in 1 bar) followed by only a small push (< KS ATR) is not a wave
             short = lo is not None and MB and (lo[2] - rec[2]) < MB * W.BL and d * (p[3] - rec[3]) < KS * a
+            short = short or (MB4 and n >= 3 and lo is not None and (lo[2] - rec[2]) < MB4 * W.BL)   # 1/1 MB4: 4 波以上の押しは MB4 本以上（深さ・次の伸びは問わない）
             short = short or (SB and lo is not None and lo[2] == rec[2])   # 12/26 (user H1 2011-03-23 17:00: 「一本で高値安値はやりすぎ」)
             deep = lo is not None and KD and (n == 1 or KDN) and d * (rec[3] - lo[3]) >= KD * a       # 12/26 (W1 2018 / 2023): a deep pullback counts even if the next push is small
             w3 = W3C and n == 3 and oddp and d * (rec[3] - oddp[-1]) < W3V * a  # agreed: wave 3 must go ≥1 ATR past wave 1, else it goes on
@@ -154,7 +156,7 @@ def views(W, A, hmarks, now=None, B=None):
         import pagetime
         for m in M: m['t'] = pagetime.page_t(m['t'])
     CFG = dict(NESTP=NESTP, TF=TF, pivots=f"{os.environ.get('PK') or 'page Dow files'} ATR7, PIVFIX={os.environ.get('PIVFIX', '0')}", NB=W.NB, MAX=W.MAX, KA=KA, KB=KB, OV=OV, DR=DR, R2=R2, RT=RT, KD=KD, KDN=KDN, W3C=W3C, W3V=W3V,
-               BX=BX, BIG=BIG, MAH=MAH, MAHF=MAHF, MB=MB, KR=KR, DRM=DRM, RV=RV, RVD=RVD, SB=SB, NE=NE, NEK=NEK, NEL=NEL, NEST=NEST, NESTAT=NESTAT, HTF=HTF)
+               BX=BX, BIG=BIG, MAH=MAH, MAHF=MAHF, MB=MB, MB4=MB4, KR=KR, DRM=DRM, RV=RV, RVD=RVD, SB=SB, NE=NE, NEK=NEK, NEL=NEL, NEST=NEST, NESTAT=NESTAT, HTF=HTF)
     return M, CFG
 def known(rows, now, BL):
     # pivots as known at `now`: each pivot's last row confirmed by then (r[4] = the open of the bar whose close makes it known,
