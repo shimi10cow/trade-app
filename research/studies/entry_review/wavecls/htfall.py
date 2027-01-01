@@ -14,6 +14,8 @@ ALL = 'W1,D1,H4,H1'
 NT = os.environ.get('NEWTF', 'W1,D1,H4').split(',')
 J = lambda *x: ','.join(t for t in ('W1', 'D1', 'H4', 'H1') if t in set(x))
 NEW = dict(NESTP=J('H1', *[t for t in NT if t != 'W1']), MBTF=J('H4', 'H1', *NT), MB4='7', MB4TF=J('H1', *NT), NBR=J('H1', *NT), KDN=J('H4', 'H1', *NT), KDTF=ALL, WK='2', WKTF=J('H1', *NT), WKV='2')
+BT = [t for t in os.environ.get('BASETF', '').split(',') if t]   # 1/1: TFs already decided (new rules in both 案 1 and 案 2)
+if BT: OLD = dict(OLD, NESTP=J('H1', *BT), MBTF=J('H4', 'H1', *BT), MB4TF=J('H1', *BT), NBR=J('H1', *BT), KDN=J('H4', 'H1', *BT), KDTF=ALL, WKTF=J('H1', *BT))
 OUTF = 'htfall.json' if NT == ['W1', 'D1', 'H4'] else 'htf_' + '_'.join(NT) + '.json'
 print(NEW)
 def env(d):

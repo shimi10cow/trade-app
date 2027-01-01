@@ -9,6 +9,8 @@ import os, json, re, sys
 FTF = os.environ.get('FTF', 'W1'); FTN = {'W1': '週足', 'D1': '日足', 'H4': 'H4', 'H1': 'H1'}[FTF]
 _NT = os.environ.get('NEWTF', FTF).split(','); _J = lambda *x: ','.join(t for t in ('W1', 'D1', 'H4', 'H1') if t in set(x))   # 1/1: which TFs get the new rules (the TFs above FTF keep theirs unless listed)
 NEWENV = dict(NESTP=_J('H1', *[t for t in _NT if t != 'W1']), MBTF=_J('H4', 'H1', *_NT), MB4TF=_J('H1', *_NT), NBR=_J('H1', *_NT), KDN=_J('H4', 'H1', *_NT), KDTF='W1,D1,H4,H1', WKTF=_J('H1', *_NT))
+_BT = [t for t in os.environ.get('BASETF', '').split(',') if t]   # 1/1: TFs already decided (new rules in both 案 1 and 案 2)
+BASEENV = dict(NESTP=_J('H1', *_BT), MBTF=_J('H4', 'H1', *_BT), MB4TF=_J('H1', *_BT), NBR=_J('H1', *_BT), KDN=_J('H4', 'H1', *_BT), KDTF='W1,D1,H4,H1', WKTF=_J('H1', *_BT)) if _BT else {}
 GRP = tuple(g.replace('週足', FTN) for g in ('F1 週足の番号が減った', 'F2 週足の番号が増えた', 'F3 今は数えなし → 新しく数えた', 'F4 番号は同じで起点が変わった'))
 SYM_ = sys.argv[1]
 # 1/1 mknestp v2: あなた「どこを見てほしいか分からないので、切り替えボタンで両方見られるように。その時点の見方で（振り直しはいいが、トレードに影響しないように）」。
@@ -134,7 +136,7 @@ for g, L in G:
         PB = SEL[f"{e['te']},{e['v']}"]
         nk = e['nk']; nmk = 'ネック' if nk['k'] == 'db' else '出入口'; res = '2R 届いた' if e['mfe'] >= 2 else f"2R 届かず（最大 {e['mfe']:.1f}R）"
         os.environ['NESTP'] = 'H1'
-        os.environ.update(MB4='7', NBR='H1', KDN='H4,H1', WK='2', WKV='2'); it['marks'] = wavesW(e['te'], v); _nw = len(it['marks']); os.environ.update(**NEWENV); _new = [m for m in wavesW(e['te'], v) if m.get('tf') == FTF]; [os.environ.pop(x, None) for x in ('MB4', 'NBR', 'KDN', 'WK', 'WKV', 'NESTP', 'MBTF', 'MB4TF', 'KDTF', 'WKTF')]
+        os.environ.update(MB4='7', NBR='H1', KDN='H4,H1', WK='2', WKV='2'); os.environ.update(**BASEENV); it['marks'] = wavesW(e['te'], v); _nw = len(it['marks']); os.environ.update(**NEWENV); _new = [m for m in wavesW(e['te'], v) if m.get('tf') == FTF]; [os.environ.pop(x, None) for x in ('MB4', 'NBR', 'KDN', 'WK', 'WKV', 'NESTP', 'MBTF', 'MB4TF', 'KDTF', 'WKTF')]
         it['ghostTag'] = '新'; it['abName'] = FTN + 'だけ新しい数え'; it['n1'] = '今の数え'
         it['marks'] += [dict(t=int(t0) - 15, p=round(e['lv'], 5), txt='触れた', tf='M15', hl=-v), dict(t=int(e['te']) - 15, p=round(e['px'], 5), txt='入る', tf='M15', hl=v), dict(t=nk['tb'] - 15, p=round(nk['pb'], 5), txt=bt, tf='M15', hl=-v)]
         if nk.get('t1'): it['marks'].append(dict(t=nk['t1'] - 15, p=round(nk['p1'], 5), txt=f'1 つ目の{bt}', tf='M15', hl=-v))
