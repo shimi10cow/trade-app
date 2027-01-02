@@ -184,8 +184,8 @@ for k, s in sorted(SEL.items()):
     it['ln']['tf'] = 'H4'; it['pts'] = rows; it['mtf'] = 1; it['ln']['_'] = 0; it['q'] = it['text'] = it['kind'] = ('ダウ転換 ② 前の高値がネック以下' if s['item'] == '②' else 'ダウ転換 ③ 高値がネック 1 つだけ')
     out.append(it)
 _f = f'review/data/check_{SYM_}.json'; _d = json.load(open(_f)); import shutil, os as _o; _o.makedirs(f'{ER}/results/page_backup_20270102', exist_ok=True); shutil.copy(_f, f'{ER}/results/page_backup_20270102/check_{SYM_}_before_dow23.json')
+for _x in out:
+    if '-DW' in _x['id']: _x['ln']['tf'] = 'M15'   # 1/2 (user: 「全部デフォルト15にして」): the DW items open on M15
 _d['look'] = out; json.dump(_d, open(_f, 'w'), ensure_ascii=False)
 json.dump(out, open(f'{ER}/results/chk_dm_' + SYM_ + '_20270102.json', 'w'), ensure_ascii=False); print('出す', len(out))
 
-# 1/2 (user: 「全部デフォルト15にして」): the DW items open on M15
-import json as _j
