@@ -18,7 +18,7 @@ def zig(h, l, zz):
         if d >= 0 and eh - l[k] >= zz and hi_i < k or (d == 0 and eh - l[k] >= zz): P.append((1, hi_i, eh)); d = -1; el, lo_i = l[k], k
         elif d <= 0 and h[k] - el >= zz and lo_i < k or (d == 0 and h[k] - el >= zz): P.append((-1, lo_i, el)); d = 1; eh, hi_i = h[k], k
     return P
-CAT = {}; NOMATCH = 0; ZNF = [0]
+CAT = {}; NOMATCH = 0; ZNF = [0]; PREV = {}
 for s in sorted({e['_s'] for e in D}):
     d = pd.read_pickle(f'{SP}{s}_long_server.pkl'); m = d.resample('15min').agg({'h': 'max', 'l': 'min'}).dropna()
     X = [e for e in D if e['_s'] == s]
@@ -44,6 +44,7 @@ for s in sorted({e['_s'] for e in D}):
         prev = [p for p in P if a + p[1] < tn - 1]
         pn = v * nk['pn']
         CAT[id(e)] = '③' if not prev else ('①' if prev[-1][2] > pn + 1e-9 else '②')
+        if prev: PREV[id(e)] = (int(idx[a + prev[-1][1]].value // 60_000_000_000), float(v * prev[-1][2]))
 print('時間が合わない', NOMATCH, 'ネックが zigzag の高値にない', ZNF[0], '/', len(D))
 NM = {'①': '① 高値の切り下げを抜いた（高値 2 点以上）', '②': '② 前の高値がネック以下（切り下げていない）', '③': '③ 高値がネック 1 つだけ'}
 cat = lambda e: CAT.get(id(e))
