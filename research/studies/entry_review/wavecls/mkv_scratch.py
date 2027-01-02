@@ -181,9 +181,9 @@ for k, s in sorted(SEL.items()):
             dict(k='ダウ', c=[dict(t=f"日足 {dn(e['d1'])}・H4 {dn(e['h4'])}・H1 {dn(e['h1'])}", s='g')]),
             dict(k='入り・結果', c=[dict(t=f"{SYM_} {dts(e['te'])} {side}（{re.sub('^M15 ', '', e['trig'])}）→ {s['res']}", s='g')])]
     it['id'] = f"{SYM_}-DW{s['item']}-{pd.Timestamp(int(e['t0']) * 60, unit='s').strftime('%Y-%m-%d-%H%M')}"; it['when'] = dts(e['t0'])
-    it['ln']['tf'] = 'H4'; it['pts'] = rows; it['mtf'] = 1; it['ln']['_'] = 0; it['q'] = it['text'] = it['kind'] = {'V1': 'V1 TL の抜けすぎ（2 回目）', 'V2': 'V2 水平線の抜けすぎ（2 回目）', 'V3': 'V3 H1 の押しの中の急落（2 回目）', 'V4': 'V4 押し目なしの更新（2 回目）', 'V5': 'V5 追撃はいるか'}[s['item']]
+    it['ln']['tf'] = 'H4'; it['pts'] = rows; it['mtf'] = 1; it['ln']['_'] = 0; it['q'] = it['text'] = it['kind'] = {'V1': 'V1 TL の抜けすぎ（3 回目）', 'V2': 'V2 水平線の抜けすぎ（3 回目）', 'V3': 'V3 H1 の押しの中の急落（3 回目）', 'V4': 'V4 押し目なしの更新（3 回目）', 'V5': 'V5 追撃（3 回目）'}[s['item']]
     out.append(it)
-_f = f'review/data/check_{SYM_}.json'; _d = json.load(open(_f)); import shutil, os as _o; _o.makedirs(f'{ER}/results/page_backup_20270102', exist_ok=True); shutil.copy(_f, f'{ER}/results/page_backup_20270102/check_{SYM_}_before_v12345.json')
+_f = f'review/data/check_{SYM_}.json'; _d = json.load(open(_f)); import shutil, os as _o; _o.makedirs(f'{ER}/results/page_backup_20270102', exist_ok=True); shutil.copy(_f, f'{ER}/results/page_backup_20270102/check_{SYM_}_before_v3rd.json')
 for _x in out:
     if '-DW' in _x['id']: _x['ln']['tf'] = 'M15'   # 1/2 (user: 「全部デフォルト15にして」): the DW items open on M15
 _d['look'] = out; json.dump(_d, open(_f, 'w'), ensure_ascii=False)
