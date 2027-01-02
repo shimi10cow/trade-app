@@ -36,6 +36,8 @@
 
 ## D. 回した後
 
+- （1/2 済み）11 通貨の回し（run22：CT1NEW・HZREC・RECX・TLDIR＋HEND）と成績表 results/rep11_20270102.md。次は表を見て D0〜D7 を相談
+
 - D0（ふるい分けの前に）スプレッドを入れる：あなたの決めた値（少し多め：EURUSD・GBPUSD・AUDUSD・USDJPY・EURJPY・AUDJPY 2 pips、USDCAD・GBPJPY・CADJPY 3 pips、GOLD 0.025%、BTCUSD 0.08%）で、2R は mfe ≥ 2 ＋ コスト ÷ R（1/2 あなた OK）
 
 - D7 入りの先の抵抗（水平線）を何日前まで見るか：rx.res（120 日以内）を 30・60・120 日で分けて比べて決める（1/2 あなた「データ見てから決める形で OK」）
