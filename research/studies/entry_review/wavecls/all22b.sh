@@ -26,10 +26,12 @@ A=(
 X="AUDCHF AUDNZD EURAUD EURNZD GBPAUD GBPNZD NZDCAD NZDCHF NZDJPY NZDUSD GBPCAD GBPCHF CADCHF"
 B=("SILVER ag22 dev $(yrs 2004 2026 2008 2014 2021)" "OIL oil22 $(yrs 2018 2026)" "AUDCAD audcad22 $(yrs 2020 2026)")
 for s in $X; do B+=("$s $(echo $s | tr A-Z a-z)22 $(yrs 2019 2026)"); done
+# 1/2 あなた「裏で他の通貨を回して（表の作業に影響しない範囲で）」：XFIRST=1 でクロス 13 を先に（短い順に早く使える）。WP＝入りを探す年を同時にいくつ（runwide、初期 4）。
+[ -n "$XFIRST" ] && B=("${B[@]:3}" "${B[@]:0:3}")
 prep() {   # 新しい銘柄：データ（サーバー時間の pkl）→ ダウの点 → 線
   s=$1; [ -f $SP/review/data/ptl_$s.json ] && return 0
   case $s in
-    SILVER) SRC=$IB/xag/XAGUSD2003.M15.csv python3 mk_long_server.py $SP/${s}_long_server.pkl;;
+    SILVER) SRC=$( [ -f $IB/xag/XAGUSD2003.M15.csv ] && echo $IB/xag/XAGUSD2003.M15.csv || echo $IB/XAGUSD2003.M15.csv ) python3 mk_long_server.py $SP/${s}_long_server.pkl;;
     OIL) FROM=2017-06-01 python3 mk_xm_m15.py $IB/OIL_M15.csv.gz $SP/${s}_long_server.pkl;;
     AUDCAD) FROM=2020-01-01 python3 mk_xm_m15.py $IB/${s}_M15.csv.gz $SP/${s}_long_server.pkl;;
     *) FROM=2019-01-01 python3 mk_xm_m15.py $IB/${s}_M15.csv.gz $SP/${s}_long_server.pkl;;

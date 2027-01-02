@@ -8,7 +8,7 @@ WIDE="BR=1 BRF=0 H1S=0 R2=1 R4=1 TORI=2 HZ=2 DOORTOL=0.3 TWICE=4 TWX=0.3 TRIG=7 
 run() {  # name, extra env
   n=$1; shift
   for y in ${YRS:-dev 2004 2005 2006 2007 2009 2010 2011 2012 2013 2014 2016 2017 2018 2019 2021 2022 2023 2024 2025 2026}; do echo $y; done | \
-    xargs -P 4 -I{} sh -c "[ -n \"\$RESUME\" ] && [ -f $O/${n}_{}.json ] && grep -q 候補 $O/${n}_{}.log 2>/dev/null && exit 0; if [ {} = dev ]; then W=''; else W=\"WINS={}:\$(({}+1))\"; fi; env -i PATH=\$PATH HOME=\$HOME $WIDE $* \$W DUMP=$O/${n}_{}.json python3 cand_v7.py > $O/${n}_{}.log 2>&1"
+    xargs -P ${WP:-4} -I{} sh -c "[ -n \"\$RESUME\" ] && [ -f $O/${n}_{}.json ] && grep -q 候補 $O/${n}_{}.log 2>/dev/null && exit 0; if [ {} = dev ]; then W=''; else W=\"WINS={}:\$(({}+1))\"; fi; env -i PATH=\$PATH HOME=\$HOME $WIDE $* \$W DUMP=$O/${n}_{}.json python3 cand_v7.py > $O/${n}_{}.log 2>&1"
   python3 - "$n" "$O" "$W" <<'PY'
 import json, sys, glob, datetime
 n, O, W = sys.argv[1:4]; yr = lambda t: datetime.datetime.fromtimestamp(t * 60, datetime.UTC).year
