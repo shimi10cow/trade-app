@@ -18,7 +18,7 @@ def zig(h, l, zz):
         if d >= 0 and eh - l[k] >= zz and hi_i < k or (d == 0 and eh - l[k] >= zz): P.append((1, hi_i, eh)); d = -1; el, lo_i = l[k], k
         elif d <= 0 and h[k] - el >= zz and lo_i < k or (d == 0 and h[k] - el >= zz): P.append((-1, lo_i, el)); d = 1; eh, hi_i = h[k], k
     return P
-CAT = {}; NOMATCH = 0; ZNF = [0]; PREV = {}
+CAT = {}; NOMATCH = 0; ZNF = [0]; PREV = {}; ZZ = {}; MV = {}
 for s in sorted({e['_s'] for e in D}):
     d = pd.read_pickle(f'{SP}{s}_long_server.pkl'); m = d.resample('15min').agg({'h': 'max', 'l': 'min'}).dropna()
     X = [e for e in D if e['_s'] == s]
@@ -39,7 +39,12 @@ for s in sorted({e['_s'] for e in D}):
         tn = idx.searchsorted(pd.Timestamp(nk['tn'] * 60, unit='s'))
         if b - a < 3: CAT[id(e)] = '③'; continue
         hh, ll = (H[a:b], Lw[a:b]) if v > 0 else (-Lw[a:b], -H[a:b])
-        P = [p for p in zig(hh, ll, 0.3 * e['a4']) if p[0] == 1]
+        ZA = zig(hh, ll, 0.3 * e['a4']); P = [p for p in ZA if p[0] == 1]
+        ZZ[id(e)] = (tn, [(p[0], a + p[1], p[2]) for p in ZA])   # 1/2 V4: M15 の山と谷（買いの向きにそろえた値）
+        i0 = idx.searchsorted(pd.Timestamp(e['t0'] * 60, unit='s'))
+        for hrs in (8, 24):   # 1/2 V3: 触れるまでの動きの強さ（買いなら、触れる前 hrs 時間の一番高い所から底まで、ATR4）
+            j0 = idx.searchsorted(pd.Timestamp((e['t0'] - hrs * 60) * 60, unit='s'))
+            MV[(id(e), hrs)] = float((max(hh[:max(1, i0 - a + 1)].max() if i0 > a else hh[0], (H[j0:i0 + 1] if v > 0 else -Lw[j0:i0 + 1]).max()) - v * nk['pb']) / e['a4'])
         if not any(abs(a + p[1] - tn) <= 1 for p in P): ZNF[0] += 1
         prev = [p for p in P if a + p[1] < tn - 1]
         pn = v * nk['pn']
