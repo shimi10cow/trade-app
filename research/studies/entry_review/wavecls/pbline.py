@@ -7,7 +7,8 @@
 import json, sys, numpy as np, pandas as pd
 SPD = '/tmp/claude-0/s/784052288241/scratchpad'
 def load(S, a, b):
-    m = pd.read_pickle(f'{SPD}/{S}_long_server.pkl')[pd.Timestamp(a) - pd.Timedelta(days=20):pd.Timestamp(b) + pd.Timedelta(days=5)]
+    m = pd.read_pickle(f'{SPD}/{S}_long_server.pkl'); m = m[~m.index.duplicated()].sort_index() if not m.index.is_monotonic_increasing else m   # 1/2 BTCUSD の足に並びの乱れ・重なり 60 本（他の通貨は並んでいるので同じ）
+    m = m[pd.Timestamp(a) - pd.Timedelta(days=20):pd.Timestamp(b) + pd.Timedelta(days=5)]
     H = m.resample('60min').agg({'o': 'first', 'h': 'max', 'l': 'min', 'c': 'last'}).dropna()
     sys.path.insert(0, SPD); from rvlib import server_to_jst_min
     T = np.asarray(server_to_jst_min(pd.DatetimeIndex(H.index)))   # 日本時間（ダウの点と同じ）
