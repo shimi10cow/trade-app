@@ -36,7 +36,7 @@
 
 ## D. 回した後
 
-- D0（ふるい分けの前に）スプレッドを入れる：EA の決まり（FX 1.2 pips・円 0.012 円・GOLD 0.012%・BTCUSD 0.08%）で、2R は mfe ≥ 2 ＋ コスト ÷ R（1/2 あなた OK）
+- D0（ふるい分けの前に）スプレッドを入れる：通貨ごとの値（pfx/run_p.py の PIPS：EURUSD 1.2・GBPUSD 1.5・AUDUSD 1.5・USDCAD 2.5・USDJPY 1.5・EURJPY 1.5・GBPJPY 3.3・AUDJPY 1.5・CADJPY 2.5 pips、GOLD 0.025%、BTCUSD 0.08%）で、2R は mfe ≥ 2 ＋ コスト ÷ R（1/2 あなた OK）
 
 - D7 入りの先の抵抗（水平線）を何日前まで見るか：rx.res（120 日以内）を 30・60・120 日で分けて比べて決める（1/2 あなた「データ見てから決める形で OK」）
 
