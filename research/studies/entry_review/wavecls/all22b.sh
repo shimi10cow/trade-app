@@ -3,7 +3,7 @@
 # 1/1 全部回しの順番（あなた「今挙げた通貨とこれまでの通貨を全部回しておいて」）。2 列で回す：
 #  列 A＝これまでの 15 銘柄（データ・ダウの点・線はもうある）、列 B＝新しい 16 銘柄（データ → ダウの点 → 線 → 回し）。
 #  1 銘柄が終わるごとに results/<名前>/ を commit・push（コンテナが消えても結果が残るように）。使い方：bash wavecls/all22.sh A|B|dry
-export RESUME=1   # 1/1 コンテナが再起動しても、終わった年は飛ばして続きから
+export RESUME=1 LWPART=500   # 1/2 LWPART=500：後処理 labelwide を 500 件ずつ保存、再起動でも続きから。1/1 コンテナが再起動しても、終わった年は飛ばして続きから
 cd "$(dirname "$0")/.."; ER=$PWD; SP=/tmp/claude-0/s/784052288241/scratchpad; IB=/tmp/claude-0/-home-user-trade-app/13978ff6-6519-5f05-b953-f01dd0dd89a9/scratchpad/ib
 yrs() { a=$1; b=$2; shift 2; for y in $(seq $a $b); do case " $* " in *" $y "*) ;; *) printf "%s " $y;; esac; done; }   # 年 a..b から取っておく年を抜く
 A=(

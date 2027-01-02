@@ -40,12 +40,25 @@ def ew(M, v, te, tf):
     b1 = bool(v * (P[4] - P[1]) < 0) if 4 in P and 1 in P else None
     return dict(w1=None if w1 is None else round(w1, 2), w3=None if w3 is None else round(w3, 2), r31=round(w3 / w1, 2) if w1 and w3 else None,
                 b1=b1, b1x=round(v * (P[1] - P[4]) / a, 2) if b1 is not None else None)
-out = []
-for k, e in enumerate(E):
+# 1/2 LWPART=N (user: 「止まらんように工夫して、途中から再開できるようにしてほしい」): save every N entries to a part file and skip the parts already
+#  saved, so a machine restart resumes where it stopped. Each entry is computed the same way, so labels.json is unchanged. Off by default (0).
+LWPART = int(os.environ.get('LWPART', '0')); PD = f"/tmp/claude-0/s/784052288241/scratchpad/lwparts/{os.environ.get('WNAME', 'wide')}"
+if LWPART: os.makedirs(PD, exist_ok=True)
+def _one(e):
     te = e['te']; now = te if pagetime.usdst(te) else te - 60; S = vnow.snapshot(now)
-    out.append(dict(te=te, v=e['v'], mfe=e['mfe'], R=e['R'], Ra4=e['Ra4'], line=e['line'], trig=e['trig'],
+    return (dict(te=te, v=e['v'], mfe=e['mfe'], R=e['R'], Ra4=e['Ra4'], line=e['line'], trig=e['trig'],
                     lab={tf: dict(own=state(M, e['v'], te), opp=state(M, -e['v'], te)) for tf, M in S.items()},
                     drop=[f for f in F if key(e) not in K[f]], std=key(e) in STD,
                     ew={tf: dict(own=ew(M, e['v'], te, tf), opp=ew(M, -e['v'], te, tf)) for tf, M in S.items()}))
-    if k % 300 == 0: print(k, file=sys.stderr)
+out = []
+if LWPART:
+    for a in range(0, len(E), LWPART):
+        pf = f'{PD}/p{a:06d}_{len(E)}.json'
+        if not os.path.exists(pf):
+            json.dump([_one(e) for e in E[a:a + LWPART]], open(pf + '.tmp', 'w'), ensure_ascii=False); os.replace(pf + '.tmp', pf)
+        out += json.load(open(pf)); print(a, file=sys.stderr)
+else:
+    for k, e in enumerate(E):
+        out.append(_one(e))
+        if k % 300 == 0: print(k, file=sys.stderr)
 json.dump(out, open(f'{R}/labels.json', 'w'), ensure_ascii=False); print(len(out), 'std', sum(x['std'] for x in out), 'of', len(STD))
