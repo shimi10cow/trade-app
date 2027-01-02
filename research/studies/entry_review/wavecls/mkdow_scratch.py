@@ -186,3 +186,6 @@ for k, s in sorted(SEL.items()):
 _f = f'review/data/check_{SYM_}.json'; _d = json.load(open(_f)); import shutil, os as _o; _o.makedirs(f'{ER}/results/page_backup_20270102', exist_ok=True); shutil.copy(_f, f'{ER}/results/page_backup_20270102/check_{SYM_}_before_dow23.json')
 _d['look'] = out; json.dump(_d, open(_f, 'w'), ensure_ascii=False)
 json.dump(out, open(f'{ER}/results/chk_dm_' + SYM_ + '_20270102.json', 'w'), ensure_ascii=False); print('出す', len(out))
+
+# 1/2 (user: 「全部デフォルト15にして」): the DW items open on M15
+import json as _j
